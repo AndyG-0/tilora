@@ -5,7 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 
-from app.auth import get_current_device, get_current_user
+from app.auth import get_current_user
 from app.config import list_widget_configs, load_dashboard_config, resolve_tabs
 from app.plugins.base import registry
 from app.plugins.naming import _raw_label, display_names
@@ -14,7 +14,6 @@ from app.storage.db import (
     get_tile_report_stats,
     hidden_widget_ids,
     list_custom_widgets,
-    list_devices,
     list_network_integrations,
     list_users,
     list_widget_custom_names,
@@ -38,7 +37,7 @@ def _describe_size(col_span: int, row_span: int) -> str:
     return known.get((col_span, row_span), f"{col_span} × {row_span}")
 
 
-def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> dict[str, Any]:
+def _build_tiles_report_sync(user_id: str, is_admin: bool) -> dict[str, Any]:
     config = load_dashboard_config()
     tabs = resolve_tabs(config)
     tab_names = {t["id"]: t["name"] for t in tabs}
@@ -48,10 +47,9 @@ def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> di
     all_widget_configs = list_widget_configs(config)
     custom_widget_map = {w["id"]: w for w in list_custom_widgets()}
     custom_names = list_widget_custom_names()
-    hidden_ids = hidden_widget_ids(user_id, device_id)
+    hidden_ids = hidden_widget_ids(user_id)
     users_map = {u["id"]: u["name"] for u in list_users()}
-    devices_map = {d["id"]: d["name"] for d in list_devices()}
-    wide_layouts = list_widget_layouts(user_id, device_id, "wide")
+    wide_layouts = list_widget_layouts(user_id, "wide")
     db_stats = get_tile_report_stats()
     network_integrations_map = {i["id"]: i for i in list_network_integrations()}
 
@@ -73,7 +71,6 @@ def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> di
 
         custom_widget_row = custom_widget_map.get(widget_id, {})
         owner_user_id = custom_widget_row.get("owner_user_id") or w.get("owner_user_id")
-        owner_device_id = custom_widget_row.get("owner_device_id") or w.get("owner_device_id")
 
         if not is_admin and owner_user_id is not None and owner_user_id != user_id:
             # Non-admins manage only their own tiles plus unowned/shared
@@ -82,7 +79,6 @@ def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> di
             continue
 
         owner_user_name = users_map.get(owner_user_id, owner_user_id) if owner_user_id else "System / Shared"
-        owner_device_name = devices_map.get(owner_device_id, owner_device_id) if owner_device_id else "All Devices"
 
         custom_name = custom_names.get(widget_id, "")
         has_custom_name = bool(custom_name)
@@ -112,7 +108,6 @@ def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> di
         else:
             scope = "network"
 
-        device_overridable = bool(plugin_cls.device_overridable_settings) if plugin_cls else False
         refresh_interval = plugin.refresh_interval_seconds if plugin else 300
 
         # Network integration if applicable
@@ -140,7 +135,6 @@ def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> di
                 "photos_count": 0,
                 "has_custom_settings": False,
                 "has_user_settings": False,
-                "has_device_settings": False,
                 "has_layout_overrides": False,
             },
         )
@@ -163,10 +157,7 @@ def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> di
                 "size_description": size_description,
                 "owner_user_id": owner_user_id,
                 "owner_user_name": owner_user_name,
-                "owner_device_id": owner_device_id,
-                "owner_device_name": owner_device_name,
                 "settings_scope": scope,
-                "device_overridable": device_overridable,
                 "refresh_interval_seconds": refresh_interval,
                 "network_integration": network_integration_name,
                 "is_hidden": is_hidden,
@@ -196,7 +187,6 @@ def _build_tiles_report_sync(user_id: str, device_id: str, is_admin: bool) -> di
 @router.get("/tiles")
 async def get_tiles_report(
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     is_admin = user.get("role") == "admin"
-    return await asyncio.to_thread(_build_tiles_report_sync, user["id"], device["id"], is_admin)
+    return await asyncio.to_thread(_build_tiles_report_sync, user["id"], is_admin)

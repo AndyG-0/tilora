@@ -128,7 +128,7 @@ test.describe('reports page', () => {
 		await memberContext.close();
 
 		// 5. Admin force-deletes the member-owned custom tile — a hard delete,
-		// not a per-device hide — verified via a follow-up API check.
+		// not a per-user hide — verified via a follow-up API check.
 		await page.locator('.search-input-wrapper input').fill(memberName);
 		const cardToDelete = page.locator('article.tile-row-card').first();
 		await cardToDelete.getByRole('button', { name: /Delete/ }).click();

@@ -99,6 +99,19 @@ def test_delete_a_member_succeeds(client):
     assert db.get_user("member1") is None
 
 
+def test_delete_a_member_purges_their_private_widgets(client):
+    _seed_users()
+    client.app.dependency_overrides[get_current_admin] = lambda: db.get_user("admin1")
+    layout = {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}
+    db.save_custom_widget("clock-members", "clock", layout, None, owner_user_id="member1")
+    db.save_custom_widget("clock-shared", "clock", layout, None)
+
+    response = client.delete("/api/admin/users/member1")
+
+    assert response.status_code == 200
+    assert [w["id"] for w in db.list_custom_widgets()] == ["clock-shared"]
+
+
 def test_delete_yourself_via_this_route_is_refused(client):
     _seed_users()
     db.update_user("member1", role="admin")

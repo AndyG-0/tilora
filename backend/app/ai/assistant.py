@@ -47,7 +47,6 @@ async def ask(
     text: str,
     system_prompt: str | None = None,
     user: dict[str, Any] | None = None,
-    device: dict[str, Any] | None = None,
     allowed_widget_ids: list[str] | None = None,
 ) -> PromptResult:
     # MCP servers (if any are configured) are connected fresh for each call
@@ -58,15 +57,15 @@ async def ask(
         plugins = registry.all()
         if allowed_widget_ids is not None:
             plugins = [plugin for plugin in plugins if plugin.id in allowed_widget_ids]
-        # user/device are only available for the interactive voice/text route
+        # user is only available for the interactive voice/text route
         # (POST /api/assistant/ask) — the scheduled AI-insights job has no
         # request context, so it keeps reading each plugin's base/shared
         # settings, same as before. When present, resolve each plugin's
-        # personal/device-scoped settings the same way the dashboard tile
+        # personal-scope settings the same way the dashboard tile
         # does, so voice sees the same data the user configured (e.g. which
         # calendars to show), not the registry singleton's base config.
-        if user is not None and device is not None:
-            plugins = [await scoped_plugin(plugin, user, device) for plugin in plugins]
+        if user is not None:
+            plugins = [await scoped_plugin(plugin, user) for plugin in plugins]
 
         settings = await effective_settings()
         searxng_url = settings.get("searxng_url")

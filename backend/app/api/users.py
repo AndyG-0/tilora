@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
+from app.api.widgets import purge_user_custom_widgets
 from app.auth import (
     SESSION_COOKIE_NAME,
     _hash_token,
@@ -180,6 +181,7 @@ async def delete_profile(user: dict[str, Any] = Depends(get_current_user)):
     all_users = await asyncio.to_thread(list_users)
     if len(all_users) <= 1:
         raise HTTPException(status_code=400, detail="Can't delete the only remaining profile")
+    await purge_user_custom_widgets(user["id"])
     await asyncio.to_thread(delete_user, user["id"])
     return {"status": "ok"}
 

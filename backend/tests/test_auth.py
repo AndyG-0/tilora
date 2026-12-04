@@ -180,6 +180,10 @@ def _seed_pre_hashing_row(db_path, *, device_id="dev1", user_id="alice", session
             "VALUES (?, ?, ?, ?, ?, ?)",
             ("widget1", "clock", "{}", None, user_id, device_id),
         )
+        conn.execute(
+            "INSERT INTO widget_layout (user_id, device_id, breakpoint, widget_id, layout) VALUES (?, ?, ?, ?, ?)",
+            (user_id, device_id, "wide", "widget1", '{"col": 2, "row": 3}'),
+        )
         conn.commit()
     finally:
         conn.close()
@@ -196,10 +200,12 @@ def test_migration_019_rehashes_pre_upgrade_device_and_session_ids(tmp_db_pre_to
     assert db.get_device(hashed_device_id) is not None
     assert db.get_session("sess1") is None
     assert db.get_session(hashed_session_id) is not None
-    # The device-scoped foreign-key-ish column on custom_widgets must follow
-    # the id rewrite too, or a pre-upgrade private tile would silently stop
-    # matching its owning device forever.
-    assert db.list_custom_widgets()[0]["owner_device_id"] == hashed_device_id
+    # Device-scoped rows must follow the id rewrite, or migration 021 (which
+    # keeps each user's rows from their most recently seen *registered*
+    # device) couldn't match them to their device and would rank them last.
+    # The private tile keeps its owner, now visible on all their devices.
+    assert db.list_widget_layouts("alice", "wide") == {"widget1": {"col": 2, "row": 3}}
+    assert db.list_custom_widgets()[0]["owner_user_id"] == "alice"
 
 
 async def test_get_current_device_resolves_a_pre_upgrade_cookie_without_duplicating(tmp_db_pre_token_hashing):

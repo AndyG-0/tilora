@@ -300,7 +300,7 @@ test_piped_execution() {
   install_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install.sh"
   local help_output
   help_output="$(bash -s -- --help < "$install_script")"
-  printf '%s\n' "$help_output" | grep -Fq "Tilora Linux Installer" || fail_test "piped execution failed to run --help"
+  grep -Fq "Tilora Linux Installer" <<<"$help_output" || fail_test "piped execution failed to run --help"
   pass "supports piped execution (curl | bash) under set -u"
 }
 
@@ -309,7 +309,7 @@ test_uninstall() {
   uninstall_script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/uninstall.sh"
   local help_output
   help_output="$(bash -s -- --help < "$uninstall_script")"
-  printf '%s\n' "$help_output" | grep -Fq "Tilora Linux Uninstaller" || fail_test "uninstall piped execution failed --help"
+  grep -Fq "Tilora Linux Uninstaller" <<<"$help_output" || fail_test "uninstall piped execution failed --help"
 
   # Setup mock environment for uninstallation
   local mock_home="$TEST_ROOT/uninst_home"

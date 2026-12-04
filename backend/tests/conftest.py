@@ -10,6 +10,7 @@ from app.plugins.base import registry
 from app.scheduler import scheduler
 from app.storage import db
 from app.storage.cache import cache
+from tests.schema_v0_17_0 import V0_17_0_SCHEMA
 
 
 @pytest.fixture(autouse=True)
@@ -67,6 +68,10 @@ def tmp_db_pre_token_hashing(tmp_path, monkeypatch):
     way — the raw bearer token as the primary key, as every row was before
     that release added hashing — and then call `db.init_db()` itself to
     exercise the migration.
+
+    Built from the frozen v0.17.0 schema rather than the current `_SCHEMA`,
+    since those pre-upgrade rows include per-device columns migration 021
+    later removed.
     """
     db_path = tmp_path / "test.db"
     monkeypatch.setattr(db, "DB_PATH", db_path)
@@ -74,7 +79,7 @@ def tmp_db_pre_token_hashing(tmp_path, monkeypatch):
     crypto.reset_key_cache()
     conn = sqlite3.connect(db_path)
     try:
-        conn.executescript(db._SCHEMA)
+        conn.executescript(V0_17_0_SCHEMA)
         # Index, not `len(db._MIGRATIONS) - 1` — that only meant "one short of
         # migration 019" back when 019 was the last migration in the tuple;
         # it silently breaks (skips 019 entirely) the moment a migration is

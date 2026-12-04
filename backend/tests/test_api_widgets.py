@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 import app.scheduler as scheduler_module
 from app.api import widgets
-from app.auth import get_current_device, get_current_user
+from app.auth import get_current_user
 from app.plugins import scoping
 from app.plugins.ai_insights.plugin import AIInsightsPlugin
 from app.plugins.base import Plugin, registry
@@ -27,7 +27,6 @@ from app.storage import db
 from app.storage.cache import cache, user_locale_cache_key
 
 TEST_USER_ID = "test-user"
-TEST_DEVICE_ID = "test-device"
 
 
 class StubPlugin(Plugin):
@@ -71,13 +70,12 @@ class StubPersonalPlugin(StubPlugin):
         return {"value": self.config["settings"].get("value", "default")}
 
 
-class StubDeviceOverridablePlugin(StubPlugin):
-    """A network-scope stub with one device-overridable key, so a test can
-    tell a household default apart from a per-device override."""
+class StubEchoPlugin(StubPlugin):
+    """A network-scope stub whose content reflects its own settings, so a
+    test can tell an old household default apart from a new one."""
 
-    id = "device-stub"
-    name = "Stub Device Overridable"
-    device_overridable_settings = frozenset({"value"})
+    id = "echo-stub"
+    name = "Stub Echo"
     default_settings: ClassVar[dict[str, Any]] = {"value": "default"}
 
     async def get_summary(self) -> dict[str, Any]:
@@ -118,27 +116,6 @@ class StubValidatingPlugin(StubPlugin):
             raise ValueError("value 'bad' is not allowed")
 
 
-class StubPersonalDeviceOverridablePlugin(StubPlugin):
-    """A personal-scope stub with one device-overridable key. No shipped
-    plugin combines these two today, but Plugin.device_overridable_settings
-    documents the combination as supported, so this covers the cache
-    invalidation path for it."""
-
-    id = "personal-device-stub"
-    name = "Stub Personal Device Overridable"
-    settings_scope = "personal"
-    device_overridable_settings = frozenset({"value"})
-    default_settings: ClassVar[dict[str, Any]] = {"value": "default"}
-
-    async def get_summary(self) -> dict[str, Any]:
-        self.summary_calls += 1
-        return {"value": self.config["settings"].get("value", "default")}
-
-    async def get_detail(self) -> dict[str, Any]:
-        self.detail_calls += 1
-        return {"value": self.config["settings"].get("value", "default")}
-
-
 @pytest.fixture
 def client():
     app = FastAPI()
@@ -150,7 +127,6 @@ def client():
     # gating itself is covered by the dedicated tests further down, which
     # override this dependency per-test.
     app.dependency_overrides[get_current_user] = lambda: {"id": TEST_USER_ID, "role": "admin"}
-    app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID}
     return TestClient(app)
 
 
@@ -160,7 +136,6 @@ def member_client():
     app = FastAPI()
     app.include_router(widgets.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "member-user", "role": "member"}
-    app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID}
     return TestClient(app)
 
 
@@ -225,12 +200,8 @@ def test_list_widgets_rejects_an_unknown_breakpoint(client, dashboard_yaml, tmp_
 
 
 def test_list_widgets_narrow_and_wide_layouts_are_independent(client, dashboard_yaml, tmp_db):
-    db.save_widget_layout(
-        TEST_USER_ID, TEST_DEVICE_ID, "wide", "stub", {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}
-    )
-    db.save_widget_layout(
-        TEST_USER_ID, TEST_DEVICE_ID, "narrow", "stub", {"col": 3, "row": 3, "colSpan": 2, "rowSpan": 2}
-    )
+    db.save_widget_layout(TEST_USER_ID, "wide", "stub", {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1})
+    db.save_widget_layout(TEST_USER_ID, "narrow", "stub", {"col": 3, "row": 3, "colSpan": 2, "rowSpan": 2})
 
     wide = client.get("/api/widgets?breakpoint=wide").json()
     narrow = client.get("/api/widgets?breakpoint=narrow").json()
@@ -272,9 +243,7 @@ widgets:
 
 
 def test_list_widgets_reflects_persisted_layout_override(client, dashboard_yaml, tmp_db):
-    db.save_widget_layout(
-        TEST_USER_ID, TEST_DEVICE_ID, "wide", "stub", {"col": 3, "row": 2, "colSpan": 1, "rowSpan": 1}
-    )
+    db.save_widget_layout(TEST_USER_ID, "wide", "stub", {"col": 3, "row": 2, "colSpan": 1, "rowSpan": 1})
 
     response = client.get("/api/widgets?breakpoint=wide")
 
@@ -295,13 +264,13 @@ def test_update_widgets_layout_persists_and_swaps(client, dashboard_yaml, tmp_db
     )
 
     assert response.status_code == 200
-    assert db.get_widget_layout(TEST_USER_ID, TEST_DEVICE_ID, "wide", "stub") == {
+    assert db.get_widget_layout(TEST_USER_ID, "wide", "stub") == {
         "col": 2,
         "row": 1,
         "colSpan": 1,
         "rowSpan": 1,
     }
-    assert db.get_widget_layout(TEST_USER_ID, TEST_DEVICE_ID, "wide", "hidden") == {
+    assert db.get_widget_layout(TEST_USER_ID, "wide", "hidden") == {
         "col": 1,
         "row": 1,
         "colSpan": 1,
@@ -701,7 +670,6 @@ def test_personal_scope_settings_and_summary_are_isolated_per_user(dashboard_yam
         app = FastAPI()
         app.include_router(widgets.router)
         app.dependency_overrides[get_current_user] = lambda uid=user_id: {"id": uid, "role": "member"}
-        app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID}
         return TestClient(app)
 
     alice, bob = make_client("alice"), make_client("bob")
@@ -732,7 +700,6 @@ def test_personal_scope_summary_is_cached_per_user(dashboard_yaml, tmp_db, monke
     app = FastAPI()
     app.include_router(widgets.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "alice", "role": "member"}
-    app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID}
     alice_client = TestClient(app)
 
     assert alice_client.get("/api/widgets/personal-stub/summary").json() == {"value": "alice's"}
@@ -827,10 +794,11 @@ def test_add_widget_appears_in_list_widgets(client, dashboard_yaml, tmp_db):
     assert widget_id in ids
 
 
-def test_self_added_widget_is_not_visible_on_a_different_device(client, dashboard_yaml, tmp_db):
+def test_self_added_widget_is_private_to_the_user_who_added_it(client, dashboard_yaml, tmp_db):
     # A plain self-add (no owner_user_id in the request body) is private to
-    # the (user, device) pair that created it — it must not appear when the
-    # same user fetches their widget list from a different device.
+    # the user who created it — it follows them to every device (there's no
+    # device dimension to visibility at all any more) but must not appear in
+    # another household member's widget list.
     add_response = client.post(
         "/api/widgets",
         json={"type": "clock", "layout": {"col": 2, "row": 1, "colSpan": 1, "rowSpan": 1}, "tab": "default"},
@@ -839,13 +807,11 @@ def test_self_added_widget_is_not_visible_on_a_different_device(client, dashboar
 
     other_app = FastAPI()
     other_app.include_router(widgets.router)
-    other_app.dependency_overrides[get_current_user] = lambda: {"id": TEST_USER_ID, "role": "admin"}
-    other_app.dependency_overrides[get_current_device] = lambda: {"id": "a-different-device"}
-    other_device_client = TestClient(other_app)
+    other_app.dependency_overrides[get_current_user] = lambda: {"id": "someone-else", "role": "admin"}
+    other_user_client = TestClient(other_app)
 
-    response = other_device_client.get("/api/widgets?breakpoint=wide")
-
-    assert widget_id not in [w["id"] for w in response.json()]
+    assert widget_id in [w["id"] for w in client.get("/api/widgets?breakpoint=wide").json()]
+    assert widget_id not in [w["id"] for w in other_user_client.get("/api/widgets?breakpoint=wide").json()]
 
 
 def test_add_widget_persists_default_settings(client, dashboard_yaml, tmp_db):
@@ -950,9 +916,6 @@ def test_add_widget_admin_can_assign_owner_to_other_user(client, dashboard_yaml,
     row = db.list_custom_widgets()[0]
     assert row["id"] == widget_id
     assert row["owner_user_id"] == "other-user"
-    # None = visible to that user on any of their devices, not just the
-    # (device) the admin happened to be using — see _widget_is_visible.
-    assert row["owner_device_id"] is None
 
 
 def test_add_widget_member_cannot_assign_owner_to_other_user(member_client, dashboard_yaml, tmp_db):
@@ -985,24 +948,21 @@ def test_add_widget_rejects_unknown_owner_user_id(client, dashboard_yaml, tmp_db
     assert db.list_custom_widgets() == []
 
 
-def test_list_widgets_visible_to_admin_assigned_user_on_any_device(dashboard_yaml, tmp_db):
-    # owner_device_id=None (as set by an admin assigning a tile to a user,
-    # rather than a user creating their own) must not be read as "only
-    # visible on device None" — it means "any of that user's devices".
+def test_list_widgets_visible_to_admin_assigned_user_only(dashboard_yaml, tmp_db):
+    # A tile an admin assigns to a user is visible to that user, and only
+    # that user — see _widget_is_visible.
     db.save_custom_widget(
         "personal-stub",
         "personal-stub",
         {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1},
         None,
         "target-user",
-        None,
     )
     registry.register(StubPersonalPlugin({"id": "personal-stub", "settings": {}}))
 
     app = FastAPI()
     app.include_router(widgets.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "target-user", "role": "member"}
-    app.dependency_overrides[get_current_device] = lambda: {"id": "a-device-they-never-used-before"}
     target_client = TestClient(app)
 
     response = target_client.get("/api/widgets?breakpoint=wide")
@@ -1011,7 +971,6 @@ def test_list_widgets_visible_to_admin_assigned_user_on_any_device(dashboard_yam
     other_app = FastAPI()
     other_app.include_router(widgets.router)
     other_app.dependency_overrides[get_current_user] = lambda: {"id": "someone-else", "role": "member"}
-    other_app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID}
     other_client = TestClient(other_app)
 
     response = other_client.get("/api/widgets?breakpoint=wide")
@@ -1031,7 +990,7 @@ def test_remove_widget_requires_login(unauthenticated_client, dashboard_yaml, tm
 
 def test_remove_widget_hides_network_scope_widget_for_member(member_client, dashboard_yaml, tmp_db):
     # "stub" is a dashboard.yaml widget with no custom_widgets row, so it's
-    # never "owned" by any (user, device) pair — deleting it always hides it
+    # never "owned" by any user — deleting it always hides it
     # from just the requester's own list rather than deleting it outright.
     # The admin-only gate only applies to the full-delete path (an owned
     # widget's creator lacking write access), which a shared default never
@@ -1045,7 +1004,7 @@ def test_remove_widget_hides_network_scope_widget_for_member(member_client, dash
     assert registry.get("stub") is not None
 
 
-def test_remove_widget_owned_by_a_different_device_is_hidden_not_deleted(member_client, dashboard_yaml, tmp_db):
+def test_remove_widget_owned_by_a_different_user_is_hidden_not_deleted(member_client, dashboard_yaml, tmp_db):
     # A non-admin non-owner still only hides. (Admins now force-delete
     # widgets they don't own — see test_remove_widget_admin_force_deletes_*
     # below — so this must use member_client, not the admin `client`.)
@@ -1055,7 +1014,6 @@ def test_remove_widget_owned_by_a_different_device_is_hidden_not_deleted(member_
         {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1},
         None,
         "other-user",
-        "other-device",
     )
     registry.register(StubPersonalPlugin({"id": "personal-stub", "settings": {}}))
 
@@ -1064,7 +1022,7 @@ def test_remove_widget_owned_by_a_different_device_is_hidden_not_deleted(member_
     assert response.status_code == 200
     assert response.json() == {"status": "hidden"}
     assert registry.get("personal-stub") is not None
-    assert db.hidden_widget_ids("member-user", TEST_DEVICE_ID) == {"personal-stub"}
+    assert db.hidden_widget_ids("member-user") == {"personal-stub"}
 
 
 def test_remove_widget_allows_member_for_personal_scope_widget(member_client, dashboard_yaml, tmp_db):
@@ -1078,14 +1036,11 @@ def test_remove_widget_rejects_the_owner_when_they_lack_write_access(client, das
     # never create a network-scope custom widget in the first place), but
     # remove_widget still runs require_write_access on the owned-delete path
     # — exercise it directly.
-    db.save_custom_widget(
-        "stub", "stub", {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}, None, "member-user", TEST_DEVICE_ID
-    )
+    db.save_custom_widget("stub", "stub", {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}, None, "member-user")
     registry.register(StubPlugin({}))
     app = FastAPI()
     app.include_router(widgets.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "member-user", "role": "member"}
-    app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID}
     member_owner_client = TestClient(app)
 
     response = member_owner_client.delete("/api/widgets/stub")
@@ -1103,7 +1058,7 @@ def test_remove_widget_hides_yaml_widget_and_leaves_it_registered(client, dashbo
     assert response.status_code == 200
     assert response.json() == {"status": "hidden"}
     assert registry.get("stub") is plugin
-    assert db.hidden_widget_ids(TEST_USER_ID, TEST_DEVICE_ID) == {"stub"}
+    assert db.hidden_widget_ids(TEST_USER_ID) == {"stub"}
 
 
 def test_remove_widget_hides_yaml_widget_from_list(client, dashboard_yaml, tmp_db):
@@ -1127,7 +1082,7 @@ def test_remove_widget_deletes_custom_widget_entirely(client, dashboard_yaml, tm
     assert response.status_code == 200
     assert registry.get(widget_id) is None
     assert db.list_custom_widgets() == []
-    assert db.hidden_widget_ids(TEST_USER_ID, TEST_DEVICE_ID) == set()
+    assert db.hidden_widget_ids(TEST_USER_ID) == set()
 
 
 def test_remove_widget_admin_force_deletes_widget_owned_by_another_user(client, dashboard_yaml, tmp_db):
@@ -1137,7 +1092,6 @@ def test_remove_widget_admin_force_deletes_widget_owned_by_another_user(client, 
         {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1},
         None,
         "other-user",
-        "other-device",
     )
     registry.register(StubPersonalPlugin({"id": "personal-stub", "settings": {}}))
 
@@ -1159,7 +1113,7 @@ def test_remove_widget_admin_cannot_force_delete_builtin_widget(client, dashboar
     assert response.status_code == 200
     assert response.json() == {"status": "hidden"}
     assert registry.get("stub") is not None
-    assert db.hidden_widget_ids(TEST_USER_ID, TEST_DEVICE_ID) == {"stub"}
+    assert db.hidden_widget_ids(TEST_USER_ID) == {"stub"}
 
 
 def test_remove_widget_member_still_only_hides_others_widgets(member_client, dashboard_yaml, tmp_db):
@@ -1169,7 +1123,6 @@ def test_remove_widget_member_still_only_hides_others_widgets(member_client, das
         {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1},
         None,
         "other-user",
-        "other-device",
     )
     registry.register(StubPersonalPlugin({"id": "personal-stub", "settings": {}}))
 
@@ -1212,7 +1165,6 @@ def test_remove_widget_deletes_per_user_settings(client, dashboard_yaml, tmp_db)
         {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1},
         None,
         TEST_USER_ID,
-        TEST_DEVICE_ID,
     )
     registry.register(StubPersonalPlugin({"id": "personal-stub", "settings": {}}))
     db.save_widget_user_settings(TEST_USER_ID, "personal-stub", {"value": "mine"})
@@ -1240,142 +1192,25 @@ def test_run_invalidates_cached_summary_and_detail(client, dashboard_yaml, tmp_d
     assert client.get("/api/widgets/ai-insights/detail").json()["text"] == "Fresh briefing"
 
 
-def test_get_device_settings_returns_empty_when_unset(client, dashboard_yaml, tmp_db):
-    registry.register(StubDeviceOverridablePlugin({"settings": {"value": "default"}}))
-
-    response = client.get("/api/widgets/device-stub/device-settings")
-
-    assert response.status_code == 200
-    assert response.json() == {}
-
-
-def test_get_device_settings_returns_404_for_unregistered_widget(client, dashboard_yaml):
-    response = client.get("/api/widgets/nonexistent/device-settings")
-    assert response.status_code == 404
-
-
-def test_update_device_settings_rejects_keys_not_device_overridable(client, dashboard_yaml, tmp_db):
-    registry.register(StubDeviceOverridablePlugin({"settings": {"value": "default"}}))
-
-    response = client.patch("/api/widgets/device-stub/device-settings", json={"other": "nope"})
-
-    assert response.status_code == 400
-    assert db.get_widget_device_settings(TEST_DEVICE_ID, "device-stub") is None
-
-
-def test_update_device_settings_persists_and_returns_merged_override(client, dashboard_yaml, tmp_db):
-    registry.register(StubDeviceOverridablePlugin({"settings": {"value": "default"}}))
-
-    response = client.patch("/api/widgets/device-stub/device-settings", json={"value": "overridden"})
-
-    assert response.status_code == 200
-    assert response.json() == {"value": "overridden"}
-    assert db.get_widget_device_settings(TEST_DEVICE_ID, "device-stub") == {"value": "overridden"}
-
-
-def test_update_device_settings_invalidates_cached_summary_and_detail(client, dashboard_yaml, tmp_db):
-    plugin = StubDeviceOverridablePlugin({"settings": {"value": "default"}})
-    registry.register(plugin)
-    assert client.get("/api/widgets/device-stub/summary").json() == {"value": "default"}
-
-    client.patch("/api/widgets/device-stub/device-settings", json={"value": "overridden"})
-
-    assert client.get("/api/widgets/device-stub/summary").json() == {"value": "overridden"}
-
-
-def test_device_settings_are_isolated_between_devices(dashboard_yaml, tmp_db):
-    plugin = StubDeviceOverridablePlugin({"settings": {"value": "default"}})
+def test_updating_network_default_invalidates_every_users_cache(dashboard_yaml, tmp_db):
+    plugin = StubEchoPlugin({"settings": {"value": "default"}})
     registry.register(plugin)
 
-    def make_client(device_id: str) -> TestClient:
+    def make_client(user_id: str) -> TestClient:
         app = FastAPI()
         app.include_router(widgets.router)
-        app.dependency_overrides[get_current_user] = lambda: {"id": TEST_USER_ID, "role": "admin"}
-        app.dependency_overrides[get_current_device] = lambda did=device_id: {"id": did}
+        app.dependency_overrides[get_current_user] = lambda uid=user_id: {"id": uid, "role": "admin"}
         return TestClient(app)
 
-    device_a, device_b = make_client("device-a"), make_client("device-b")
+    alice, bob = make_client("alice"), make_client("bob")
+    # Populate a cached summary for both users under the old default.
+    alice.get("/api/widgets/echo-stub/summary")
+    bob.get("/api/widgets/echo-stub/summary")
 
-    device_a.patch("/api/widgets/device-stub/device-settings", json={"value": "a's value"})
+    alice.patch("/api/widgets/echo-stub/settings", json={"value": "new-default"})
 
-    assert device_a.get("/api/widgets/device-stub/summary").json() == {"value": "a's value"}
-    assert device_b.get("/api/widgets/device-stub/summary").json() == {"value": "default"}
-    # Never mutated in place — with_settings() built a throwaway instance per request.
-    assert plugin.config["settings"] == {"value": "default"}
-
-
-def test_updating_network_default_invalidates_every_devices_cache(dashboard_yaml, tmp_db):
-    plugin = StubDeviceOverridablePlugin({"settings": {"value": "default"}})
-    registry.register(plugin)
-
-    def make_client(device_id: str) -> TestClient:
-        app = FastAPI()
-        app.include_router(widgets.router)
-        app.dependency_overrides[get_current_user] = lambda: {"id": TEST_USER_ID, "role": "admin"}
-        app.dependency_overrides[get_current_device] = lambda did=device_id: {"id": did}
-        return TestClient(app)
-
-    device_a, device_b = make_client("device-a"), make_client("device-b")
-    # Populate a cached summary for both devices under the old default.
-    device_a.get("/api/widgets/device-stub/summary")
-    device_b.get("/api/widgets/device-stub/summary")
-
-    device_a.patch("/api/widgets/device-stub/settings", json={"value": "new-default"})
-
-    assert device_a.get("/api/widgets/device-stub/summary").json() == {"value": "new-default"}
-    assert device_b.get("/api/widgets/device-stub/summary").json() == {"value": "new-default"}
-
-
-def test_updating_personal_settings_invalidates_every_devices_cache_for_that_user(dashboard_yaml, tmp_db):
-    plugin = StubPersonalDeviceOverridablePlugin({"settings": {"value": "default"}})
-    registry.register(plugin)
-
-    def make_client(device_id: str) -> TestClient:
-        app = FastAPI()
-        app.include_router(widgets.router)
-        app.dependency_overrides[get_current_user] = lambda: {"id": TEST_USER_ID, "role": "admin"}
-        app.dependency_overrides[get_current_device] = lambda did=device_id: {"id": did}
-        return TestClient(app)
-
-    device_a, device_b = make_client("device-a"), make_client("device-b")
-    # Populate a cached summary for both of this user's devices under the old value.
-    device_a.get("/api/widgets/personal-device-stub/summary")
-    device_b.get("/api/widgets/personal-device-stub/summary")
-
-    device_a.patch("/api/widgets/personal-device-stub/settings", json={"value": "mine"})
-
-    assert device_a.get("/api/widgets/personal-device-stub/summary").json() == {"value": "mine"}
-    assert device_b.get("/api/widgets/personal-device-stub/summary").json() == {"value": "mine"}
-
-
-def test_clear_device_settings_falls_back_to_household_default(client, dashboard_yaml, tmp_db):
-    registry.register(StubDeviceOverridablePlugin({"settings": {"value": "default"}}))
-    client.patch("/api/widgets/device-stub/device-settings", json={"value": "overridden"})
-    assert client.get("/api/widgets/device-stub/summary").json() == {"value": "overridden"}
-
-    response = client.delete("/api/widgets/device-stub/device-settings")
-
-    assert response.status_code == 200
-    assert db.get_widget_device_settings(TEST_DEVICE_ID, "device-stub") is None
-    assert client.get("/api/widgets/device-stub/summary").json() == {"value": "default"}
-
-
-def test_remove_widget_deletes_device_settings(client, dashboard_yaml, tmp_db):
-    db.save_custom_widget(
-        "device-stub",
-        "device-stub",
-        {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1},
-        None,
-        TEST_USER_ID,
-        TEST_DEVICE_ID,
-    )
-    registry.register(StubDeviceOverridablePlugin({"settings": {"value": "default"}}))
-    db.save_widget_device_settings(TEST_DEVICE_ID, "device-stub", {"value": "mine"})
-
-    response = client.delete("/api/widgets/device-stub")
-
-    assert response.status_code == 200
-    assert db.get_widget_device_settings(TEST_DEVICE_ID, "device-stub") is None
+    assert alice.get("/api/widgets/echo-stub/summary").json() == {"value": "new-default"}
+    assert bob.get("/api/widgets/echo-stub/summary").json() == {"value": "new-default"}
 
 
 def test_update_settings_rejects_connection_keys_for_network_integration_plugins(client, tmp_db):

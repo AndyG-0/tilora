@@ -9,6 +9,7 @@ import yaml
 
 from app import config
 from app.storage import db
+from tests.schema_v0_17_0 import V0_17_0_SCHEMA
 
 
 def test_fresh_install_ends_with_zero_users_and_zero_admins(tmp_db):
@@ -1245,7 +1246,7 @@ def test_migration_020_remove_packages_widget(tmp_path):
     db_path = tmp_path / "migration20.db"
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
-    conn.executescript(db._SCHEMA)
+    conn.executescript(V0_17_0_SCHEMA)
     conn.execute(
         "CREATE TABLE packages ("
         "id INTEGER PRIMARY KEY AUTOINCREMENT, widget_id TEXT NOT NULL, tracking_number TEXT NOT NULL)"
@@ -1300,3 +1301,142 @@ def test_migration_020_remove_packages_widget(tmp_path):
     hidden_widgets = {r["widget_id"] for r in conn.execute("SELECT widget_id FROM hidden_widget_ids")}
     assert hidden_widgets == {"rss"}
     conn.close()
+
+
+def _v0_17_0_db(db_path):
+    """A database exactly as a v0.17.0 deployment has it on disk: the
+    frozen schema, every migration through 020 already applied."""
+    conn = sqlite3.connect(db_path)
+    conn.executescript(V0_17_0_SCHEMA)
+    conn.execute(f"PRAGMA user_version = {db._MIGRATIONS.index(db._migration_021_drop_device_layout_scoping)}")
+    conn.commit()
+    return conn
+
+
+def _assert_final_device_free_shapes(db_path):
+    conn = sqlite3.connect(db_path)
+    try:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        indexes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == len(db._MIGRATIONS)
+        assert "widget_device_settings" not in tables
+        assert "device_id" not in {r[1] for r in conn.execute("PRAGMA table_info(widget_layout)")}
+        assert "device_id" not in {r[1] for r in conn.execute("PRAGMA table_info(hidden_widget_ids)")}
+        assert "owner_device_id" not in {r[1] for r in conn.execute("PRAGMA table_info(custom_widgets)")}
+        assert "idx_widget_layout_widget_id" in indexes
+        # Screensaver settings deliberately stay per (user, device).
+        assert "device_id" in {r[1] for r in conn.execute("PRAGMA table_info(screensaver_settings)")}
+    finally:
+        conn.close()
+
+
+def test_migration_021_keeps_each_users_most_recently_seen_devices_layout(tmp_path, monkeypatch):
+    db_path = tmp_path / "v0_17_0.db"
+    conn = _v0_17_0_db(db_path)
+    conn.executemany(
+        "INSERT INTO devices (id, name, created_at, last_seen_at) VALUES (?, ?, ?, ?)",
+        [
+            ("old-tablet", "Old Tablet", "2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"),
+            ("kitchen", "Kitchen", "2026-01-01T00:00:00Z", "2026-11-01T00:00:00Z"),
+        ],
+    )
+    conn.executemany(
+        "INSERT INTO widget_layout (user_id, device_id, breakpoint, widget_id, layout) VALUES (?, ?, ?, ?, ?)",
+        [
+            ("alice", "old-tablet", "wide", "clock", '{"col": 1}'),
+            ("alice", "old-tablet", "wide", "weather", '{"col": 2}'),
+            ("alice", "kitchen", "wide", "clock", '{"col": 3}'),
+            ("alice", "kitchen", "narrow", "clock", '{"col": 4}'),
+            # Bob only ever used the old tablet — it's still his most recent.
+            ("bob", "old-tablet", "wide", "clock", '{"col": 5}'),
+        ],
+    )
+    conn.executemany(
+        "INSERT INTO hidden_widget_ids (user_id, device_id, widget_id) VALUES (?, ?, ?)",
+        [("alice", "old-tablet", "rss"), ("alice", "kitchen", "photos"), ("bob", "old-tablet", "rss")],
+    )
+    conn.execute(
+        "INSERT INTO custom_widgets (id, type, layout, tab, owner_user_id, owner_device_id) "
+        "VALUES ('clock-mine', 'clock', '{}', NULL, 'alice', 'old-tablet')"
+    )
+    conn.execute(
+        "INSERT INTO widget_device_settings (device_id, widget_id, settings) VALUES ('kitchen', 'clock', '{}')"
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(db, "DB_PATH", db_path)
+    db.init_db()
+
+    _assert_final_device_free_shapes(db_path)
+    # Alice keeps the kitchen screen's rows (her most recently seen device),
+    # at both breakpoints; the old tablet's are dropped, not merged in.
+    assert db.list_widget_layouts("alice", "wide") == {"clock": {"col": 3}}
+    assert db.list_widget_layouts("alice", "narrow") == {"clock": {"col": 4}}
+    assert db.hidden_widget_ids("alice") == {"photos"}
+    # Each user's winner is picked independently.
+    assert db.list_widget_layouts("bob", "wide") == {"clock": {"col": 5}}
+    assert db.hidden_widget_ids("bob") == {"rss"}
+    # A tile created on one device now belongs to its user on every device.
+    assert db.list_custom_widgets() == [
+        {"id": "clock-mine", "type": "clock", "layout": {}, "tab": None, "owner_user_id": "alice"}
+    ]
+
+    # Idempotent: re-running init_db against the migrated file is a no-op.
+    db.init_db()
+    assert db.list_widget_layouts("alice", "wide") == {"clock": {"col": 3}}
+
+
+def test_migration_021_keeps_rows_whose_device_is_not_registered(tmp_path, monkeypatch):
+    # Migration 001 re-keyed pre-multi-user rows under a "default" device id
+    # that may never have been a real `devices` row — with no last_seen_at to
+    # rank, it must still win when it's the user's only device rather than
+    # being silently dropped.
+    db_path = tmp_path / "v0_17_0.db"
+    conn = _v0_17_0_db(db_path)
+    conn.execute(
+        "INSERT INTO widget_layout (user_id, device_id, breakpoint, widget_id, layout) "
+        "VALUES ('default', 'default', 'wide', 'clock', '{\"col\": 1}')"
+    )
+    conn.execute("INSERT INTO hidden_widget_ids (user_id, device_id, widget_id) VALUES ('default', 'default', 'rss')")
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(db, "DB_PATH", db_path)
+    db.init_db()
+
+    assert db.list_widget_layouts("default", "wide") == {"clock": {"col": 1}}
+    assert db.hidden_widget_ids("default") == {"rss"}
+
+
+def test_migration_021_prefers_a_registered_device_over_an_unknown_one(tmp_path, monkeypatch):
+    db_path = tmp_path / "v0_17_0.db"
+    conn = _v0_17_0_db(db_path)
+    conn.execute(
+        "INSERT INTO devices (id, name, created_at, last_seen_at) "
+        "VALUES ('kitchen', 'Kitchen', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
+    )
+    conn.executemany(
+        "INSERT INTO widget_layout (user_id, device_id, breakpoint, widget_id, layout) VALUES (?, ?, ?, ?, ?)",
+        [("alice", "forgotten", "wide", "clock", '{"col": 1}'), ("alice", "kitchen", "wide", "clock", '{"col": 2}')],
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(db, "DB_PATH", db_path)
+    db.init_db()
+
+    assert db.list_widget_layouts("alice", "wide") == {"clock": {"col": 2}}
+
+
+def test_fresh_install_ends_at_the_final_device_free_shapes(tmp_path, monkeypatch):
+    # A brand-new file runs _SCHEMA and then every migration from 0 —
+    # including 009/010, which re-add device columns that 021 then removes.
+    db_path = tmp_path / "fresh.db"
+    monkeypatch.setattr(db, "DB_PATH", db_path)
+
+    db.init_db()
+
+    _assert_final_device_free_shapes(db_path)
+    db.save_widget_layout("alice", "wide", "clock", {"col": 1})
+    assert db.list_widget_layouts("alice", "wide") == {"clock": {"col": 1}}

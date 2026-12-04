@@ -62,10 +62,7 @@ const mockReportData: TileReportResponse = {
 			size_description: 'Standard (2 × 2)',
 			owner_user_id: null,
 			owner_user_name: 'System / Shared',
-			owner_device_id: null,
-			owner_device_name: 'All Devices',
 			settings_scope: 'network',
-			device_overridable: false,
 			refresh_interval_seconds: 300,
 			network_integration: null,
 			is_hidden: false,
@@ -78,7 +75,6 @@ const mockReportData: TileReportResponse = {
 				photos_count: 0,
 				has_custom_settings: true,
 				has_user_settings: false,
-				has_device_settings: false,
 				has_layout_overrides: false,
 			},
 		},
@@ -97,10 +93,7 @@ const mockReportData: TileReportResponse = {
 			size_description: 'Compact (1 × 1)',
 			owner_user_id: null,
 			owner_user_name: 'System / Shared',
-			owner_device_id: null,
-			owner_device_name: 'All Devices',
 			settings_scope: 'network',
-			device_overridable: false,
 			refresh_interval_seconds: 300,
 			network_integration: null,
 			is_hidden: false,
@@ -113,7 +106,6 @@ const mockReportData: TileReportResponse = {
 				photos_count: 0,
 				has_custom_settings: false,
 				has_user_settings: false,
-				has_device_settings: false,
 				has_layout_overrides: false,
 			},
 		},
@@ -132,10 +124,7 @@ const mockReportData: TileReportResponse = {
 			size_description: 'Banner (4 × 1)',
 			owner_user_id: 'user-1',
 			owner_user_name: 'Alice',
-			owner_device_id: 'dev-1',
-			owner_device_name: 'Kitchen Tablet',
 			settings_scope: 'personal',
-			device_overridable: false,
 			refresh_interval_seconds: 300,
 			network_integration: null,
 			is_hidden: false,
@@ -148,7 +137,6 @@ const mockReportData: TileReportResponse = {
 				photos_count: 0,
 				has_custom_settings: false,
 				has_user_settings: true,
-				has_device_settings: false,
 				has_layout_overrides: false,
 			},
 		},
@@ -189,7 +177,7 @@ describe('Tile Reporting Page', () => {
 		expect(screen.getByTitle('Default tiles defined in the system dashboard configuration file.')).toBeInTheDocument();
 		expect(screen.getByTitle('Tiles created dynamically by household members via the UI.')).toBeInTheDocument();
 		expect(screen.getByTitle('Tiles that have a custom user-assigned display name override.')).toBeInTheDocument();
-		expect(screen.getByTitle('Shared tiles hidden from view on your current device.')).toBeInTheDocument();
+		expect(screen.getByTitle("Shared tiles you've hidden from your dashboard on every device.")).toBeInTheDocument();
 		expect(screen.getByTitle('Total dashboard tabs configured for organizing tiles.')).toBeInTheDocument();
 	});
 

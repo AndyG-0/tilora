@@ -72,7 +72,7 @@ async def test_run_ai_widget_passes_topics_as_allowed_widget_ids(tmp_db, dashboa
     registry.register(plugin)
     captured = {}
 
-    async def fake_ask(text, system_prompt=None, user=None, device=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
         captured["allowed_widget_ids"] = allowed_widget_ids
         return PromptResult("Sunny and 75.")
 
@@ -88,7 +88,7 @@ async def test_run_ai_widget_passes_none_when_no_topics_selected(tmp_db, dashboa
     registry.register(plugin)
     captured = {}
 
-    async def fake_ask(text, system_prompt=None, user=None, device=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
         captured["allowed_widget_ids"] = allowed_widget_ids
         return PromptResult("Sunny and 75.")
 
@@ -104,7 +104,7 @@ async def test_run_ai_widget_passes_no_system_prompt_for_default_language(tmp_db
     registry.register(plugin)
     captured = {}
 
-    async def fake_ask(text, system_prompt=None, user=None, device=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
         captured["system_prompt"] = system_prompt
         return PromptResult("Sunny and 75.")
 
@@ -125,7 +125,7 @@ async def test_run_ai_widget_passes_locale_instruction_for_configured_language(t
     registry.register(plugin)
     captured = {}
 
-    async def fake_ask(text, system_prompt=None, user=None, device=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
         captured["system_prompt"] = system_prompt
         return PromptResult("Sunny and 75.")
 
@@ -156,9 +156,8 @@ async def test_run_ai_widget_resolves_owner_or_admin_user(tmp_db, dashboard_yaml
     registry.register(plugin)
     captured = {}
 
-    async def fake_ask(text, system_prompt=None, user=None, device=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
         captured["user"] = user
-        captured["device"] = device
         return PromptResult("Sunny and 75.")
 
     monkeypatch.setattr(scheduler_module.assistant, "ask", fake_ask)
@@ -166,7 +165,6 @@ async def test_run_ai_widget_resolves_owner_or_admin_user(tmp_db, dashboard_yaml
     # Base dashboard widget resolves admin user
     await scheduler_module.run_ai_widget(plugin)
     assert captured["user"]["id"] == "test-user"
-    assert captured["device"] == {"id": "server"}
 
     # Custom widget with owner resolves owner user
     db.create_user("alice", "Alice", None, None, None, None, "2026-01-01T00:00:00Z", role="member")
@@ -176,14 +174,12 @@ async def test_run_ai_widget_resolves_owner_or_admin_user(tmp_db, dashboard_yaml
         {"colSpan": 1, "rowSpan": 1},
         "home",
         owner_user_id="alice",
-        owner_device_id="dev-1",
     )
     custom_plugin = AIInsightsPlugin({"id": "ai-custom", "settings": {"cron": "* * * * *", "prompt": "Hi"}})
     registry.register(custom_plugin)
 
     await scheduler_module.run_ai_widget(custom_plugin)
     assert captured["user"]["id"] == "alice"
-    assert captured["device"] == {"id": "server"}
 
 
 def test_schedule_photo_index_widgets_only_schedules_photos_plugins():
