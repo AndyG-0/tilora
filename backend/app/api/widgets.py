@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from app.auth import get_current_device, get_current_user, require_write_access
+from app.auth import get_current_user, require_write_access
 from app.config import list_widget_configs, load_dashboard_config, resolve_tabs
 from app.plugins.ai_insights.plugin import AIInsightsPlugin
 from app.plugins.base import Plugin, registry
@@ -33,13 +33,10 @@ from app.storage.db import (
     delete_custom_widget,
     delete_hidden_widget_ids_for_widget,
     delete_photo_index,
-    delete_widget_device_settings,
-    delete_widget_device_settings_for_widget,
     delete_widget_layout_for_widget,
     delete_widget_user_settings_for_widget,
     get_user,
     get_user_preferences,
-    get_widget_device_settings,
     get_widget_user_settings,
     hidden_widget_ids,
     hide_widget,
@@ -47,7 +44,6 @@ from app.storage.db import (
     list_widget_layouts,
     save_custom_widget,
     save_widget_custom_name,
-    save_widget_device_settings,
     save_widget_layouts,
     save_widget_settings,
     save_widget_user_settings,
@@ -68,8 +64,9 @@ _PHOTO_INDEX_RELEVANT_SETTINGS = {
 }
 
 
-# Which viewport class a layout applies to, not which physical device — see
-# the `widget_layout` table comment in app.storage.db.
+# Which viewport class a layout applies to — a user's layout is shared by
+# every device they use, adapted per breakpoint. See the `widget_layout`
+# table comment in app.storage.db.
 Breakpoint = Literal["wide", "narrow"]
 
 
@@ -102,34 +99,24 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/widgets", tags=["widgets"])
 
 
-def _widget_is_visible(widget: dict[str, Any], user_id: str, device_id: str, hidden: set[str]) -> bool:
+def _widget_is_visible(widget: dict[str, Any], user_id: str, hidden: set[str]) -> bool:
     owner_user_id = widget.get("owner_user_id")
-    owner_device_id = widget.get("owner_device_id")
-    if owner_user_id is not None or owner_device_id is not None:
-        # A UI-added widget created after ownership tracking existed: each
-        # owner_* field constrains its own axis only if set, so an
-        # admin-assigned widget (owner_user_id set, owner_device_id left
-        # None) is visible to that user on any of their devices rather than
-        # matching no device at all.
-        if owner_user_id is not None and owner_user_id != user_id:
-            return False
-        if owner_device_id is not None and owner_device_id != device_id:
-            return False
-        return True
+    if owner_user_id is not None:
+        # A UI-added widget created after ownership tracking existed: private
+        # to its owner, on every device they use.
+        return owner_user_id == user_id
     # A dashboard.yaml widget, or a legacy pre-ownership custom widget:
-    # visible to everyone by default, opt-out per (user, device).
+    # visible to everyone by default, opt-out per user.
     return widget["id"] not in hidden
 
 
-def _list_widgets_sync(user_id: str, device_id: str, breakpoint: Breakpoint) -> list[dict[str, Any]]:
+def _list_widgets_sync(user_id: str, breakpoint: Breakpoint) -> list[dict[str, Any]]:
     config = load_dashboard_config()
     default_tab = resolve_tabs(config)[0]["id"]
-    layouts = list_widget_layouts(user_id, device_id, breakpoint)
-    hidden = hidden_widget_ids(user_id, device_id)
+    layouts = list_widget_layouts(user_id, breakpoint)
+    hidden = hidden_widget_ids(user_id)
     visible = [
-        w
-        for w in list_widget_configs(config)
-        if w.get("enabled", True) and _widget_is_visible(w, user_id, device_id, hidden)
+        w for w in list_widget_configs(config) if w.get("enabled", True) and _widget_is_visible(w, user_id, hidden)
     ]
     # Not every visible config entry has a live registry plugin yet (e.g. a
     # config referencing a type that failed to load) — display_names only
@@ -144,9 +131,9 @@ def _list_widgets_sync(user_id: str, device_id: str, breakpoint: Breakpoint) -> 
             "type": w["type"],
             "name": names.get(w["id"], w["type"]),
             # A drag-to-rearrange edit persisted at runtime overrides the
-            # dashboard.yaml position, scoped to this (user, device,
-            # breakpoint) triple — the same layering pattern widget settings
-            # overrides use, just with two extra dimensions.
+            # dashboard.yaml position, scoped to this (user, breakpoint)
+            # pair — the same layering pattern widget settings overrides
+            # use, just with an extra dimension.
             "layout": {**w["layout"], **layouts.get(w["id"], {})},
             "tab": w.get("tab", default_tab),
             # Lets the frontend poll each tile at the same cadence its data
@@ -165,13 +152,12 @@ def _list_widgets_sync(user_id: str, device_id: str, breakpoint: Breakpoint) -> 
 async def list_widgets(
     breakpoint: Breakpoint,
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     # One thread hop for the whole list (config-file read + one bulk layout
     # query) rather than one per widget — cheaper than to_thread-per-call
     # and this whole read is what needs to move off the event loop, not each
     # individual piece of it.
-    return await asyncio.to_thread(_list_widgets_sync, user["id"], device["id"], breakpoint)
+    return await asyncio.to_thread(_list_widgets_sync, user["id"], breakpoint)
 
 
 @router.get("/types")
@@ -186,11 +172,8 @@ async def widget_types():
 async def update_widgets_layout(
     payload: UpdateWidgetsLayoutRequest,
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
-    entries = [
-        (user["id"], device["id"], payload.breakpoint, entry.id, entry.layout.model_dump()) for entry in payload.widgets
-    ]
+    entries = [(user["id"], payload.breakpoint, entry.id, entry.layout.model_dump()) for entry in payload.widgets]
     await asyncio.to_thread(save_widget_layouts, entries)
     return {"status": "ok"}
 
@@ -199,7 +182,6 @@ async def update_widgets_layout(
 async def add_widget(
     payload: AddWidgetRequest,
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     plugin_cls = PLUGIN_CLASSES_BY_TYPE.get(payload.type)
     if plugin_cls is None:
@@ -213,7 +195,6 @@ async def add_widget(
     require_write_access(throwaway, user)
 
     target_user_id = user["id"]
-    target_device_id = device["id"]
     if payload.owner_user_id is not None and payload.owner_user_id != user["id"]:
         if user.get("role") != "admin":
             raise HTTPException(status_code=403, detail="Admin access required to add a tile for another user")
@@ -221,9 +202,6 @@ async def add_widget(
         if target is None:
             raise HTTPException(status_code=404, detail=f"Unknown user '{payload.owner_user_id}'")
         target_user_id = target["id"]
-        # None = visible to that user on any of their devices, not just the
-        # one the admin happened to be using — see _widget_is_visible.
-        target_device_id = None
 
     widget_id = f"{payload.type}-{uuid4().hex[:8]}"
     while registry.get(widget_id) is not None:
@@ -233,7 +211,7 @@ async def add_widget(
     tab = payload.tab
     settings = dict(plugin_cls.default_settings)
 
-    await asyncio.to_thread(save_custom_widget, widget_id, payload.type, layout, tab, target_user_id, target_device_id)
+    await asyncio.to_thread(save_custom_widget, widget_id, payload.type, layout, tab, target_user_id)
     # A UI-added widget has no dashboard.yaml entry to source settings from —
     # persist the plugin's starter settings the same way a runtime settings
     # edit would, so they survive a backend restart.
@@ -289,12 +267,10 @@ async def _user_locale(user_id: str) -> str:
     return await cached_call(user_locale_cache_key(user_id), _LOCALE_CACHE_TTL_SECONDS, fetch)
 
 
-def _cache_key_prefix(kind: str, plugin: Plugin, user: dict[str, Any], device: dict[str, Any]) -> str:
+def _cache_key_prefix(kind: str, plugin: Plugin, user: dict[str, Any]) -> str:
     parts = [kind, plugin.id]
     if plugin.settings_scope == "personal":
         parts.append(user["id"])
-    if plugin.device_overridable_settings:
-        parts.append(device["id"])
     return ":".join(parts) + ":"
 
 
@@ -317,30 +293,29 @@ async def _timed_call(kind: str, plugin: Plugin, call: Any) -> Any:
     return result
 
 
-def _cache_key(kind: str, plugin: Plugin, user: dict[str, Any], device: dict[str, Any], locale: str) -> str:
+def _cache_key(kind: str, plugin: Plugin, user: dict[str, Any], locale: str) -> str:
     # locale is always the final segment — plugin output can be
     # locale-dependent (see app.i18n), so caching one locale's response and
     # serving it to a request for another locale would be a correctness bug,
     # not just cosmetic. Keeping it last (rather than interleaved with
-    # user/device) means every prefix-based invalidation below still sweeps
+    # the user id) means every prefix-based invalidation below still sweeps
     # every locale variant for a widget without needing locale-aware changes.
-    return _cache_key_prefix(kind, plugin, user, device) + locale
+    return _cache_key_prefix(kind, plugin, user) + locale
 
 
 @router.get("/{widget_id}/summary")
 async def widget_summary(
     widget_id: str,
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     plugin = _get_plugin(widget_id)
     locale = await _user_locale(user["id"])
-    cache_key = _cache_key("summary", plugin, user, device, locale)
+    cache_key = _cache_key("summary", plugin, user, locale)
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
-    scoped = await scoped_plugin(plugin, user, device, locale)
+    scoped = await scoped_plugin(plugin, user, locale)
     data = await _timed_call("summary", plugin, scoped.get_summary())
     cache.set(cache_key, data, plugin.refresh_interval_seconds)
     return data
@@ -350,16 +325,15 @@ async def widget_summary(
 async def widget_detail(
     widget_id: str,
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     plugin = _get_plugin(widget_id)
     locale = await _user_locale(user["id"])
-    cache_key = _cache_key("detail", plugin, user, device, locale)
+    cache_key = _cache_key("detail", plugin, user, locale)
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
-    scoped = await scoped_plugin(plugin, user, device, locale)
+    scoped = await scoped_plugin(plugin, user, locale)
     data = await _timed_call("detail", plugin, scoped.get_detail())
     cache.set(cache_key, data, plugin.refresh_interval_seconds)
     return data
@@ -370,7 +344,6 @@ async def update_widget_settings(
     widget_id: str,
     payload: dict[str, Any],
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     plugin = _get_plugin(widget_id)
 
@@ -404,12 +377,8 @@ async def update_widget_settings(
         current = await asyncio.to_thread(get_widget_user_settings, user["id"], widget_id) or {}
         merged = {**plugin.config["settings"], **current, **payload}
         await asyncio.to_thread(save_widget_user_settings, user["id"], widget_id, merged)
-        if plugin.device_overridable_settings:
-            cache.delete_prefix(f"summary:{widget_id}:{user['id']}:")
-            cache.delete_prefix(f"detail:{widget_id}:{user['id']}:")
-        else:
-            cache.delete_prefix(_cache_key_prefix("summary", plugin, user, device))
-            cache.delete_prefix(_cache_key_prefix("detail", plugin, user, device))
+        cache.delete_prefix(_cache_key_prefix("summary", plugin, user))
+        cache.delete_prefix(_cache_key_prefix("detail", plugin, user))
         return plugin.with_settings(merged)._safe_settings()
 
     if prospective.settings_scope == "network":
@@ -447,7 +416,7 @@ async def update_widget_settings(
     # Force the next summary/detail request to reflect the new settings
     # instead of serving a stale cached response. Every cache entry for this
     # widget starts with "{kind}:{widget_id}:" (locale is always appended,
-    # plus user/device for scoped plugins), so a single prefix sweep per
+    # plus the user id for personal-scope plugins), so a single prefix sweep per
     # kind catches every variant regardless of scope.
     cache.delete_prefix(f"summary:{widget_id}:")
     cache.delete_prefix(f"detail:{widget_id}:")
@@ -467,7 +436,6 @@ async def rename_widget(
     widget_id: str,
     payload: RenameWidgetRequest,
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     # Display metadata, not plugin connection config, so unlike
     # update_widget_settings this isn't gated behind require_write_access —
@@ -483,53 +451,6 @@ async def rename_widget(
         await asyncio.to_thread(clear_widget_custom_name, widget_id)
     siblings = [p for p in registry.all() if type(p) is type(plugin)]
     return {"id": widget_id, "name": trimmed or display_names(siblings)[widget_id]}
-
-
-@router.get("/{widget_id}/device-settings")
-async def get_widget_device_settings_route(
-    widget_id: str,
-    user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
-):
-    # Unused `user` param keeps this route behind login like every other
-    # widget route, even though the value itself isn't needed — the override
-    # is keyed by device, not user.
-    del user
-    _get_plugin(widget_id)
-    return await asyncio.to_thread(get_widget_device_settings, device["id"], widget_id) or {}
-
-
-@router.patch("/{widget_id}/device-settings")
-async def update_widget_device_settings_route(
-    widget_id: str,
-    payload: dict[str, Any],
-    user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
-):
-    plugin = _get_plugin(widget_id)
-    unknown = payload.keys() - plugin.device_overridable_settings
-    if unknown:
-        raise HTTPException(status_code=400, detail=f"Not device-overridable: {', '.join(sorted(unknown))}")
-
-    current = await asyncio.to_thread(get_widget_device_settings, device["id"], widget_id) or {}
-    merged = {**current, **payload}
-    await asyncio.to_thread(save_widget_device_settings, device["id"], widget_id, merged)
-    cache.delete_prefix(_cache_key_prefix("summary", plugin, user, device))
-    cache.delete_prefix(_cache_key_prefix("detail", plugin, user, device))
-    return merged
-
-
-@router.delete("/{widget_id}/device-settings")
-async def clear_widget_device_settings_route(
-    widget_id: str,
-    user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
-):
-    plugin = _get_plugin(widget_id)
-    await asyncio.to_thread(delete_widget_device_settings, device["id"], widget_id)
-    cache.delete_prefix(_cache_key_prefix("summary", plugin, user, device))
-    cache.delete_prefix(_cache_key_prefix("detail", plugin, user, device))
-    return {"status": "ok"}
 
 
 @router.post("/{widget_id}/run")
@@ -560,13 +481,12 @@ async def run_widget_now(widget_id: str, user: dict[str, Any] = Depends(get_curr
 async def remove_widget(
     widget_id: str,
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     plugin = _get_plugin(widget_id)
 
     custom_widgets = {w["id"]: w for w in await asyncio.to_thread(list_custom_widgets)}
     custom = custom_widgets.get(widget_id)
-    owned = custom is not None and custom["owner_user_id"] == user["id"] and custom["owner_device_id"] == device["id"]
+    owned = custom is not None and custom["owner_user_id"] == user["id"]
     # An admin may force-delete any *custom* tile regardless of who owns it
     # (full tile management from the reports page) — but a builtin
     # (dashboard.yaml, `custom is None`) has no DB row to delete, so it stays
@@ -575,17 +495,37 @@ async def remove_widget(
 
     if not owned and not admin_override:
         # A shared default (dashboard.yaml or legacy-global custom widget),
-        # or a widget owned by a different (user, device) pair — can't be
-        # deleted outright. Just hide it from this (user, device)'s own
-        # list; any household member may declutter their own screen.
-        await asyncio.to_thread(hide_widget, user["id"], device["id"], widget_id)
+        # or a widget owned by a different user — can't be deleted
+        # outright. Just hide it from this user's own list; any household
+        # member may declutter their own dashboard.
+        await asyncio.to_thread(hide_widget, user["id"], widget_id)
         return {"status": "hidden"}
 
     require_write_access(plugin, user)
+    await purge_custom_widget(widget_id)
+    return {"status": "ok"}
+
+
+async def purge_user_custom_widgets(user_id: str) -> None:
+    """Fully delete every UI-added widget privately owned by `user_id` — run
+    before deleting that user, so their tiles don't linger as rows nobody
+    can see or manage."""
+    for custom in await asyncio.to_thread(list_custom_widgets):
+        if custom["owner_user_id"] == user_id:
+            await purge_custom_widget(custom["id"])
+
+
+async def purge_custom_widget(widget_id: str) -> None:
+    """Fully delete a UI-added widget: its row, every user's layout/hidden/
+    settings state for it, its live registry entry, schedule and caches.
+
+    Shared by remove_widget and user deletion (app.api.users/admin), which
+    purges the departing user's private widgets rather than orphaning them.
+    """
+    plugin = registry.get(widget_id)
     await asyncio.to_thread(delete_custom_widget, widget_id)
     await asyncio.to_thread(delete_widget_layout_for_widget, widget_id)
     await asyncio.to_thread(delete_widget_user_settings_for_widget, widget_id)
-    await asyncio.to_thread(delete_widget_device_settings_for_widget, widget_id)
     await asyncio.to_thread(delete_hidden_widget_ids_for_widget, widget_id)
     await asyncio.to_thread(clear_widget_custom_name, widget_id)
 
@@ -595,4 +535,3 @@ async def remove_widget(
         await asyncio.to_thread(delete_photo_index, widget_id)
     cache.delete_prefix(f"summary:{widget_id}:")
     cache.delete_prefix(f"detail:{widget_id}:")
-    return {"status": "ok"}

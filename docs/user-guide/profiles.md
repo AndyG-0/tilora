@@ -41,9 +41,11 @@ To balance shared convenience with individual privacy, settings in Tilora belong
 | Tier | Description | Examples | Who Can Edit? |
 |---|---|---|---|
 | **1. Household Admin** | Shared across the entire house; applies to all devices. | AI model keys, Timezone, NAS/Router credentials, Pi-hole URL. | **Admins only** |
-| **2. Personal (User-Level)** | Follows a user across **every** device they sign into. | Private To-Do items, Goodreads shelf, iCloud Photos login, personal RSS subscriptions, AI voice choice. | **The Profile Owner** |
+| **2. Personal (User-Level)** | Follows a user across **every** device they sign into. | Private To-Do items, Goodreads shelf, iCloud Photos login, personal RSS subscriptions, AI voice choice, grid layout (per breakpoint), hidden tiles, tiles you added. | **The Profile Owner** |
 | **3. Widget Instance** | Configuration specific to a single tile on the grid. | Which city a specific Weather tile tracks, custom title on a Message tile. | **Admins** (for shared widgets) or **Owner** (for custom widgets) |
-| **4. Device Pair** | Specific to a single `(user, device)` combination. | Grid layout (col/row positions), hidden tiles, screen-specific playback overrides. | **Current User on that Device** |
+| **4. Device Pair** | Specific to a single `(user, device)` combination. | Screensaver (whether it runs on this screen, and its settings). | **Current User on that Device** |
+
+Your layout is the same on every screen you sign into (with a separate layout for narrow, phone-sized screens). To give one screen its own arrangement, sign it into a separate profile.
 
 ---
 

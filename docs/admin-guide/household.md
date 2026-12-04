@@ -20,5 +20,5 @@ graph TD
 
 ### Removing Members
 - Tap **Remove** next to any member profile.
-- Confirming removal permanently deletes that member's stored preferences, private to-do list, credentials, and custom widget layouts across all household devices.
+- Confirming removal permanently deletes that member's stored preferences, private to-do list, credentials, dashboard layout, and the tiles they added, across all household devices.
 - You cannot delete your own active profile from this section (use **Delete this profile** under *Your settings* to remove yourself and log out).

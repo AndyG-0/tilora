@@ -6,6 +6,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from app.api.widgets import purge_user_custom_widgets
 from app.auth import get_current_admin
 from app.storage.db import delete_user, list_users, update_user
 
@@ -65,5 +66,6 @@ async def remove_user(user_id: str, admin: dict[str, Any] = Depends(get_current_
         if admin_count <= 1:
             raise HTTPException(status_code=400, detail="Can't remove the last remaining admin")
 
+    await purge_user_custom_widgets(user_id)
     await asyncio.to_thread(delete_user, user_id)
     return {"status": "ok"}

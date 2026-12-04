@@ -70,8 +70,8 @@ Tilora is a shared household dashboard with multiple physical screens
 ("devices") and multiple household members ("users"), so "a setting" isn't
 one thing — it lands in one of four tiers depending on *who* it belongs to
 and *where* it should follow them. Getting the tier wrong is what causes bugs
-like a tile one person added on the kitchen tablet showing up (or being
-uneditable) on the living-room display.
+like a tile one person added showing up (or being uneditable) for someone
+else.
 
 1. **Admin** — one value for the whole household, controlled only by an
    admin. Examples: user management (`backend/app/api/admin.py`), app-wide
@@ -90,7 +90,12 @@ uneditable) on the living-room display.
    key/value settings, e.g. `user_credentials` for iCloud Apple ID/password,
    `packages.user_id` for tracked deliveries). Examples: which RSS feeds to
    follow, Steam/Goodreads account linkage, iCloud Photos login, package
-   tracking numbers, 2048/Wordle high scores, AI voice selection. Any
+   tracking numbers, 2048/Wordle high scores, AI voice selection. The
+   dashboard itself lives here too: `widget_layout` (position/size, keyed
+   `(user_id, breakpoint)` — `wide`/`narrow`, so a phone still gets its own
+   arrangement), `hidden_widget_ids` (a shared tile this user opted out of)
+   and `custom_widgets.owner_user_id` (who a UI-added tile belongs to — see
+   "Tile visibility" below). Any
    logged-in user can read and write their own settings; there's nothing to
    gate in the UI, since `GET .../summary|detail` already returns the
    requesting user's own data via the session cookie.
@@ -116,31 +121,29 @@ uneditable) on the living-room display.
    today), since personalization works by constructing a fresh instance per
    request via `Plugin.with_settings()`/`scoped_plugin()` rather than
    mutating the shared registry singleton.
-4. **Device** — belongs to one (user, device) *pair*, not a device alone.
-   Two people sharing a screen must not see each other's layout, and one
-   person's phone and tablet may reasonably differ — so this tier is keyed
-   `(user_id, device_id)` throughout: `widget_layout` (position/size, keyed
-   further by breakpoint), `hidden_widget_ids` (a tile hidden from just this
-   pair's view), and `custom_widgets.owner_user_id`/`owner_device_id` (which
-   pair created a UI-added tile — see "Tile visibility" below). A narrower
-   per-device-only knob also exists for settings that depend on *this
-   screen's hardware/browser* rather than who's logged in — e.g. Jellyfin's
-   `playback_mode` — via `Plugin.device_overridable_settings` layered on top
-   of tier 2/3, stored in `widget_device_settings` keyed by `device_id`
-   alone (any user on that device shares the override, since it's a
-   property of the screen, not the viewer).
+4. **Device** — belongs to one (user, device) *pair*: today that's only
+   `screensaver_settings` ("Enable on this device"), since whether a screen
+   should idle into a screensaver depends on which physical screen it is.
+   Layout used to live here too, but per-device layouts were dropped
+   (migration 021) as too costly to maintain: responsive breakpoints cover
+   different screen sizes, and someone who wants a different arrangement on
+   one particular screen signs that screen into a separate profile. Don't
+   reintroduce per-device layout or per-device widget settings without
+   revisiting that decision.
 
 **Tile visibility** (which of the above governs whether a tile even
 *appears*): `dashboard.yaml` widgets are visible to everyone by default —
-opt-out, via `hidden_widget_ids` — so a brand-new (user, device) pair starts
+opt-out, per user, via `hidden_widget_ids` — so a brand-new user starts
 from the admin's curated dashboard rather than blank. Widgets added through
-the UI are private by default — opt-in — to the (user, device) pair that
-created them, via `custom_widgets.owner_user_id`/`owner_device_id`. Legacy
+the UI are private — opt-in — to the user who created them (or the user an
+admin assigned them to), via `custom_widgets.owner_user_id`, and appear on
+every device that user signs into. Legacy
 custom widgets predating this scheme have `NULL` owner columns and stay
 visible to everyone, since there's no historical owner to attribute them to.
 Deleting a widget you own fully removes it (registry, layout, settings,
-photo index); deleting one you don't own just hides it for your own (user,
-device) pair — see `remove_widget` in `backend/app/api/widgets.py`.
+photo index); deleting one you don't own just hides it for you — see
+`remove_widget` in `backend/app/api/widgets.py`. Deleting a user fully
+removes the private widgets they owned (`purge_user_custom_widgets`).
 
 `settings_scope` is normally a fixed `ClassVar`, but it can be a `@property`
 instead when a plugin's own settings determine which household members
@@ -153,8 +156,10 @@ protect.
 When in doubt about which tier a new setting belongs in, ask two questions:
 would every household member expect the *same* answer, or their *own*
 (tier 1/3 vs. tier 2)? And would someone expect the same answer on *every
-screen* they use, or does it belong to *this* screen/pairing (tier 2/3 vs.
-tier 4)?
+screen* they use, or does it belong to *this* physical screen (tier 2/3 vs.
+tier 4)? Reach for tier 4 only for properties of the screen itself (like
+the screensaver); "I want a different layout here" is answered by a
+separate profile, not a new device-scoped setting.
 
 ## Theming
 

@@ -198,6 +198,29 @@ def test_delete_me_succeeds_when_another_profile_exists(client, tmp_db):
     assert db.get_user(bob["id"]) is None
 
 
+def test_delete_me_purges_that_users_private_widgets(client, tmp_db):
+    from app.plugins.base import registry
+    from app.plugins.clock.plugin import ClockPlugin
+
+    client.post("/api/devices/register")
+    alice = client.post("/api/users", json={"name": "Alice"}).json()
+    bob = client.post("/api/users", json={"name": "Bob"}).json()
+    layout = {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}
+    db.save_custom_widget("clock-bobs", "clock", layout, None, owner_user_id=bob["id"])
+    db.save_custom_widget("clock-alices", "clock", layout, None, owner_user_id=alice["id"])
+    db.save_widget_layout(bob["id"], "wide", "clock-bobs", layout)
+    registry.register(ClockPlugin({"id": "clock-bobs", "settings": {}}))
+
+    response = client.delete("/api/users/me")
+
+    assert response.status_code == 200
+    # Bob's private tile would otherwise linger as a row nobody can see or
+    # manage; Alice's is untouched.
+    assert [w["id"] for w in db.list_custom_widgets()] == ["clock-alices"]
+    assert registry.get("clock-bobs") is None
+    assert db.list_widget_layouts(bob["id"], "wide") == {}
+
+
 def test_get_and_patch_preferences_round_trip(client, tmp_db):
     client.post("/api/devices/register")
     client.post("/api/users", json={"name": "Alice"})

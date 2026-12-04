@@ -386,15 +386,15 @@ def list_widget_configs(config: dict[str, Any]) -> list[dict[str, Any]]:
     `main.py:load_plugins` (which needs a `Plugin` instance for every widget
     that exists, regardless of who can currently see it) and
     `app/api/widgets.py` (which additionally filters this list down to what
-    the requesting (user, device) should see — see
-    `app.api.widgets._visible_widget_configs`). Deliberately does *not*
+    the requesting user should see — see
+    `app.api.widgets._widget_is_visible`). Deliberately does *not*
     filter by hidden/removed state itself, since "does this widget exist" and
     "should this viewer see it" are different questions — see
     CONTRIBUTING.md's settings-tiers section.
 
-    A UI-added widget's `owner_user_id`/`owner_device_id` are `None` for one
-    added before ownership tracking existed (grandfathered as visible to
-    everyone) or set to the (user, device) that created it — see the
+    A UI-added widget's `owner_user_id` is `None` for one added before
+    ownership tracking existed (grandfathered as visible to everyone) or set
+    to the user who owns it — see the
     `custom_widgets` table comment in app.storage.db.
     """
     from app.storage.db import list_custom_widgets
@@ -408,7 +408,6 @@ def list_widget_configs(config: dict[str, Any]) -> list[dict[str, Any]]:
             "layout": custom["layout"],
             "settings": {},
             "owner_user_id": custom["owner_user_id"],
-            "owner_device_id": custom["owner_device_id"],
         }
         if custom["tab"] is not None:
             entry["tab"] = custom["tab"]

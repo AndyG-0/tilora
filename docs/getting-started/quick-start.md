@@ -24,7 +24,7 @@ On your first visit, Tilora greets you with the initial household setup screen:
 2. **First Admin Role**:
     - The very first account created automatically receives the **Admin** role, giving you full access to configure household-wide settings, add/remove members, and connect network services.
 3. **Name This Device**:
-    - Give your current screen a friendly name (e.g., `"Kitchen Tablet"`, `"Living Room TV"`, or `"Alex's iPhone"`). This lets you customize different widget layouts per screen!
+    - Give your current screen a friendly name (e.g., `"Kitchen Tablet"`, `"Living Room TV"`, or `"Alex's iPhone"`). This helps you tell your screens apart in Settings, and lets each screen have its own screensaver settings.
 
 ---
 

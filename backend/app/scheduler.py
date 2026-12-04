@@ -61,12 +61,10 @@ async def run_ai_widget(plugin: AIInsightsPlugin) -> None:
             language_name = LANGUAGE_NAMES.get(plugin.language, plugin.language)
             system_prompt = f"Respond in {language_name}."
         user = await _resolve_ai_widget_user(plugin.id)
-        device = {"id": "server"} if user else None
         result = await assistant.ask(
             plugin.prompt,
             system_prompt=system_prompt,
             user=user,
-            device=device,
             allowed_widget_ids=plugin.topics or None,
         )
         await asyncio.to_thread(db.record_ai_run, plugin.id, {"text": result.text})

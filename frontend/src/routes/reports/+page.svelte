@@ -133,17 +133,7 @@
 				const matchId = tile.id.toLowerCase().includes(query);
 				const matchTab = tile.tab_name.toLowerCase().includes(query);
 				const matchOwnerUser = (tile.owner_user_name ?? '').toLowerCase().includes(query);
-				const matchOwnerDevice = (tile.owner_device_name ?? '').toLowerCase().includes(query);
-				if (
-					!matchName &&
-					!matchCustom &&
-					!matchType &&
-					!matchTypeName &&
-					!matchId &&
-					!matchTab &&
-					!matchOwnerUser &&
-					!matchOwnerDevice
-				) {
+				if (!matchName && !matchCustom && !matchType && !matchTypeName && !matchId && !matchTab && !matchOwnerUser) {
 					return false;
 				}
 			}
@@ -235,7 +225,7 @@
 			const res = await api.removeWidget(deletingTile.id);
 			if (report) {
 				if (res.status === 'hidden') {
-					// Shared widget was hidden for this device
+					// Shared widget was hidden for this user, on every device
 					const updatedTiles = report.tiles.map((t) => (t.id === deletingTile!.id ? { ...t, is_hidden: true } : t));
 					const hiddenCount = updatedTiles.filter((t) => t.is_hidden).length;
 					report = {
@@ -503,7 +493,7 @@
 									{#if tile.owner_user_name && tile.source === 'custom'}
 										<span class="meta-item">
 											<span class="meta-label">Created by:</span>
-											<span>👤 {tile.owner_user_name} ({tile.owner_device_name})</span>
+											<span>👤 {tile.owner_user_name}</span>
 										</span>
 									{/if}
 								</div>
@@ -541,9 +531,6 @@
 									{/if}
 									{#if tile.stats.has_custom_settings}
 										<span class="db-stat-tag settings-tag">⚙️ {$_('reports.stat_custom_settings')}</span>
-									{/if}
-									{#if tile.stats.has_device_settings}
-										<span class="db-stat-tag device-tag">📱 {$_('reports.stat_device_settings')}</span>
 									{/if}
 									{#if tile.stats.has_user_settings}
 										<span class="db-stat-tag user-tag">👤 {$_('reports.stat_user_settings')}</span>

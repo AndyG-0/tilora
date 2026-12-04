@@ -49,8 +49,7 @@ code**, wired through four hardcoded, hand-maintained lists:
 
 `Plugin` (`backend/app/plugins/base.py`) carries no manifest metadata beyond
 class attributes used internally (`id`, `name`, `refresh_interval_seconds`,
-`default_settings`, `default_layout`, `settings_scope`,
-`device_overridable_settings`) — no version, author, permissions, or
+`default_settings`, `default_layout`, `settings_scope`) — no version, author, permissions, or
 dependency declaration exists anywhere. Plugins run with the same trust
 level as core application code: full DB access (`app.storage.db`), full
 filesystem/network access, and (via `get_ai_tools()`) the ability to expose

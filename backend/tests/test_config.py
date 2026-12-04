@@ -116,7 +116,6 @@ def test_list_widget_configs_appends_custom_widgets(dashboard_yaml, tmp_db):
         "settings": {},
         "tab": "media",
         "owner_user_id": None,
-        "owner_device_id": None,
     }
 
 

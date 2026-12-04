@@ -77,11 +77,11 @@ def test_full_register_login_layout_switch_profile_flow(client, dashboard_yaml, 
     assert alice_widgets_again[0]["layout"] == {"col": 3, "row": 3, "colSpan": 1, "rowSpan": 1}
 
 
-def test_layout_is_scoped_per_user_and_device_pair(client, dashboard_yaml, tmp_db):
-    # Layout is keyed by (user, device, breakpoint) — a drag on one screen
-    # must not silently show up (or be overwritten) on another screen the
-    # same user is logged into elsewhere, since two screens may want
-    # independent arrangements.
+def test_layout_follows_the_user_across_devices(client, dashboard_yaml, tmp_db):
+    # Layout is keyed by (user, breakpoint), not device — a drag on one
+    # screen shows up on every other screen the same user is logged into at
+    # that breakpoint. A screen that wants its own arrangement uses a
+    # separate profile.
     client.post("/api/devices/register")
     alice = client.post("/api/users", json={"name": "Alice"}).json()
 
@@ -99,7 +99,7 @@ def test_layout_is_scoped_per_user_and_device_pair(client, dashboard_yaml, tmp_d
     other_client.post(f"/api/users/{alice['id']}/login", json={})
 
     other_widgets = other_client.get("/api/widgets?breakpoint=wide").json()
-    assert other_widgets[0]["layout"] == {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}
+    assert other_widgets[0]["layout"] == {"col": 3, "row": 3, "colSpan": 1, "rowSpan": 1}
 
 
 def test_widgets_endpoints_require_both_device_and_user_auth(client, dashboard_yaml, tmp_db):

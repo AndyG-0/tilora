@@ -116,26 +116,24 @@ CREATE TABLE IF NOT EXISTS network_integrations (
 );
 CREATE INDEX IF NOT EXISTS idx_network_integrations_type ON network_integrations (type);
 
--- Keyed by (user, device, breakpoint): tile position/size is a "device
--- settings" concern (see CONTRIBUTING.md's settings-tiers section) scoped to
--- the specific household member using the specific physical screen, so two
--- people sharing a screen — or one person's two screens — never see or
--- clobber each other's arrangement. See migration 008 for the breakpoint-only
--- keying this replaced (that was the direct cause of tiles from one device
--- "leaking" onto another) and migration 009 for how device_id came back.
+-- Keyed by (user, breakpoint): tile position/size follows the household
+-- member to every screen they use, and the responsive breakpoint (wide vs.
+-- narrow viewport) is what adapts it to different screen sizes. A screen
+-- that needs a genuinely different arrangement uses its own user profile.
+-- See CONTRIBUTING.md's settings-tiers section, and migration 021 for how
+-- the earlier per-(user, device) keying (migration 009) was collapsed.
 CREATE TABLE IF NOT EXISTS widget_layout (
     user_id TEXT NOT NULL,
-    device_id TEXT NOT NULL,
     breakpoint TEXT NOT NULL,
     widget_id TEXT NOT NULL,
     layout TEXT NOT NULL,
-    PRIMARY KEY (user_id, device_id, breakpoint, widget_id)
+    PRIMARY KEY (user_id, breakpoint, widget_id)
 );
 CREATE INDEX IF NOT EXISTS idx_widget_layout_widget_id ON widget_layout (widget_id);
 
 -- Per-(user, device) screensaver configuration (enabled, idle timeout,
--- rotation interval, which widgets to cycle through) — same scoping as
--- widget_layout above, since each household member's idle-screensaver
+-- rotation interval, which widgets to cycle through) — the one remaining
+-- per-device setting, since each household member's idle-screensaver
 -- behavior can differ per physical screen they use. One row per pair, not
 -- one per widget, so unlike widget_layout there's no widget_id column or
 -- per-widget index: the widget id list lives inside the settings blob.
@@ -159,20 +157,8 @@ CREATE TABLE IF NOT EXISTS widget_user_settings (
 );
 CREATE INDEX IF NOT EXISTS idx_widget_user_settings_widget_id ON widget_user_settings (widget_id);
 
--- Per-device overrides for individual settings keys a plugin marks via
--- Plugin.device_overridable_settings — orthogonal to settings_scope above:
--- a "network"-scope plugin's shared settings still need an admin to change,
--- but a specific field (e.g. Jellyfin's playback_mode) can still be tuned
--- per physical device by any user, since it doesn't touch shared config.
--- Layered on top of the network/personal value, not a replacement for it —
--- an unset device falls back to whatever settings_scope already resolved.
-CREATE TABLE IF NOT EXISTS widget_device_settings (
-    device_id TEXT NOT NULL,
-    widget_id TEXT NOT NULL,
-    settings TEXT NOT NULL,
-    PRIMARY KEY (device_id, widget_id)
-);
-CREATE INDEX IF NOT EXISTS idx_widget_device_settings_widget_id ON widget_device_settings (widget_id);
+-- (widget_device_settings, per-device overrides of individual plugin
+-- settings keys, lived here until migration 021 dropped it: no plugin used it.)
 
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -230,20 +216,20 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
     expires_at TEXT
 );
 
--- owner_user_id/owner_device_id are NULL for a widget added before ownership
--- tracking existed (migration 010) — grandfathered as visible to everyone,
--- same as a dashboard.yaml widget, since there's no historical owner to
--- recover and no previously-visible tile should disappear on upgrade. A
--- widget added via the UI after that migration always has both set together:
--- it's private to the (user, device) pair that created it until deleted, per
--- the "widget settings" visibility rules in app.api.widgets.
+-- owner_user_id is NULL for a widget added before ownership tracking
+-- existed (migration 010) — grandfathered as visible to everyone, same as a
+-- dashboard.yaml widget, since there's no historical owner to recover and no
+-- previously-visible tile should disappear on upgrade. A widget added via
+-- the UI after that migration always has it set: it's private to the user
+-- who created it (or an admin assigned it to), on every device they use,
+-- per the visibility rules in app.api.widgets. (An owner_device_id column
+-- existed until migration 021.)
 CREATE TABLE IF NOT EXISTS custom_widgets (
     id TEXT PRIMARY KEY,
     type TEXT NOT NULL,
     layout TEXT NOT NULL,
     tab TEXT,
-    owner_user_id TEXT,
-    owner_device_id TEXT
+    owner_user_id TEXT
 );
 
 -- Superseded by hidden_widget_ids below (migration 011 seeds it from this
@@ -254,17 +240,16 @@ CREATE TABLE IF NOT EXISTS removed_widget_ids (
 );
 
 -- A shared default tile (dashboard.yaml, or a legacy pre-ownership custom
--- widget) hidden from just this (user, device) pair's own widget list —
+-- widget) hidden from just this user's own widget list, on every device —
 -- not a delete, since the tile still belongs to/is visible for everyone
--- else. Any logged-in user may hide one for their own screen; this is
+-- else. Any logged-in user may hide one for themselves; this is
 -- intentionally not admin-gated (decluttering your own dashboard isn't a
 -- shared-state change). See app.api.widgets for how this and
--- owner_user_id/owner_device_id above combine into the visibility rules.
+-- owner_user_id above combine into the visibility rules.
 CREATE TABLE IF NOT EXISTS hidden_widget_ids (
     user_id TEXT NOT NULL,
-    device_id TEXT NOT NULL,
     widget_id TEXT NOT NULL,
-    PRIMARY KEY (user_id, device_id, widget_id)
+    PRIMARY KEY (user_id, widget_id)
 );
 
 -- `user_id` distinguishes whose library this row belongs to: '' (the
@@ -401,8 +386,8 @@ def _upsert(conn: sqlite3.Connection, table: str, row: dict[str, Any], key_colum
     """`INSERT INTO table (...) VALUES (...) ON CONFLICT (key_columns) DO
     UPDATE SET ...` for `row`, generically — the same shape hand-copied
     across every settings/preferences table below (widget_settings,
-    widget_layout, widget_user_settings, widget_device_settings,
-    screensaver_settings, user_preferences, oauth_tokens, custom_widgets,
+    widget_layout, widget_user_settings, screensaver_settings,
+    user_preferences, oauth_tokens, custom_widgets,
     app_settings) before this helper existed. `table` and `key_columns` are
     always caller-supplied literals (never request data), so building SQL
     via f-string here carries no injection risk.
@@ -649,8 +634,8 @@ def _migration_007_extract_network_integrations(conn: sqlite3.Connection) -> Non
     # no YAML-defined widgets rather than erroring.
     yaml_config = load_dashboard_config() if DASHBOARD_CONFIG_PATH.exists() else {"widgets": []}
     # Deliberately not `app.config.list_widget_configs`/`db.list_custom_widgets`
-    # here: both now also select custom_widgets' owner_user_id/owner_device_id
-    # columns, which don't exist yet at this point in a fresh-to-current
+    # here: both now also select custom_widgets' owner_user_id
+    # column, which don't exist yet at this point in a fresh-to-current
     # migration run (added later by migration 010) — and only `id`/`type`/
     # `settings` are needed below anyway. Queried via this migration's own
     # `conn` rather than a second `_connect()`'d connection, consistent with
@@ -824,11 +809,22 @@ def _migration_010_custom_widget_ownership(conn: sqlite3.Connection) -> None:
 # stays hidden everywhere immediately after upgrading, rather than
 # reappearing on every screen. `removed_widget_ids` itself is left alone
 # (nothing reads it anymore) rather than dropped — see that table's comment.
+#
+# On a database upgrading from before this migration, `hidden_widget_ids`
+# was only just created by the current `_SCHEMA` — already in its post-021
+# per-user shape (no device_id) — so seed whichever shape is actually there.
 def _migration_011_seed_hidden_widget_ids(conn: sqlite3.Connection) -> None:
     removed = [row["widget_id"] for row in conn.execute("SELECT widget_id FROM removed_widget_ids")]
     if not removed:
         return
     user_ids = [row["id"] for row in conn.execute("SELECT id FROM users")]
+    if "device_id" not in _table_columns(conn, "hidden_widget_ids"):
+        conn.executemany(
+            "INSERT INTO hidden_widget_ids (user_id, widget_id) VALUES (?, ?) "
+            "ON CONFLICT (user_id, widget_id) DO NOTHING",
+            [(user_id, widget_id) for user_id in user_ids for widget_id in removed],
+        )
+        return
     device_ids = [row["id"] for row in conn.execute("SELECT id FROM devices")]
     conn.executemany(
         "INSERT INTO hidden_widget_ids (user_id, device_id, widget_id) VALUES (?, ?, ?) "
@@ -1056,17 +1052,35 @@ def _migration_019_hash_device_and_session_ids(conn: sqlite3.Connection) -> None
     (silently "forgetting" the device/session and, for devices, causing a
     duplicate row via re-registration). Since migrations run exactly once,
     every row's id here is still guaranteed to be the raw, pre-hash value.
+
+
+    The device-id columns it rewrites are a frozen list of what referenced
+    devices.id as of v0.15.0, not the live `_DEVICE_SCOPED_TABLES` (which
+    later shrank), and each is skipped if it doesn't exist in this
+    database: an older database's tables may have been created by the
+    current `_SCHEMA` in their post-021 shape, without a device column.
     """
 
     def _hash(token: str) -> str:
         return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
+    device_columns = [
+        (table, column)
+        for table, column in (
+            ("sessions", "device_id"),
+            ("widget_device_settings", "device_id"),
+            ("screensaver_settings", "device_id"),
+            ("widget_layout", "device_id"),
+            ("hidden_widget_ids", "device_id"),
+            ("custom_widgets", "owner_device_id"),
+        )
+        if column in _table_columns(conn, table)
+    ]
     device_ids = [row[0] for row in conn.execute("SELECT id FROM devices")]
     for old_id in device_ids:
         new_id = _hash(old_id)
-        for table, column in _DEVICE_SCOPED_TABLES:
+        for table, column in device_columns:
             conn.execute(f"UPDATE {table} SET {column} = ? WHERE {column} = ?", (new_id, old_id))
-        conn.execute("UPDATE custom_widgets SET owner_device_id = ? WHERE owner_device_id = ?", (new_id, old_id))
         conn.execute("UPDATE devices SET id = ? WHERE id = ?", (new_id, old_id))
 
     session_ids = [row[0] for row in conn.execute("SELECT id FROM sessions")]
@@ -1089,11 +1103,125 @@ def _migration_020_remove_packages_widget(conn: sqlite3.Connection) -> None:
         conn.execute("DELETE FROM widget_settings WHERE widget_id = ?", (widget_id,))
         conn.execute("DELETE FROM widget_layout WHERE widget_id = ?", (widget_id,))
         conn.execute("DELETE FROM widget_user_settings WHERE widget_id = ?", (widget_id,))
-        conn.execute("DELETE FROM widget_device_settings WHERE widget_id = ?", (widget_id,))
+        # Dropped from _SCHEMA by migration 021, so absent on a fresh install.
+        if _table_exists(conn, "widget_device_settings"):
+            conn.execute("DELETE FROM widget_device_settings WHERE widget_id = ?", (widget_id,))
         conn.execute("DELETE FROM hidden_widget_ids WHERE widget_id = ?", (widget_id,))
         conn.execute("DELETE FROM widget_custom_names WHERE widget_id = ?", (widget_id,))
     conn.execute("DELETE FROM custom_widgets WHERE type = 'packages'")
     conn.execute("DROP TABLE IF EXISTS packages")
+
+
+# Layout stops being per-device: `widget_layout` goes from (user, device,
+# breakpoint) to (user, breakpoint), `hidden_widget_ids` from (user, device)
+# to (user), `custom_widgets` loses owner_device_id, and the unused
+# `widget_device_settings` table is dropped. Per-device arrangements were
+# too complex to maintain; the responsive breakpoint adapts a user's layout
+# to each screen, and a screen that needs its own arrangement uses its own
+# profile. Screensaver settings stay per (user, device).
+#
+# A user with different arrangements on different devices keeps the one
+# from their most recently seen device (devices.last_seen_at; a device id
+# with no devices row, such as migration 001's 'default', ranks last), for
+# layout and hidden tiles alike so the two stay consistent. Rows from their
+# other devices are dropped rather than merged per tile, since tiles merged
+# from different screens could overlap.
+#
+# Each step checks the table's current shape first: on a fresh install
+# `_SCHEMA` already created the per-user tables, but migration 009 rebuilds
+# widget_layout with device_id and migration 010 adds owner_device_id, so
+# those two always need collapsing here.
+def _migration_021_drop_device_layout_scoping(conn: sqlite3.Connection) -> None:
+    layout_has_device = "device_id" in _table_columns(conn, "widget_layout")
+    hidden_has_device = "device_id" in _table_columns(conn, "hidden_widget_ids")
+
+    if layout_has_device or hidden_has_device:
+        scoped = " UNION ".join(
+            f"SELECT user_id, device_id FROM {table}"
+            for table, has_device in (("widget_layout", layout_has_device), ("hidden_widget_ids", hidden_has_device))
+            if has_device
+        )
+        conn.execute("DROP TABLE IF EXISTS _winning_device")
+        conn.execute(
+            f"""
+            CREATE TEMP TABLE _winning_device AS
+            SELECT user_id, device_id FROM (
+                SELECT s.user_id, s.device_id,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY s.user_id
+                           ORDER BY d.last_seen_at IS NULL, d.last_seen_at DESC, s.device_id
+                       ) AS rank
+                FROM ({scoped}) s
+                LEFT JOIN devices d ON d.id = s.device_id
+            )
+            WHERE rank = 1
+            """
+        )
+
+    # Statement by statement, not executescript(): that would COMMIT the
+    # transaction _apply_migrations opened around this callable migration.
+    if layout_has_device:
+        conn.execute(
+            """
+            CREATE TABLE widget_layout_new (
+                user_id TEXT NOT NULL,
+                breakpoint TEXT NOT NULL,
+                widget_id TEXT NOT NULL,
+                layout TEXT NOT NULL,
+                PRIMARY KEY (user_id, breakpoint, widget_id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO widget_layout_new (user_id, breakpoint, widget_id, layout)
+            SELECT wl.user_id, wl.breakpoint, wl.widget_id, wl.layout
+            FROM widget_layout wl
+            JOIN _winning_device w ON w.user_id = wl.user_id AND w.device_id = wl.device_id
+            """
+        )
+        conn.execute("DROP TABLE widget_layout")
+        conn.execute("ALTER TABLE widget_layout_new RENAME TO widget_layout")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_widget_layout_widget_id ON widget_layout (widget_id)")
+
+    if hidden_has_device:
+        conn.execute(
+            """
+            CREATE TABLE hidden_widget_ids_new (
+                user_id TEXT NOT NULL,
+                widget_id TEXT NOT NULL,
+                PRIMARY KEY (user_id, widget_id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO hidden_widget_ids_new (user_id, widget_id)
+            SELECT h.user_id, h.widget_id
+            FROM hidden_widget_ids h
+            JOIN _winning_device w ON w.user_id = h.user_id AND w.device_id = h.device_id
+            """
+        )
+        conn.execute("DROP TABLE hidden_widget_ids")
+        conn.execute("ALTER TABLE hidden_widget_ids_new RENAME TO hidden_widget_ids")
+
+    if layout_has_device or hidden_has_device:
+        conn.execute("DROP TABLE _winning_device")
+
+    if "owner_device_id" in _table_columns(conn, "custom_widgets"):
+        conn.execute("ALTER TABLE custom_widgets DROP COLUMN owner_device_id")
+
+    conn.execute("DROP TABLE IF EXISTS widget_device_settings")
+
+
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    """Column names of `table` as it exists right now (empty if it doesn't)."""
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
+    row = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone()
+    return row is not None
 
 
 _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
@@ -1117,6 +1245,7 @@ _MIGRATIONS: tuple[str | Callable[[sqlite3.Connection], None], ...] = (
     _migration_018_clean_photos_widget_user_settings,
     _migration_019_hash_device_and_session_ids,
     _migration_020_remove_packages_widget,
+    _migration_021_drop_device_layout_scoping,
 )
 
 
@@ -1358,74 +1487,61 @@ def delete_network_integration(id: str) -> None:
         conn.execute("DELETE FROM network_integrations WHERE id = ?", (id,))
 
 
-def save_widget_layout(user_id: str, device_id: str, breakpoint: str, widget_id: str, layout: dict[str, Any]) -> None:
-    """Persist a widget's grid position for a given (user, device, breakpoint), overwriting any prior override.
+def save_widget_layout(user_id: str, breakpoint: str, widget_id: str, layout: dict[str, Any]) -> None:
+    """Persist a widget's grid position for a given (user, breakpoint), overwriting any prior override.
 
     Lets drag-to-rearrange edits made from the dashboard survive a backend
     restart without editing dashboard.yaml, the same way `save_widget_settings`
-    does for runtime settings changes. Scoped per (user, device) — a "device
-    settings" concern, see CONTRIBUTING.md — so rearranging one screen never
-    touches another user's, or another screen's, arrangement.
+    does for runtime settings changes. Scoped per user — see CONTRIBUTING.md —
+    so rearranging never touches another household member's arrangement, and
+    follows that user to every screen they use at the same breakpoint.
     """
-    with _connect() as conn:
-        _upsert(
-            conn,
-            "widget_layout",
-            {
-                "user_id": user_id,
-                "device_id": device_id,
-                "breakpoint": breakpoint,
-                "widget_id": widget_id,
-                "layout": json.dumps(layout),
-            },
-            ("user_id", "device_id", "breakpoint", "widget_id"),
-        )
+    save_widget_layouts([(user_id, breakpoint, widget_id, layout)])
 
 
-def save_widget_layouts(entries: list[tuple[str, str, str, str, dict[str, Any]]]) -> None:
+def save_widget_layouts(entries: list[tuple[str, str, str, dict[str, Any]]]) -> None:
     """Batched `save_widget_layout` — one connection/transaction for the
     whole list instead of one per entry, for callers persisting an entire
     layout (e.g. a drag-to-rearrange save covering every widget on screen)."""
     with _connect() as conn:
-        for user_id, device_id, breakpoint, widget_id, layout in entries:
+        for user_id, breakpoint, widget_id, layout in entries:
             _upsert(
                 conn,
                 "widget_layout",
                 {
                     "user_id": user_id,
-                    "device_id": device_id,
                     "breakpoint": breakpoint,
                     "widget_id": widget_id,
                     "layout": json.dumps(layout),
                 },
-                ("user_id", "device_id", "breakpoint", "widget_id"),
+                ("user_id", "breakpoint", "widget_id"),
             )
 
 
-def get_widget_layout(user_id: str, device_id: str, breakpoint: str, widget_id: str) -> dict[str, Any] | None:
+def get_widget_layout(user_id: str, breakpoint: str, widget_id: str) -> dict[str, Any] | None:
     with _connect() as conn:
         row = conn.execute(
-            "SELECT layout FROM widget_layout WHERE user_id = ? AND device_id = ? AND breakpoint = ? AND widget_id = ?",
-            (user_id, device_id, breakpoint, widget_id),
+            "SELECT layout FROM widget_layout WHERE user_id = ? AND breakpoint = ? AND widget_id = ?",
+            (user_id, breakpoint, widget_id),
         ).fetchone()
     return None if row is None else json.loads(row["layout"])
 
 
 def delete_widget_layout_for_widget(widget_id: str) -> None:
-    """Drop every (user, device, breakpoint) layout override for a widget that's been removed."""
+    """Drop every (user, breakpoint) layout override for a widget that's been removed."""
     with _connect() as conn:
         conn.execute("DELETE FROM widget_layout WHERE widget_id = ?", (widget_id,))
 
 
-def list_widget_layouts(user_id: str, device_id: str, breakpoint: str) -> dict[str, dict[str, Any]]:
-    """All layout overrides for a (user, device, breakpoint), keyed by widget_id.
+def list_widget_layouts(user_id: str, breakpoint: str) -> dict[str, dict[str, Any]]:
+    """All layout overrides for a (user, breakpoint), keyed by widget_id.
 
     One query for the whole dashboard list rather than one per widget.
     """
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT widget_id, layout FROM widget_layout WHERE user_id = ? AND device_id = ? AND breakpoint = ?",
-            (user_id, device_id, breakpoint),
+            "SELECT widget_id, layout FROM widget_layout WHERE user_id = ? AND breakpoint = ?",
+            (user_id, breakpoint),
         ).fetchall()
     return {row["widget_id"]: json.loads(row["layout"]) for row in rows}
 
@@ -1510,44 +1626,6 @@ def delete_widget_user_settings_for_widget(widget_id: str) -> None:
 def delete_widget_user_settings_for_user(user_id: str) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM widget_user_settings WHERE user_id = ?", (user_id,))
-
-
-def save_widget_device_settings(device_id: str, widget_id: str, settings: dict[str, Any]) -> None:
-    """Persist a (device, widget) settings override, overwriting any prior one.
-
-    Scoped to a single physical device — for settings keys a plugin lists in
-    `device_overridable_settings` (e.g. Jellyfin's playback_mode), where the
-    right value depends on that device's hardware/browser, not who's logged
-    in or the household's shared default.
-    """
-    with _connect() as conn:
-        _upsert(
-            conn,
-            "widget_device_settings",
-            {"device_id": device_id, "widget_id": widget_id, "settings": json.dumps(settings)},
-            ("device_id", "widget_id"),
-        )
-
-
-def get_widget_device_settings(device_id: str, widget_id: str) -> dict[str, Any] | None:
-    with _connect() as conn:
-        row = conn.execute(
-            "SELECT settings FROM widget_device_settings WHERE device_id = ? AND widget_id = ?",
-            (device_id, widget_id),
-        ).fetchone()
-    return None if row is None else json.loads(row["settings"])
-
-
-def delete_widget_device_settings(device_id: str, widget_id: str) -> None:
-    """Reset a single device's override for a widget back to the household default."""
-    with _connect() as conn:
-        conn.execute("DELETE FROM widget_device_settings WHERE device_id = ? AND widget_id = ?", (device_id, widget_id))
-
-
-def delete_widget_device_settings_for_widget(widget_id: str) -> None:
-    """Drop every device's settings override for a widget that's been removed."""
-    with _connect() as conn:
-        conn.execute("DELETE FROM widget_device_settings WHERE widget_id = ?", (widget_id,))
 
 
 def begin_photo_index_scan(widget_id: str, user_id: str = "") -> int:
@@ -2024,13 +2102,12 @@ def save_custom_widget(
     layout: dict[str, Any],
     tab: str | None,
     owner_user_id: str | None = None,
-    owner_device_id: str | None = None,
 ) -> None:
     """Persist a widget added via the UI (no dashboard.yaml entry to live in).
 
-    A widget added through `POST /api/widgets` always passes both owner_* —
-    private to the (user, device) pair that created it (see
-    app.api.widgets.add_widget). The None default exists only for
+    A widget added through `POST /api/widgets` always passes owner_user_id —
+    private to the user who created it, or the user an admin assigned it to
+    (see app.api.widgets.add_widget). The None default exists only for
     migration/test convenience representing the legacy pre-ownership,
     visible-to-everyone case (see the custom_widgets table comment).
     """
@@ -2044,7 +2121,6 @@ def save_custom_widget(
                 "layout": json.dumps(layout),
                 "tab": tab,
                 "owner_user_id": owner_user_id,
-                "owner_device_id": owner_device_id,
             },
             ("id",),
         )
@@ -2057,9 +2133,7 @@ def delete_custom_widget(widget_id: str) -> None:
 
 def list_custom_widgets() -> list[dict[str, Any]]:
     with _connect() as conn:
-        rows = conn.execute(
-            "SELECT id, type, layout, tab, owner_user_id, owner_device_id FROM custom_widgets"
-        ).fetchall()
+        rows = conn.execute("SELECT id, type, layout, tab, owner_user_id FROM custom_widgets").fetchall()
     return [
         {
             "id": row["id"],
@@ -2067,7 +2141,6 @@ def list_custom_widgets() -> list[dict[str, Any]]:
             "layout": json.loads(row["layout"]),
             "tab": row["tab"],
             "owner_user_id": row["owner_user_id"],
-            "owner_device_id": row["owner_device_id"],
         }
         for row in rows
     ]
@@ -2104,8 +2177,8 @@ def mark_widget_removed(widget_id: str) -> None:
         )
 
 
-def hide_widget(user_id: str, device_id: str, widget_id: str) -> None:
-    """Hide a shared/legacy-global widget from just this (user, device)'s own widget list.
+def hide_widget(user_id: str, widget_id: str) -> None:
+    """Hide a shared/legacy-global widget from just this user's own widget list, on every device.
 
     Not a delete — the widget still exists and is still visible to everyone
     else. See app.api.widgets.remove_widget for when this is used instead of
@@ -2113,22 +2186,20 @@ def hide_widget(user_id: str, device_id: str, widget_id: str) -> None:
     """
     with _connect() as conn:
         conn.execute(
-            "INSERT INTO hidden_widget_ids (user_id, device_id, widget_id) VALUES (?, ?, ?) "
-            "ON CONFLICT (user_id, device_id, widget_id) DO NOTHING",
-            (user_id, device_id, widget_id),
+            "INSERT INTO hidden_widget_ids (user_id, widget_id) VALUES (?, ?) "
+            "ON CONFLICT (user_id, widget_id) DO NOTHING",
+            (user_id, widget_id),
         )
 
 
-def hidden_widget_ids(user_id: str, device_id: str) -> set[str]:
+def hidden_widget_ids(user_id: str) -> set[str]:
     with _connect() as conn:
-        rows = conn.execute(
-            "SELECT widget_id FROM hidden_widget_ids WHERE user_id = ? AND device_id = ?", (user_id, device_id)
-        ).fetchall()
+        rows = conn.execute("SELECT widget_id FROM hidden_widget_ids WHERE user_id = ?", (user_id,)).fetchall()
     return {row["widget_id"] for row in rows}
 
 
 def delete_hidden_widget_ids_for_widget(widget_id: str) -> None:
-    """Drop every (user, device)'s hidden-state for a widget that's been fully deleted."""
+    """Drop every user's hidden-state for a widget that's been fully deleted."""
     with _connect() as conn:
         conn.execute("DELETE FROM hidden_widget_ids WHERE widget_id = ?", (widget_id,))
 
@@ -2170,10 +2241,7 @@ _USER_SCOPED_TABLES: tuple[tuple[str, str], ...] = (
 
 _DEVICE_SCOPED_TABLES: tuple[tuple[str, str], ...] = (
     ("sessions", "device_id"),
-    ("widget_device_settings", "device_id"),
     ("screensaver_settings", "device_id"),
-    ("widget_layout", "device_id"),
-    ("hidden_widget_ids", "device_id"),
 )
 
 
@@ -2341,9 +2409,6 @@ def get_tile_report_stats() -> dict[str, dict[str, Any]]:
         user_settings = {
             row["widget_id"] for row in conn.execute("SELECT DISTINCT widget_id FROM widget_user_settings").fetchall()
         }
-        device_settings = {
-            row["widget_id"] for row in conn.execute("SELECT DISTINCT widget_id FROM widget_device_settings").fetchall()
-        }
         layout_overrides = {
             row["widget_id"] for row in conn.execute("SELECT DISTINCT widget_id FROM widget_layout").fetchall()
         }
@@ -2355,7 +2420,6 @@ def get_tile_report_stats() -> dict[str, dict[str, Any]]:
         | {r["widget_id"] for r in photo_rows}
         | custom_settings
         | user_settings
-        | device_settings
         | layout_overrides
     )
 
@@ -2377,7 +2441,6 @@ def get_tile_report_stats() -> dict[str, dict[str, Any]]:
             "photos_count": photo_map.get(wid, 0),
             "has_custom_settings": wid in custom_settings,
             "has_user_settings": wid in user_settings,
-            "has_device_settings": wid in device_settings,
             "has_layout_overrides": wid in layout_overrides,
         }
     return result

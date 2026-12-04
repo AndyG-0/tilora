@@ -5,11 +5,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import reports
-from app.auth import get_current_device, get_current_user
+from app.auth import get_current_user
 from app.storage import db
 
 TEST_USER_ID = "test-user-1"
-TEST_DEVICE_ID = "test-device-1"
 
 
 @pytest.fixture
@@ -17,7 +16,6 @@ def client():
     app = FastAPI()
     app.include_router(reports.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": TEST_USER_ID, "name": "Test User", "role": "admin"}
-    app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID, "name": "Test Device"}
     return TestClient(app)
 
 
@@ -26,7 +24,6 @@ def member_client():
     app = FastAPI()
     app.include_router(reports.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": TEST_USER_ID, "name": "Test User", "role": "member"}
-    app.dependency_overrides[get_current_device] = lambda: {"id": TEST_DEVICE_ID, "name": "Test Device"}
     return TestClient(app)
 
 
@@ -100,9 +97,8 @@ def test_get_tiles_report_empty_custom(tmp_db, dashboard_yaml, client):
 
 
 def test_get_tiles_report_with_custom_widget_and_custom_name(tmp_db, dashboard_yaml, client):
-    # Add a user and device
+    # Add a user
     db.create_user(TEST_USER_ID, "Alice", None, "pin_hash", "pin_salt", 1000, "2026-01-01T00:00:00")
-    db.create_device(TEST_DEVICE_ID, "Living Room Tablet", "2026-01-01T00:00:00", "2026-01-01T00:00:00")
 
     # Add custom widget
     db.save_custom_widget(
@@ -111,7 +107,6 @@ def test_get_tiles_report_with_custom_widget_and_custom_name(tmp_db, dashboard_y
         {"col": 1, "row": 2, "colSpan": 4, "rowSpan": 1},
         "home",
         TEST_USER_ID,
-        TEST_DEVICE_ID,
     )
     # Set custom name
     db.save_widget_custom_name("chores-custom-1", "Family Chores")
@@ -137,8 +132,7 @@ def test_get_tiles_report_with_custom_widget_and_custom_name(tmp_db, dashboard_y
     assert chores_tile["size_description"] == "Banner (4 × 1)"
     assert chores_tile["owner_user_id"] == TEST_USER_ID
     assert chores_tile["owner_user_name"] == "Alice"
-    assert chores_tile["owner_device_id"] == TEST_DEVICE_ID
-    assert chores_tile["owner_device_name"] == "Living Room Tablet"
+    assert "owner_device_id" not in chores_tile
     assert chores_tile["stats"]["chores_active"] == 2
     assert chores_tile["stats"]["chores_total"] == 2
 
@@ -148,7 +142,7 @@ def test_get_tiles_report_with_custom_widget_and_custom_name(tmp_db, dashboard_y
 
 
 def test_get_tiles_report_reflects_hidden_status(tmp_db, dashboard_yaml, client):
-    db.hide_widget(TEST_USER_ID, TEST_DEVICE_ID, "weather")
+    db.hide_widget(TEST_USER_ID, "weather")
 
     response = client.get("/api/reports/tiles")
     assert response.status_code == 200
@@ -191,14 +185,11 @@ tabs:
 
 def test_get_tiles_report_scopes_out_other_users_tiles_for_member(tmp_db, dashboard_yaml, member_client):
     other_user_id = "test-user-2"
-    other_device_id = "test-device-2"
     db.create_user(TEST_USER_ID, "Alice", None, "pin_hash", "pin_salt", 1000, "2026-01-01T00:00:00")
     db.create_user(other_user_id, "Bob", None, "pin_hash", "pin_salt", 1000, "2026-01-01T00:00:00")
-    db.create_device(TEST_DEVICE_ID, "Alice's Tablet", "2026-01-01T00:00:00", "2026-01-01T00:00:00")
-    db.create_device(other_device_id, "Bob's Tablet", "2026-01-01T00:00:00", "2026-01-01T00:00:00")
 
     db.save_custom_widget(
-        "chores-mine", "chores", {"col": 1, "row": 2, "colSpan": 4, "rowSpan": 1}, "home", TEST_USER_ID, TEST_DEVICE_ID
+        "chores-mine", "chores", {"col": 1, "row": 2, "colSpan": 4, "rowSpan": 1}, "home", TEST_USER_ID
     )
     db.save_custom_widget(
         "chores-bobs",
@@ -206,7 +197,6 @@ def test_get_tiles_report_scopes_out_other_users_tiles_for_member(tmp_db, dashbo
         {"col": 1, "row": 3, "colSpan": 4, "rowSpan": 1},
         "home",
         other_user_id,
-        other_device_id,
     )
 
     response = member_client.get("/api/reports/tiles")
@@ -227,14 +217,11 @@ def test_get_tiles_report_scopes_out_other_users_tiles_for_member(tmp_db, dashbo
 
 def test_get_tiles_report_admin_sees_all_owners(tmp_db, dashboard_yaml, client):
     other_user_id = "test-user-2"
-    other_device_id = "test-device-2"
     db.create_user(TEST_USER_ID, "Alice", None, "pin_hash", "pin_salt", 1000, "2026-01-01T00:00:00")
     db.create_user(other_user_id, "Bob", None, "pin_hash", "pin_salt", 1000, "2026-01-01T00:00:00")
-    db.create_device(TEST_DEVICE_ID, "Alice's Tablet", "2026-01-01T00:00:00", "2026-01-01T00:00:00")
-    db.create_device(other_device_id, "Bob's Tablet", "2026-01-01T00:00:00", "2026-01-01T00:00:00")
 
     db.save_custom_widget(
-        "chores-mine", "chores", {"col": 1, "row": 2, "colSpan": 4, "rowSpan": 1}, "home", TEST_USER_ID, TEST_DEVICE_ID
+        "chores-mine", "chores", {"col": 1, "row": 2, "colSpan": 4, "rowSpan": 1}, "home", TEST_USER_ID
     )
     db.save_custom_widget(
         "chores-bobs",
@@ -242,7 +229,6 @@ def test_get_tiles_report_admin_sees_all_owners(tmp_db, dashboard_yaml, client):
         {"col": 1, "row": 3, "colSpan": 4, "rowSpan": 1},
         "home",
         other_user_id,
-        other_device_id,
     )
 
     response = client.get("/api/reports/tiles")

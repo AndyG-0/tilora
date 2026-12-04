@@ -6,15 +6,16 @@ Tilora's dashboard is built with a touch-first philosophy, designed to be as flu
 
 ## Grid Layout & Responsive Breakpoints
 
-The main dashboard is organized as an auto-flowing CSS grid. Layouts adapt dynamically across three viewport breakpoints:
+The main dashboard is organized as an auto-flowing CSS grid. Layouts adapt dynamically across two viewport breakpoints:
 
 | Breakpoint | Typical Device | Columns | Drag & Resize |
 |---|---|---|---|
-| **Wide** (> 1024px) | Desktop, Wall TV, Landscape Tablet | 4 columns | Supported (Drag / Resize handle) |
-| **Medium** (701px – 1024px) | Portrait Tablet, Small Kiosk | 3 columns | Supported (Drag / Resize handle) |
-| **Narrow** (≤ 700px) | Smartphones | 1–2 columns | Flow layout |
+| **Wide** (> 700px) | Desktop, Wall TV, Tablet | 4 columns | Supported (Drag / Resize handle) |
+| **Narrow** (≤ 700px) | Smartphones | 1 column | Flow layout |
 
-Layout customizations (positions and tile dimensions) are persisted per `(user, device)` pair. Changing your layout on your phone will not disturb the wall display in the kitchen.
+Layout customizations (positions and tile dimensions) are saved per user, separately for each breakpoint. Your layout follows you to every screen you sign into: rearranging tiles on the kitchen tablet also rearranges them on the living-room TV, while your phone keeps its own narrow layout.
+
+If one screen needs a different arrangement, for example a wall display that shows only the clock and calendar, sign it into its own profile (e.g. a "Kitchen" profile).
 
 ---
 
@@ -41,4 +42,4 @@ When multiple tabs are defined in your `dashboard.yaml`:
 1. Scroll to the bottom of the dashboard or open the settings menu.
 2. Tap **+ Add Widget** to open the widget picker.
 3. Select any available widget plugin to insert it into your grid.
-4. To remove a widget, enter edit mode on the tile or tap **Remove Widget** from its detail view. Removing a widget you own deletes it; removing a default system widget hides it from your current device profile without affecting other household members.
+4. To remove a widget, enter edit mode on the tile or tap **Remove Widget** from its detail view. Removing a widget you own deletes it; removing a default system widget hides it from your dashboard on every device, without affecting other household members.

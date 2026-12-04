@@ -88,7 +88,7 @@ async def test_ask_appends_user_location_to_system_prompt(monkeypatch, tmp_db, d
 
     monkeypatch.setattr("app.ai.provider.AIProvider.run_prompt", fake_run_prompt)
 
-    await assistant.ask("hi", user={"id": "user-1"}, device={"id": "device-1"})
+    await assistant.ask("hi", user={"id": "user-1"})
 
     sys_prompt = captured["system_prompt"]
     assert "Fort Worth, TX" in sys_prompt
@@ -105,7 +105,7 @@ async def test_ask_omits_location_line_when_unset(monkeypatch, tmp_db, dashboard
 
     monkeypatch.setattr("app.ai.provider.AIProvider.run_prompt", fake_run_prompt)
 
-    await assistant.ask("hi", user={"id": "user-1"}, device={"id": "device-1"})
+    await assistant.ask("hi", user={"id": "user-1"})
 
     assert "location is" not in captured["system_prompt"]
 

@@ -59,12 +59,11 @@ def _rate_limit_retry_seconds(exc: Exception) -> int | None:
 async def ask(
     payload: dict[str, str],
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
     text = payload.get("text", "").strip()
     if not text:
         raise HTTPException(status_code=400, detail="'text' is required")
-    topic_plugins = await _visible_topic_plugins(user, device)
+    topic_plugins = await _visible_topic_plugins(user)
     names = display_names(topic_plugins)
     router_topics = [{"id": plugin.id, "name": names[plugin.id]} for plugin in topic_plugins]
     allowed_widget_ids = await select_relevant_topics(text, router_topics)
@@ -73,7 +72,6 @@ async def ask(
             text,
             system_prompt=_SPEECH_SYSTEM_PROMPT,
             user=user,
-            device=device,
             allowed_widget_ids=allowed_widget_ids,
         )
     except Exception as exc:
@@ -132,19 +130,19 @@ async def transcribe(
     return {"text": transcript}
 
 
-async def _visible_topic_plugins(user: dict[str, Any], device: dict[str, Any]) -> list[Plugin]:
-    """Plugins that have AI tools and are visible to this (user, device).
+async def _visible_topic_plugins(user: dict[str, Any]) -> list[Plugin]:
+    """Plugins that have AI tools and are visible to this user.
 
     Shared by GET /topics (which lists them for display) and POST /ask
     (which lists them for the tool-selection router) so the two never drift
     on what counts as a "topic".
     """
     config = await asyncio.to_thread(load_dashboard_config)
-    hidden = await asyncio.to_thread(hidden_widget_ids, user["id"], device["id"])
+    hidden = await asyncio.to_thread(hidden_widget_ids, user["id"])
     visible_ids = {
         w["id"]
         for w in list_widget_configs(config)
-        if w.get("enabled", True) and _widget_is_visible(w, user["id"], device["id"], hidden)
+        if w.get("enabled", True) and _widget_is_visible(w, user["id"], hidden)
     }
 
     return [
@@ -175,8 +173,7 @@ async def config(
 @router.get("/topics")
 async def topics(
     user: dict[str, Any] = Depends(get_current_user),
-    device: dict[str, Any] = Depends(get_current_device),
 ):
-    topic_plugins = await _visible_topic_plugins(user, device)
+    topic_plugins = await _visible_topic_plugins(user)
     names = display_names(topic_plugins)
     return [{"id": plugin.id, "name": names[plugin.id]} for plugin in topic_plugins]

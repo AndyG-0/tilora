@@ -13,7 +13,8 @@ export interface WidgetLayout {
 }
 
 // Which viewport class a layout applies to, not which physical device — a
-// tile's position is shared by every device rendering at the same class.
+// user's tile positions are saved per (user, breakpoint), so they follow that
+// user to every device rendering at the same class.
 export type Breakpoint = 'wide' | 'narrow';
 
 export interface WidgetSummaryMeta {
@@ -34,7 +35,6 @@ export interface TileReportStats {
 	photos_count: number;
 	has_custom_settings: boolean;
 	has_user_settings: boolean;
-	has_device_settings: boolean;
 	has_layout_overrides: boolean;
 }
 
@@ -53,10 +53,7 @@ export interface TileReportItem {
 	size_description: string;
 	owner_user_id: string | null;
 	owner_user_name: string;
-	owner_device_id: string | null;
-	owner_device_name: string;
 	settings_scope: 'network' | 'personal';
-	device_overridable: boolean;
 	refresh_interval_seconds: number;
 	network_integration: string | null;
 	is_hidden: boolean;
@@ -1295,11 +1292,6 @@ export const api = {
 		patchJSON<T>(`/api/widgets/${id}/settings`, settings),
 	renameWidget: (id: string, name: string) =>
 		patchJSON<{ id: string; name: string }>(`/api/widgets/${id}/name`, { name }),
-	getWidgetDeviceSettings: <T = Record<string, unknown>>(id: string) =>
-		getJSON<T>(`/api/widgets/${id}/device-settings`),
-	updateWidgetDeviceSettings: <T = Record<string, unknown>>(id: string, settings: Record<string, unknown>) =>
-		patchJSON<T>(`/api/widgets/${id}/device-settings`, settings),
-	clearWidgetDeviceSettings: (id: string) => deleteJSON<{ status: string }>(`/api/widgets/${id}/device-settings`),
 	updateWidgetsLayout: (widgets: { id: string; layout: WidgetLayout }[], breakpoint: Breakpoint) =>
 		putJSON<{ status: string }>('/api/widgets/layout', { widgets, breakpoint }),
 	runAiWidget: <T = Record<string, unknown>>(id: string) => postJSON<T>(`/api/widgets/${id}/run`),
