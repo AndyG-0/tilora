@@ -160,5 +160,5 @@ async def test_settings_connection(service: str, payload: dict[str, Any]):
     try:
         detail = await check(candidate)
     except settings_checks.ConnectionCheckError as exc:
-        return {"ok": False, "detail": None, "error": str(exc)}
+        return {"ok": False, "detail": None, "error": exc.message}
     return {"ok": True, "detail": detail, "error": None}

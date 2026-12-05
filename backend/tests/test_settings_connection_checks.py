@@ -90,7 +90,22 @@ def test_unreachable_service_explains_why(client):
 
     body = response.json()
     assert body["ok"] is False
-    assert body["error"].startswith("Could not reach Discord: ConnectError")
+    assert body["error"] == "Could not reach Discord (ConnectError)"
+
+
+@respx.mock
+def test_unreachable_error_never_echoes_the_request_url(client):
+    # TMDB takes the key as a query parameter, and httpx errors can include
+    # the URL they failed on; the message shown in Settings must not.
+    respx.get("https://api.themoviedb.org/3/configuration").mock(
+        side_effect=httpx.ConnectError("failed: https://api.themoviedb.org/3/configuration?api_key=sekret-key")
+    )
+
+    response = client.post("/api/settings/tmdb/test-connection", json={"tmdb_api_key": "sekret-key"})
+
+    body = response.json()
+    assert body["ok"] is False
+    assert "sekret-key" not in body["error"]
 
 
 @respx.mock

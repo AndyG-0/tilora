@@ -22,7 +22,16 @@ _TIMEOUT_SECONDS = 10
 
 
 class ConnectionCheckError(Exception):
-    """A connection check failed; the message is shown to the admin as-is."""
+    """A connection check failed; `message` is shown to the admin as-is.
+
+    Messages are written here, never copied from a lower-level exception:
+    httpx errors can carry the request URL, and some services (TMDB) take
+    the API key as a query parameter.
+    """
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
 
 
 def _require(settings: dict[str, Any], key: str, label: str) -> str:
@@ -43,7 +52,7 @@ async def _get_json(
         try:
             response = await client.get(url, headers=headers, params=params)
         except httpx.HTTPError as exc:
-            raise ConnectionCheckError(f"Could not reach {service}: {exc.__class__.__name__}: {exc}") from exc
+            raise ConnectionCheckError(f"Could not reach {service} ({exc.__class__.__name__})") from exc
     if response.status_code in (401, 403):
         raise ConnectionCheckError(f"{service} rejected the credentials (HTTP {response.status_code})")
     if response.status_code == 429:
@@ -106,7 +115,7 @@ async def check_piper(settings: dict[str, Any]) -> str:
         try:
             response = await client.get(url)
         except httpx.HTTPError as exc:
-            raise ConnectionCheckError(f"Could not reach Piper at {url}: {exc.__class__.__name__}: {exc}") from exc
+            raise ConnectionCheckError(f"Could not reach Piper at {url} ({exc.__class__.__name__})") from exc
     if response.status_code >= 500:
         raise ConnectionCheckError(f"Piper server returned HTTP {response.status_code}")
     return f"Piper server is reachable (HTTP {response.status_code})"
@@ -121,7 +130,7 @@ async def check_caldav(settings: dict[str, Any]) -> str:
     except caldav_client.CalDAVAuthError as exc:
         raise ConnectionCheckError("CalDAV server rejected the username or password") from exc
     except Exception as exc:  # caldav raises a mix of its own and requests/lxml errors
-        raise ConnectionCheckError(f"CalDAV check failed: {exc.__class__.__name__}: {exc}") from exc
+        raise ConnectionCheckError(f"CalDAV check failed ({exc.__class__.__name__})") from exc
     return f"Signed in ({len(calendars)} calendars found)"
 
 
@@ -166,7 +175,7 @@ async def check_adsb_lol(settings: dict[str, Any]) -> str:
             # as one request against the key's daily limit.
             response = await client.get("https://api.adsb.lol/v2/point/0/0/1", headers={"x-api-key": key})
         except httpx.HTTPError as exc:
-            raise ConnectionCheckError(f"Could not reach adsb.lol: {exc.__class__.__name__}: {exc}") from exc
+            raise ConnectionCheckError(f"Could not reach adsb.lol ({exc.__class__.__name__})") from exc
     if response.status_code in (401, 403):
         raise ConnectionCheckError(f"adsb.lol rejected the API key (HTTP {response.status_code})")
     if response.status_code == 429:

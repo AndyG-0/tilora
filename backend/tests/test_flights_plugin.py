@@ -94,9 +94,13 @@ def mock_external_apis():
 
 
 @pytest.fixture(autouse=True)
-def _no_fresh_cache(monkeypatch):
+def _no_fresh_cache(monkeypatch, tmp_db):
     """Most tests call the plugin repeatedly and expect each call to hit
-    the (mocked) feed; the shared fresh-result cache is tested on its own."""
+    the (mocked) feed; the shared fresh-result cache is tested on its own.
+
+    `tmp_db`: the plugin reads the adsb.lol key via `effective_settings()`,
+    which queries `app_settings`; without it the tests would read (or, on CI,
+    fail to find) a real database."""
     monkeypatch.setattr(flights_plugin, "_FRESH_CACHE_TTL_SECONDS", -1)
     flights_plugin._fetch_locks.clear()
 
