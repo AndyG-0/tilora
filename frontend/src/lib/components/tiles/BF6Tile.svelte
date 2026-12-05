@@ -49,6 +49,13 @@
 					</span>
 				{/if}
 			</div>
+			<div class="player-stats tile-more-w">
+				<span>{summary.player.kills.toLocaleString()} {$_('bf6.detail.stat_kills')}</span>
+				{#if summary.player.accuracy}
+					<span>{summary.player.accuracy} {$_('bf6.detail.stat_accuracy')}</span>
+				{/if}
+				<span>{summary.player.kills_per_minute.toFixed(2)} {$_('bf6.tile.kpm')}</span>
+			</div>
 		{/if}
 		{#if summary.error}
 			<div class="hint error small">{summary.error}</div>
@@ -57,6 +64,15 @@
 </TileCard>
 
 <style>
+	.player-stats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		font-size: 0.8rem;
+		color: var(--color-text-muted);
+		margin-top: 0.25rem;
+	}
+
 	.title {
 		font-size: 1rem;
 		font-weight: 600;

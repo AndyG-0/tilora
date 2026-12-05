@@ -25,7 +25,7 @@ The **NASA APOD** widget (`type: nasa_apod`) brings NASA's daily Astronomy Pictu
 ```
 
 > [!NOTE]
-> APOD moved to science.nasa.gov in 2026. The old `api.nasa.gov/planetary/apod` API (and its `DEMO_KEY`/`NASA_API_KEY`) started timing out and answering HTTP 503, and NASA archived it on 2026-12-01. Tilora now reads the keyless feed instead, so there is no NASA key to set. An old `NASA_API_KEY` line in `backend/.env` is ignored and can be removed.
+> APOD moved to science.nasa.gov in 2026. The old `api.nasa.gov/planetary/apod` API (and its `DEMO_KEY`/`NASA_API_KEY`) started timing out and answering HTTP 503, and NASA archived it on 2026-12-01. Tilora now reads the keyless feed instead, so APOD needs no key. `NASA_API_KEY` is used only by the [Space Watch](space-watch.md) widget.
 
 ## Troubleshooting
 

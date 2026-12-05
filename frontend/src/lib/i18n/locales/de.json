@@ -219,7 +219,8 @@
 	},
 	"weather": {
 		"tile": {
-			"loading": "Wetter wird geladen…"
+			"loading": "Wetter wird geladen…",
+			"high_low": "H {high}° · T {low}°"
 		},
 		"detail": {
 			"change_city": "Stadt ändern",
@@ -411,7 +412,8 @@
 	"speedtest": {
 		"tile": {
 			"loading": "Speedtest wird geladen…",
-			"no_results": "Noch keine Ergebnisse"
+			"no_results": "Noch keine Ergebnisse",
+			"trend": "Download-Verlauf"
 		},
 		"detail": {
 			"run_now": "Jetzt testen",
@@ -518,7 +520,10 @@
 			"loading": "Pi-hole wird geladen…",
 			"enabled": "● Aktiviert",
 			"paused": "⏸ Pausiert",
-			"blocked_summary": "{blocked} / {queries} blockiert"
+			"blocked_summary": "{blocked} / {queries} blockiert",
+			"paused_for": "⏸ Pausiert · {time}",
+			"clients": "{count} aktive Clients",
+			"blocklist": "{count} Domains auf der Sperrliste"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -553,7 +558,11 @@
 			"loading": "Systemstatistiken werden geladen…",
 			"cpu": "CPU",
 			"ram": "RAM",
-			"disk": "Speicher"
+			"disk": "Speicher",
+			"used_of": "{used} / {total} GB",
+			"cores": "{count} Kerne",
+			"load": "Last {load}",
+			"uptime": "Läuft seit {uptime}"
 		},
 		"detail": {
 			"cpu_label": "CPU ({count} Kerne)",
@@ -590,7 +599,13 @@
 	},
 	"synology": {
 		"tile": {
-			"no_volumes": "Keine Volumes gefunden"
+			"no_volumes": "Keine Volumes gefunden",
+			"disks": "Laufwerke {ok}/{count} OK",
+			"disk_temp": "max. {temp} °C",
+			"cpu": "CPU",
+			"ram": "RAM",
+			"net": "Netzwerk",
+			"uptime": "Läuft seit {uptime}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -611,7 +626,12 @@
 		"tile": {
 			"wan_up": "WAN aktiv",
 			"wan_down": "WAN getrennt",
-			"clients": "{count} verbunden"
+			"clients": "{count} verbunden",
+			"wired": "LAN",
+			"other_band": "Andere",
+			"load": "Last {load}",
+			"ram": "RAM {percent} %",
+			"uptime": "Läuft seit {uptime}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -774,13 +794,17 @@
 			"unknown_release_date": "Unbekanntes Erscheinungsdatum",
 			"streaming_in": "Streaming in {region} verfügbar auf:",
 			"not_streaming_in": "Derzeit nicht verfügbar im Streaming in {region}"
+		},
+		"tile": {
+			"rating": "TMDB-Bewertung"
 		}
 	},
 	"bf6": {
 		"tile": {
 			"players_label": "Spieler",
 			"mode_on_map": "{mode} auf {map}",
-			"win_percent": "{percent} Siege"
+			"win_percent": "{percent} Siege",
+			"kpm": "KPM"
 		},
 		"detail": {
 			"server_name_label": "Servername",
@@ -812,7 +836,11 @@
 		"tile": {
 			"loading": "qBittorrent wird geladen…",
 			"torrent_count": "{count} Torrents",
-			"status": "{downloading} wird heruntergeladen · {seeding} wird geseedet"
+			"status": "{downloading} wird heruntergeladen · {seeding} wird geseedet",
+			"free_space": "{size} frei",
+			"firewalled": "Hinter Firewall",
+			"disconnected": "Getrennt",
+			"eta": "Noch {eta}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -984,7 +1012,8 @@
 		"tile": {
 			"recording_badge": "● Aufnahme",
 			"channel_count": "{count} Kanäle",
-			"guide_unavailable": "Programmführer nicht verfügbar — nur Kanalliste wird angezeigt"
+			"guide_unavailable": "Programmführer nicht verfügbar — nur Kanalliste wird angezeigt",
+			"tuners_in_use": "{used}/{total} Tuner belegt"
 		},
 		"detail": {
 			"tuner_heading": "Tuner",
@@ -1284,7 +1313,28 @@
 		"health_ok": "OK",
 		"health_error": "Fehlerhaft",
 		"health_last_ok": "zuletzt erfolgreich {when}",
-		"health_failures": "{count, plural, one {# Fehler in Folge} other {# Fehler in Folge}}"
+		"health_failures": "{count, plural, one {# Fehler in Folge} other {# Fehler in Folge}}",
+		"duplicates": {
+			"summary": "Duplikate",
+			"summary_hint": "Gruppen von Kacheln, die wie Duplikate aussehen – klicken, um nur diese anzuzeigen",
+			"group_toggle": "Duplikate gruppieren",
+			"group_aria": "Doppelte {type}-Kacheln",
+			"exact_badge": "Exakte Duplikate · {count}",
+			"likely_badge": "Mögliche Duplikate · {count}",
+			"exact_hint": "Gleicher Typ, gleiche Einstellungen, gleicher Tab.",
+			"likely_hint": "Gleicher Name oder gleiche Einstellungen auf einem anderen Tab – vor dem Entfernen prüfen.",
+			"remove_action": "Duplikate entfernen",
+			"modal_title": "Doppelte Kacheln entfernen",
+			"modal_hint": "Diese Kacheln zeigen genau dasselbe. Wähle die Kachel, die bleiben soll; die anderen werden entfernt.",
+			"keep_legend": "Zu behaltende Kachel",
+			"suggested": "empfohlen",
+			"outcome_keep": "Behalten",
+			"outcome_delete": "Löschen",
+			"outcome_hide": "Ausblenden",
+			"hide_note": "Integrierte und geteilte Kacheln können nicht gelöscht werden – sie werden stattdessen auf deinem Dashboard ausgeblendet.",
+			"confirm": "{count} entfernen",
+			"some_forbidden": "{count} Kachel(n) konnten mangels Berechtigung nicht entfernt werden."
+		}
 	},
 	"pwa": {
 		"update_available": "Eine neue Version von Tilora ist verfügbar.",
@@ -1297,5 +1347,61 @@
 		"ios_install_hint": "Zur Installation unter iOS / iPadOS: Tippen Sie in Safari auf die Teilen-Schaltfläche und wählen Sie 'Zum Home-Bildschirm'.",
 		"desktop_install_hint": "Zur Installation auf dem Desktop: Klicken Sie auf das Installationssymbol in der Adressleiste Ihres Browsers.",
 		"offline_status": "Sie sind derzeit offline. Zwischengespeichertes Dashboard wird angezeigt."
+	},
+	"space_watch": {
+		"tile": {
+			"title": "Weltraumwache",
+			"asteroids_heading": "Nächste Asteroiden · {count} diese Woche",
+			"hazardous_count": "{count} potenziell gefährlich",
+			"no_asteroids": "Diese Woche keine Asteroiden in Erdnähe",
+			"asteroids_unavailable": "Asteroidendaten nicht verfügbar",
+			"weather_unavailable": "Weltraumwetter nicht verfügbar",
+			"strongest_flare": "Stärkste Eruption",
+			"cmes": "KMAs",
+			"max_kp": "Max. Kp",
+			"storm": "{scale}-Sturm",
+			"quiet": "Ruhig",
+			"active": "Aktiv",
+			"kp_hint": "Geomagnetische Aktivität diese Woche (Kp-Index, NOAA-G-Skala)"
+		},
+		"radar": {
+			"moon": "Mond",
+			"label": "{count} Asteroiden nach Entfernung von der Erde",
+			"caption": "Entfernung maßstabsgetreu (log) · Richtung nicht dargestellt"
+		},
+		"detail": {
+			"asteroids_heading": "Asteroiden in Erdnähe in den nächsten 7 Tagen",
+			"name": "Name",
+			"closest_approach": "Größte Annäherung",
+			"distance_ld": "Entfernung (LD)",
+			"distance_km": "Entfernung (km)",
+			"speed": "Geschwindigkeit",
+			"size": "Größe",
+			"hazardous": "Gefährlich",
+			"hazardous_hint": "1 LD (Mondentfernung) entspricht etwa 384.400 km. „Potenziell gefährlich“ ist NASAs Bezeichnung für größere Asteroiden, deren Bahn nahe an die Erdbahn kommt; ein Einschlag wird damit nicht erwartet.",
+			"weather_heading": "Weltraumwetter, letzte {days} Tage",
+			"quiet_week": "Eine ruhige Woche: keine starken Eruptionen oder geomagnetischen Stürme.",
+			"active_week": "Eine aktive Woche: starke Eruptionen oder geomagnetische Stürme wurden registriert.",
+			"flares": "Sonneneruptionen",
+			"cmes": "Koronale Massenauswürfe",
+			"storms": "Geomagnetische Stürme",
+			"none": "Keine registriert.",
+			"notifications": "NASA-Weltraumwetter-Meldungen"
+		}
+	},
+	"epic_earth": {
+		"tile": {
+			"title": "EPIC Erde",
+			"alt": "Die sonnenbeschienene Seite der Erde, aufgenommen von NASAs EPIC-Kamera",
+			"centered_on": "Mitte {lat}°, {lon}°",
+			"no_images": "Noch keine EPIC-Bilder verfügbar"
+		},
+		"detail": {
+			"play": "Abspielen",
+			"pause": "Pause",
+			"scrub": "Bild wählen",
+			"about": "Aufgenommen von NASAs EPIC-Kamera auf der Raumsonde DSCOVR, etwa 1,5 Millionen km von der Erde entfernt.",
+			"full_image": "Vollbild öffnen"
+		}
 	}
 }

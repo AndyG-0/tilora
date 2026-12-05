@@ -619,3 +619,49 @@ async def test_run_error_does_not_leak_the_raw_asyncssh_error_text(monkeypatch):
         await asus_router_client.test_connection(SETTINGS, "test-widget")
 
     assert "abc123" not in str(exc_info.value)
+
+
+# --- system stats + live rate --------------------------------------------------
+
+
+def test_parse_system_reads_load_memory_uptime_temp_and_firmware():
+    system = asus_router_client._parse_system(
+        {
+            "LOADAVG": "0.42 0.30 0.25 1/123 4567",
+            "MEMINFO": "MemTotal:  1000000 kB\nMemFree: 100000 kB\nMemAvailable: 400000 kB",
+            "UPTIME": "93784.12 180000.00",
+            "CPU_TEMP": "67500",
+            "FIRMWARE": "3.0.0.4|388|24231-g1234abc",
+        }
+    )
+    assert system == {
+        "load_1m": 0.42,
+        "mem_percent": 60.0,
+        "uptime_seconds": 93784,
+        "cpu_temp_celsius": 67.5,
+        "firmware": "3.0.0.4.388_24231",
+    }
+
+
+def test_parse_system_handles_broadcom_temp_and_missing_memavailable():
+    system = asus_router_client._parse_system(
+        {
+            "MEMINFO": "MemTotal: 1000 kB\nMemFree: 200 kB\nBuffers: 100 kB\nCached: 200 kB",
+            "CPU_TEMP": "CPU temperature : 71\xf8C",
+        }
+    )
+    assert system["mem_percent"] == 50.0
+    assert system["cpu_temp_celsius"] == 71.0
+    assert system["load_1m"] is None
+    assert system["firmware"] is None
+
+
+def test_update_rates_computes_throughput_and_resets_on_counter_drop():
+    asus_router_client._last_counters.pop("rate-test", None)
+
+    assert asus_router_client._update_rates("rate-test", 1000, 500, 100.0) == (None, None)
+    assert asus_router_client._update_rates("rate-test", 3000, 1500, 102.0) == (1000.0, 500.0)
+    # Router rebooted: counters start over, so no rate this poll...
+    assert asus_router_client._update_rates("rate-test", 10, 10, 104.0) == (None, None)
+    # ...and the next poll measures from the new baseline.
+    assert asus_router_client._update_rates("rate-test", 410, 210, 106.0) == (200.0, 100.0)

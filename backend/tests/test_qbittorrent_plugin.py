@@ -26,7 +26,12 @@ MAINDATA_RESPONSE = {
             "eta": 8640000,
         },
     },
-    "server_state": {"dl_info_speed": 1_000_000, "up_info_speed": 500_000},
+    "server_state": {
+        "dl_info_speed": 1_000_000,
+        "up_info_speed": 500_000,
+        "free_space_on_disk": 500_000_000_000,
+        "connection_status": "connected",
+    },
 }
 
 
@@ -112,3 +117,29 @@ async def test_get_summary_degrades_gracefully_on_error():
 
     assert summary["connected"] is True
     assert summary["error"]
+
+
+@respx.mock
+async def test_get_summary_includes_disk_space_status_and_top_download():
+    respx.post("http://qbit.local:8080/api/v2/auth/login").mock(
+        return_value=httpx.Response(200, text="Ok.", headers={"set-cookie": "SID=abc; path=/"})
+    )
+    respx.get("http://qbit.local:8080/api/v2/sync/maindata").mock(
+        return_value=httpx.Response(200, json=MAINDATA_RESPONSE)
+    )
+    plugin = make_plugin(host="qbit.local", password="secret")
+
+    summary = await plugin.get_summary()
+
+    assert summary["free_space_bytes"] == 500_000_000_000
+    assert summary["connection_status"] == "connected"
+    assert summary["top_torrent"] == {
+        "name": "Ubuntu ISO",
+        "progress": 0.5,
+        "eta_seconds": 3600,
+        "download_speed_bps": 1_000_000,
+    }
+
+
+def test_top_torrent_is_none_when_nothing_is_downloading():
+    assert QBittorrentPlugin._top_torrent({"h": {"state": "uploading", "dlspeed": 0}}) is None

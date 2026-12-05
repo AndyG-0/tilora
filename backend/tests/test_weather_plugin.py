@@ -89,6 +89,9 @@ async def test_get_summary_maps_current_conditions():
         "condition": "Mainly clear",
         "weather_code": 1,
         "is_day": True,
+        "high": 85.0,
+        "low": 68.0,
+        "hourly": [],
     }
 
 
@@ -279,3 +282,35 @@ def test_get_ai_tools_default_and_custom_instances():
     assert "London, UK" in custom_tools[0].description
     assert custom_tools[1].name == "show_weather_detail_weather_custom_123"
     assert "London, UK" in custom_tools[1].description
+
+
+@respx.mock
+async def test_get_summary_includes_today_high_low_and_next_hours():
+    response = {
+        **FAKE_RESPONSE,
+        "current": {**FAKE_RESPONSE["current"], "time": "2026-07-24T13:15"},
+        "hourly": {
+            "time": [f"2026-07-24T{h:02d}:00" for h in range(12, 24)],
+            "temperature_2m": [float(70 + h) for h in range(12)],
+            "weather_code": [1] * 12,
+        },
+    }
+    respx.get(FORECAST_URL).mock(return_value=httpx.Response(200, json=response))
+
+    summary = await make_plugin().get_summary()
+
+    assert summary["high"] == 85.0
+    assert summary["low"] == 68.0
+    assert [h["time"] for h in summary["hourly"]][:2] == ["2026-07-24T14:00", "2026-07-24T15:00"]
+    assert len(summary["hourly"]) == 8
+    assert summary["hourly"][0]["temperature"] == 72.0
+
+
+@respx.mock
+async def test_get_summary_tolerates_missing_hourly_block():
+    respx.get(FORECAST_URL).mock(return_value=httpx.Response(200, json=FAKE_RESPONSE))
+
+    summary = await make_plugin().get_summary()
+
+    assert summary["hourly"] == []
+    assert summary["high"] == 85.0

@@ -36,8 +36,12 @@ from typing import Any
 from app import transcoding
 from app.integrations import hdhomerun_client
 from app.plugins.base import Plugin, ToolDef
+from app.storage import cache
 
 logger = logging.getLogger(__name__)
+
+# Tuner usage on the tile can lag a little; status.json is polled at most this often.
+_TUNER_STATUS_TTL_SECONDS = 30
 
 
 class HDHomeRunPlugin(Plugin):
@@ -158,8 +162,11 @@ class HDHomeRunPlugin(Plugin):
             # favorites are an explicit user choice, so show all of them.
             now_playing = now_playing[:3]
         recordings = await self._recordings_in_progress()
+        tuners = await self._tuner_usage() if self._tuner_connected() else None
         return {
             "tuner_connected": self._tuner_connected(),
+            "tuners_in_use": tuners[0] if tuners else None,
+            "tuner_count": tuners[1] if tuners else None,
             "dvr_connected": self._dvr_connected(),
             "channel_count": len(channels),
             "guide_available": guide_available,
@@ -167,6 +174,17 @@ class HDHomeRunPlugin(Plugin):
             "active_recordings_count": len(recordings),
             **self._settings_view(),
         }
+
+    async def _tuner_usage(self) -> tuple[int, int] | None:
+        """(in use, total) tuners, cached briefly so tile polls don't hit status.json each time."""
+        tuners = await cache.cached_call(
+            f"hdhomerun:tuner_status:{self.id}",
+            _TUNER_STATUS_TTL_SECONDS,
+            lambda: hdhomerun_client.fetch_tuner_status(self._settings()),
+        )
+        if not tuners:
+            return None
+        return sum(1 for t in tuners if t["in_use"]), len(tuners)
 
     def _settings_view(self) -> dict[str, Any]:
         s = self._settings()

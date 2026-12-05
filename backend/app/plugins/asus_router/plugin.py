@@ -18,6 +18,9 @@ from app.plugins.base import Plugin, ToolDef
 
 logger = logging.getLogger(__name__)
 
+_BAND_ORDER = ("2.4GHz", "5GHz", "5GHz-2", "6GHz")
+_SYSTEM_FIELDS = ("load_1m", "mem_percent", "uptime_seconds", "cpu_temp_celsius", "firmware")
+
 _DEFAULT_POLL_INTERVAL_SECONDS = 60
 # Matches asus_router_client._STATUS_TTL_SECONDS — below that, a lower poll
 # interval wouldn't actually poll any more often, just skip the cache.
@@ -58,16 +61,35 @@ class AsusRouterPlugin(Plugin):
     def _is_connected(self) -> bool:
         return asus_router_client.is_configured(self.config["settings"])
 
-    async def _wan_and_clients(self) -> tuple[dict[str, Any] | None, list[dict[str, Any]], str | None]:
+    async def _overview(self) -> tuple[dict[str, Any] | None, str | None]:
         if not self._is_connected():
-            return None, [], None
+            return None, None
         try:
-            wan = await asus_router_client.get_wan_status(self.config["settings"], self.id)
-            clients = await asus_router_client.get_clients(self.config["settings"], self.id)
+            return await asus_router_client.get_overview(self.config["settings"], self.id), None
         except asus_router_client.AsusRouterError as exc:
-            logger.warning("Could not fetch WAN status/clients for widget '%s': %s", self.id, exc)
-            return None, [], str(exc)
-        return wan, clients, None
+            logger.warning("Could not fetch router status for widget '%s': %s", self.id, exc)
+            return None, str(exc)
+
+    async def _wan_and_clients(self) -> tuple[dict[str, Any] | None, list[dict[str, Any]], str | None]:
+        overview, error = await self._overview()
+        if overview is None:
+            return None, [], error
+        return {"connected": overview["wan_connected"], "ip": overview["wan_ip"]}, overview["clients"], None
+
+    @staticmethod
+    def _client_breakdown(clients: list[dict[str, Any]]) -> dict[str, Any]:
+        wireless = [c for c in clients if c.get("connection_type") == "wireless"]
+        counts: dict[str, int] = {}
+        for client in wireless:
+            band = client.get("wireless_band")
+            key = band if band in _BAND_ORDER else "other"
+            counts[key] = counts.get(key, 0) + 1
+        bands = [{"band": b, "count": counts[b]} for b in (*_BAND_ORDER, "other") if counts.get(b)]
+        return {
+            "wired_count": sum(1 for c in clients if c.get("connection_type") == "wired"),
+            "wireless_count": len(wireless),
+            "bands": bands,
+        }
 
     def _build_summary(
         self, connected: bool, wan: dict[str, Any] | None, clients: list[dict[str, Any]], error: str | None
@@ -84,8 +106,20 @@ class AsusRouterPlugin(Plugin):
 
     async def get_summary(self) -> dict[str, Any]:
         connected = self._is_connected()
-        wan, clients, error = await self._wan_and_clients()
-        return self._build_summary(connected, wan, clients, error)
+        overview, error = await self._overview()
+        if overview is None:
+            return self._build_summary(connected, None, [], error)
+        clients = overview["clients"]
+        wan = {"connected": overview["wan_connected"], "ip": overview["wan_ip"]}
+        return {
+            **self._build_summary(connected, wan, clients, None),
+            **self._client_breakdown(clients),
+            "wan_ip": overview["wan_ip"],
+            "model": overview["model"],
+            "rx_rate_bps": overview.get("rx_rate_bps"),
+            "tx_rate_bps": overview.get("tx_rate_bps"),
+            **{key: overview.get(key) for key in _SYSTEM_FIELDS},
+        }
 
     @staticmethod
     def _empty_detail_fields() -> dict[str, Any]:

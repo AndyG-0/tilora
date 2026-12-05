@@ -100,4 +100,34 @@ describe('ContainerTile', () => {
 
 		expect(await screen.findByText('Could not reach the container API: connection refused')).toBeInTheDocument();
 	});
+
+	it('shows each container status and image, and up to 12 rows for tall tiles', async () => {
+		const containers = Array.from({ length: 14 }, (_, i) => ({
+			name: `svc-${i}`,
+			state: 'running',
+			status: `Up ${i + 1} days (healthy)`,
+			image: `img/svc-${i}:latest`,
+		}));
+		widgetSummary.mockResolvedValue({
+			engine: 'docker',
+			connected: true,
+			connection: 'socket',
+			socket_path: '/var/run/docker.sock',
+			host: '',
+			port: 2375,
+			containers,
+			running_count: 14,
+			stopped_count: 0,
+			total_count: 14,
+		});
+
+		render(ContainerTile, { props: { widgetId: 'container', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('Up 1 days (healthy)')).toBeInTheDocument();
+		expect(screen.getByText('img/svc-0:latest')).toBeInTheDocument();
+		// rows past the compact five only show on tall tiles
+		expect(screen.getByText('svc-5').closest('li')).toHaveClass('tile-more-h');
+		expect(screen.getByText('svc-11')).toBeInTheDocument();
+		expect(screen.queryByText('svc-12')).not.toBeInTheDocument();
+	});
 });

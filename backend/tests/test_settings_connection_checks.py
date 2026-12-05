@@ -198,7 +198,31 @@ def test_every_check_targets_a_real_settings_section():
         "tmdb",
         "artificial_analysis",
         "adsb_lol",
+        "nasa",
     }
+
+
+@respx.mock
+def test_nasa_check_reports_the_asteroid_count(client):
+    respx.get("https://api.nasa.gov/neo/rest/v1/stats").mock(
+        return_value=httpx.Response(200, json={"near_earth_object_count": 41234})
+    )
+
+    response = client.post("/api/settings/nasa/test-connection", json={"nasa_api_key": "k"})
+
+    assert response.json()["detail"] == "Key accepted (41,234 near-Earth asteroids tracked)"
+
+
+@respx.mock
+def test_nasa_check_explains_a_rejected_key_without_echoing_it(client):
+    respx.get("https://api.nasa.gov/neo/rest/v1/stats").mock(return_value=httpx.Response(403))
+
+    response = client.post("/api/settings/nasa/test-connection", json={"nasa_api_key": "secret-key"})
+
+    body = response.json()
+    assert body["ok"] is False
+    assert "rejected the API key" in body["error"]
+    assert "secret-key" not in response.text
 
 
 @respx.mock

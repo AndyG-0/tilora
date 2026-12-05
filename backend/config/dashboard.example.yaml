@@ -197,6 +197,29 @@ widgets:
     settings:
       category: coding
 
+  - id: space_watch
+    type: space_watch
+    # Disabled by default — requires NASA_API_KEY in backend/.env or Settings
+    # (free from api.nasa.gov). Asteroids passing Earth this week plus solar
+    # flares, CMEs and geomagnetic storms. Calls are cached for hours, well
+    # inside the key's 1,000 requests/hour.
+    enabled: false
+    layout: { col: 1, row: 17, colSpan: 2, rowSpan: 1 }
+    settings:
+      title: "Space Watch"
+
+  - id: epic_earth
+    type: epic_earth
+    # Disabled by default. Whole-Earth photos from NASA's EPIC camera; no key
+    # needed. `collection` is "natural" (true colour) or "enhanced";
+    # `cycle_seconds` is how long each frame shows before the next.
+    enabled: false
+    layout: { col: 3, row: 17, colSpan: 1, rowSpan: 1 }
+    settings:
+      title: "EPIC Earth"
+      collection: natural
+      cycle_seconds: 8
+
   - id: discord
     type: discord
     # Disabled by default — requires DISCORD_BOT_TOKEN in backend/.env (or

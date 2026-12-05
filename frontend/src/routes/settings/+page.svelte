@@ -75,6 +75,7 @@
 	let tmdbKeyInput = $state('');
 	let adsbLolKeyInput = $state('');
 	let aaKeyInput = $state('');
+	let nasaKeyInput = $state('');
 	let discordTokenInput = $state('');
 	let icloudCredentials = $state<IcloudCredentials>({ username: '', has_password: false });
 	let icloudUsernameInput = $state('');
@@ -118,6 +119,9 @@
 	let aaSaving = $state(false);
 	let aaSaved = $state(false);
 	let aaError = $state<string | null>(null);
+	let nasaSaving = $state(false);
+	let nasaSaved = $state(false);
+	let nasaError = $state<string | null>(null);
 
 	let discordSaving = $state(false);
 	let discordSaved = $state(false);
@@ -1094,6 +1098,23 @@
 		}
 	}
 
+	async function saveNasa() {
+		nasaSaving = true;
+		nasaSaved = false;
+		nasaError = null;
+		try {
+			const partial: Record<string, string> = {};
+			if (nasaKeyInput) partial.nasa_api_key = nasaKeyInput;
+			settings = await api.updateSettings(partial);
+			nasaKeyInput = '';
+			nasaSaved = true;
+		} catch {
+			nasaError = 'Could not save the NASA key.';
+		} finally {
+			nasaSaving = false;
+		}
+	}
+
 	async function saveDiscord() {
 		discordSaving = true;
 		discordSaved = false;
@@ -1217,6 +1238,7 @@
 			| 'gemini_api_key'
 			| 'tmdb_api_key'
 			| 'artificial_analysis_api_key'
+			| 'nasa_api_key'
 			| 'adsb_lol_api_key'
 			| 'discord_bot_token'
 			| 'google_calendar_client_id'
@@ -2238,6 +2260,39 @@
 						{/if}
 						<button class="save" disabled={aaSaving} onclick={saveArtificialAnalysis}>
 							{aaSaving ? 'Saving…' : 'Save Artificial Analysis'}
+						</button>
+					</section>
+
+					<section>
+						<h3>NASA</h3>
+						<label>
+							API key
+							<input
+								type="password"
+								bind:value={nasaKeyInput}
+								placeholder={settings.has_nasa_api_key ? 'Set — enter a new value to replace it' : 'Not set'}
+							/>
+						</label>
+						{#if settings.has_nasa_api_key}
+							<button class="clear" onclick={() => clearKey('nasa_api_key', (m) => (nasaError = m))}>
+								Clear API key
+							</button>
+						{/if}
+						<TestConnectionRow run={() => api.testSettingsConnection('nasa', { nasa_api_key: nasaKeyInput })} />
+						<p class="hint">
+							Used by the Space Watch widget for asteroids passing Earth and space weather. A free key from api.nasa.gov
+							allows 1,000 requests an hour; the widget is cached so it uses only a few. The EPIC Earth and Astronomy
+							Picture of the Day widgets don't need a key.
+						</p>
+
+						{#if nasaError}
+							<p class="hint error">{nasaError}</p>
+						{/if}
+						{#if nasaSaved}
+							<p class="hint">Saved.</p>
+						{/if}
+						<button class="save" disabled={nasaSaving} onclick={saveNasa}>
+							{nasaSaving ? 'Saving…' : 'Save NASA'}
 						</button>
 					</section>
 

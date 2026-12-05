@@ -61,6 +61,7 @@ class UpdateSettingsRequest(BaseModel):
     piper_voices: str | None = None
     tmdb_api_key: str | None = None
     artificial_analysis_api_key: str | None = None
+    nasa_api_key: str | None = None
     adsb_lol_api_key: str | None = None
     discord_bot_token: str | None = None
     google_calendar_client_id: str | None = None
@@ -124,6 +125,10 @@ async def update_settings(payload: UpdateSettingsRequest):
     if "artificial_analysis_api_key" in overrides:
         cache.delete_prefix("summary:artificial_analysis")
         cache.delete_prefix("detail:artificial_analysis")
+    if "nasa_api_key" in overrides:
+        for prefix in ("summary:space_watch", "detail:space_watch", "summary:epic_earth", "detail:epic_earth"):
+            cache.delete_prefix(prefix)
+        cache.delete_prefix("nasa_open_api:")
     if "adsb_lol_api_key" in overrides:
         # The request budget was sized for the old key's limit.
         cache.delete_prefix("flights:budget")

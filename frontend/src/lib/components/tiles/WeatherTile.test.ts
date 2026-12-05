@@ -71,4 +71,27 @@ describe('WeatherTile', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('shows today high/low and an hourly strip', async () => {
+		widgetSummary.mockResolvedValue({
+			location_name: 'Fort Worth, TX',
+			temperature: 72,
+			condition: 'Mainly clear',
+			weather_code: 1,
+			is_day: true,
+			high: 85.4,
+			low: 67.6,
+			hourly: [
+				{ time: '2026-07-24T14:00', temperature: 80.2, weather_code: 1 },
+				{ time: '2026-07-24T15:00', temperature: 82.6, weather_code: 3 },
+			],
+		});
+
+		render(WeatherTile, { props: { widgetId: 'weather', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText(/H 85° · L 68°/)).toBeInTheDocument();
+		expect(screen.getByText('80°')).toBeInTheDocument();
+		expect(screen.getByText('83°')).toBeInTheDocument();
+		expect(screen.getAllByRole('listitem')).toHaveLength(2);
+	});
 });

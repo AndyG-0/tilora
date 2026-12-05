@@ -35,6 +35,7 @@ from app.storage.db import (
     delete_hidden_widget_ids_for_widget,
     delete_photo_index,
     delete_widget_layout_for_widget,
+    delete_widget_settings,
     delete_widget_user_settings_for_widget,
     get_user,
     get_user_preferences,
@@ -461,6 +462,7 @@ async def rename_widget(
         await asyncio.to_thread(save_widget_custom_name, widget_id, trimmed)
     else:
         await asyncio.to_thread(clear_widget_custom_name, widget_id)
+    await asyncio.to_thread(delete_widget_settings, widget_id)
     siblings = [p for p in registry.all() if type(p) is type(plugin)]
     return {"id": widget_id, "name": trimmed or display_names(siblings)[widget_id]}
 
@@ -489,11 +491,12 @@ async def run_widget_now(widget_id: str, user: dict[str, Any] = Depends(get_curr
     return data
 
 
-@router.delete("/{widget_id}")
-async def remove_widget(
-    widget_id: str,
-    user: dict[str, Any] = Depends(get_current_user),
-):
+async def _remove_or_hide(widget_id: str, user: dict[str, Any]) -> Literal["ok", "hidden"]:
+    """Delete a tile outright when the caller may, otherwise hide it for them.
+
+    Shared by the single-tile DELETE and bulk duplicate removal so both
+    follow exactly the same ownership/permission rules.
+    """
     plugin = _get_plugin(widget_id)
 
     custom_widgets = {w["id"]: w for w in await asyncio.to_thread(list_custom_widgets)}
@@ -511,11 +514,56 @@ async def remove_widget(
         # outright. Just hide it from this user's own list; any household
         # member may declutter their own dashboard.
         await asyncio.to_thread(hide_widget, user["id"], widget_id)
-        return {"status": "hidden"}
+        return "hidden"
 
     require_write_access(plugin, user)
     await purge_custom_widget(widget_id)
-    return {"status": "ok"}
+    return "ok"
+
+
+@router.delete("/{widget_id}")
+async def remove_widget(
+    widget_id: str,
+    user: dict[str, Any] = Depends(get_current_user),
+):
+    return {"status": await _remove_or_hide(widget_id, user)}
+
+
+class RemoveDuplicatesRequest(BaseModel):
+    keep_id: str
+    remove_ids: list[str]
+
+
+@router.post("/remove-duplicates")
+async def remove_duplicates(
+    payload: RemoveDuplicatesRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+):
+    """Remove (or hide, where the caller can't delete) every tile in
+    `remove_ids`, keeping `keep_id`. All of them must sit in the same
+    *exact* duplicate group as computed for this caller right now — the
+    server never trusts the client's idea of what's a duplicate."""
+    from app.api.reports import _build_tiles_report_sync
+    from app.plugins.duplicates import exact_group_containing
+
+    remove_ids = list(dict.fromkeys(payload.remove_ids))
+    if not remove_ids or payload.keep_id in remove_ids:
+        raise HTTPException(status_code=400, detail="Choose one tile to keep and at least one to remove")
+
+    report = await asyncio.to_thread(_build_tiles_report_sync, user["id"], user.get("role") == "admin")
+    group = exact_group_containing(report["duplicate_groups"], payload.keep_id)
+    if group is None or not set(remove_ids) <= set(group["tile_ids"]):
+        raise HTTPException(status_code=400, detail="These tiles are not exact duplicates of each other")
+
+    results: dict[str, str] = {}
+    for widget_id in remove_ids:
+        try:
+            results[widget_id] = await _remove_or_hide(widget_id, user)
+        except HTTPException as exc:
+            if exc.status_code not in (403, 404):
+                raise
+            results[widget_id] = "forbidden" if exc.status_code == 403 else "missing"
+    return {"results": results}
 
 
 async def purge_user_custom_widgets(user_id: str) -> None:
@@ -540,6 +588,7 @@ async def purge_custom_widget(widget_id: str) -> None:
     await asyncio.to_thread(delete_widget_user_settings_for_widget, widget_id)
     await asyncio.to_thread(delete_hidden_widget_ids_for_widget, widget_id)
     await asyncio.to_thread(clear_widget_custom_name, widget_id)
+    await asyncio.to_thread(delete_widget_settings, widget_id)
 
     registry.unregister(widget_id)
     unschedule_widget(widget_id)

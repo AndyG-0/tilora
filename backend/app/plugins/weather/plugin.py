@@ -136,6 +136,9 @@ def _map_nws_severity(nws_severity: str | None) -> str:
     return "info"
 
 
+_SUMMARY_HOURLY_COUNT = 8
+
+
 class WeatherPlugin(Plugin):
     id = "weather"
     name = "Weather"
@@ -189,9 +192,32 @@ class WeatherPlugin(Plugin):
             "is_day": bool(current["is_day"]),
         }
 
+    def _today_and_hourly(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Today's high/low and the next hours, for larger tiles. Open-Meteo
+        returns local (timezone=auto) ISO times, so plain string comparison
+        against current.time orders them correctly."""
+        extra: dict[str, Any] = {"high": None, "low": None, "hourly": []}
+        daily = data.get("daily") or {}
+        if daily.get("temperature_2m_max"):
+            extra["high"] = daily["temperature_2m_max"][0]
+            extra["low"] = daily["temperature_2m_min"][0]
+        hourly = data.get("hourly") or {}
+        times = hourly.get("time") or []
+        now = (data.get("current") or {}).get("time") or ""
+        upcoming = [i for i, t in enumerate(times) if t > now][:_SUMMARY_HOURLY_COUNT]
+        extra["hourly"] = [
+            {
+                "time": times[i],
+                "temperature": hourly["temperature_2m"][i],
+                "weather_code": hourly["weather_code"][i],
+            }
+            for i in upcoming
+        ]
+        return extra
+
     async def get_summary(self) -> dict[str, Any]:
         data = await self._fetch()
-        return self._build_summary(data["current"])
+        return {**self._build_summary(data["current"]), **self._today_and_hourly(data)}
 
     async def _fetch_air_quality(self) -> dict[str, Any] | None:
         settings = self.config["settings"]

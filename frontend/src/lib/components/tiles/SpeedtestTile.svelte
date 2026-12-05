@@ -2,7 +2,9 @@
 	import { pollWidget } from '$lib/polling';
 	import { api, type SpeedtestSummary } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
-	import { _ } from 'svelte-i18n';
+	import { _, locale } from 'svelte-i18n';
+	import Sparkline from '$lib/components/charts/Sparkline.svelte';
+	import { formatRelativeTime } from '$lib/format';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 
@@ -36,6 +38,12 @@
 			<div class="speed up">↑ {formatMbps(summary.upload_mbps)}</div>
 		</div>
 		<div class="status">{summary.ping_ms?.toFixed(0)} ms · {summary.server_name}</div>
+		<div class="status small tile-more-w">{formatRelativeTime(summary.ran_at, $locale)}</div>
+		{#if (summary.recent?.length ?? 0) >= 2}
+			<div class="trend tile-more-h">
+				<Sparkline values={summary.recent!.map((run) => run.download_mbps)} label={$_('speedtest.tile.trend')} />
+			</div>
+		{/if}
 	{/if}
 </TileCard>
 
@@ -64,5 +72,14 @@
 
 	.status {
 		color: var(--color-text-muted);
+	}
+
+	.small {
+		font-size: 0.8rem;
+	}
+
+	.trend {
+		margin-top: 0.5rem;
+		height: 2.5rem;
 	}
 </style>

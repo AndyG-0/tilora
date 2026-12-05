@@ -35,7 +35,7 @@ async def test_get_detail_returns_collected_stats():
     assert detail == _DETAIL
 
 
-async def test_get_summary_returns_headline_fields_only():
+async def test_get_summary_returns_headline_and_tile_fields():
     plugin = make_plugin()
 
     with patch("app.plugins.system_monitor.plugin._collect_detail", return_value=_DETAIL):
@@ -46,4 +46,11 @@ async def test_get_summary_returns_headline_fields_only():
         "cpu_percent": 12.5,
         "memory_percent": 42.0,
         "disk_percent": 55.0,
+        "cpu_count": 8,
+        "memory_used_gb": 6.7,
+        "memory_total_gb": 16.0,
+        "disk_used_gb": 100.0,
+        "disk_total_gb": 200.0,
+        "uptime_seconds": 3600,
+        "load_1m": 0.5,
     }

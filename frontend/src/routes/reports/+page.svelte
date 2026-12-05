@@ -5,6 +5,7 @@
 		api,
 		type TileReportResponse,
 		type TileReportItem,
+		type TileDuplicateGroup,
 		type HouseholdUser,
 		type TabMeta,
 		type WidgetLayout,
@@ -45,6 +46,8 @@
 		chores: '📋',
 		shopping: '🛒',
 		nasa_apod: '🚀',
+		space_watch: '☄️',
+		epic_earth: '🌍',
 		flights: '✈️',
 	};
 
@@ -82,6 +85,14 @@
 	let renameSaving = $state(false);
 	let renameError = $state<string | null>(null);
 
+	// Duplicate grouping
+	let groupDuplicates = $state(true);
+	let duplicatesOnly = $state(false);
+	let dedupeGroup = $state<TileDuplicateGroup | null>(null);
+	let dedupeKeepId = $state('');
+	let dedupeInProgress = $state(false);
+	let dedupeError = $state<string | null>(null);
+
 	// Delete Modal State
 	let deleteModalOpen = $state(false);
 	let deletingTile = $state<TileReportItem | null>(null);
@@ -99,6 +110,19 @@
 			loading = false;
 		}
 	}
+
+	// Re-fetch without the loading state, after a change whose server-derived
+	// consequences (duplicate groups) aren't worth reconstructing locally.
+	async function refreshReportQuietly() {
+		try {
+			report = await api.tilesReport();
+		} catch {
+			// Keep the locally patched report; the next manual refresh retries.
+		}
+	}
+
+	let groupsById = $derived(new Map((report?.duplicate_groups ?? []).map((g) => [g.group_id, g])));
+	let tilesById = $derived(new Map((report?.tiles ?? []).map((t) => [t.id, t])));
 
 	onMount(() => {
 		loadReport();
@@ -119,6 +143,7 @@
 	let filteredTiles = $derived.by(() => {
 		if (!report) return [];
 		return report.tiles.filter((tile) => {
+			if (duplicatesOnly && !tile.duplicate_group_id) return false;
 			if (selectedTab !== 'all' && tile.tab_id !== selectedTab) return false;
 			if (selectedSource !== 'all' && tile.source !== selectedSource) return false;
 			if (selectedScope !== 'all' && tile.settings_scope !== selectedScope) return false;
@@ -140,6 +165,66 @@
 			return true;
 		});
 	});
+
+	type ListItem =
+		{ kind: 'tile'; tile: TileReportItem } | { kind: 'group'; group: TileDuplicateGroup; tiles: TileReportItem[] };
+
+	// The filtered tiles, with each duplicate group's visible members pulled
+	// together at the position of its first member (in the group's own
+	// keep-first order) when grouping is on.
+	let listItems = $derived.by((): ListItem[] => {
+		if (!groupDuplicates) return filteredTiles.map((tile) => ({ kind: 'tile', tile }));
+		const visible = new Set(filteredTiles.map((t) => t.id));
+		const emitted = new Set<string>();
+		const items: ListItem[] = [];
+		for (const tile of filteredTiles) {
+			const group = tile.duplicate_group_id ? groupsById.get(tile.duplicate_group_id) : undefined;
+			if (!group) {
+				items.push({ kind: 'tile', tile });
+				continue;
+			}
+			if (emitted.has(group.group_id)) continue;
+			emitted.add(group.group_id);
+			const members = group.tile_ids
+				.filter((id) => visible.has(id))
+				.map((id) => tilesById.get(id))
+				.filter((t): t is TileReportItem => t !== undefined);
+			items.push({ kind: 'group', group, tiles: members });
+		}
+		return items;
+	});
+
+	function openDedupeModal(group: TileDuplicateGroup) {
+		dedupeGroup = group;
+		dedupeKeepId = group.suggested_keep_id;
+		dedupeError = null;
+	}
+
+	function closeDedupeModal() {
+		dedupeGroup = null;
+		dedupeError = null;
+	}
+
+	async function handleConfirmDedupe() {
+		if (!dedupeGroup || !dedupeKeepId) return;
+		dedupeInProgress = true;
+		dedupeError = null;
+		try {
+			const removeIds = dedupeGroup.tile_ids.filter((id) => id !== dedupeKeepId);
+			const res = await api.removeDuplicates(dedupeKeepId, removeIds);
+			const failed = Object.entries(res.results).filter(([, status]) => status === 'forbidden');
+			await loadReport();
+			if (failed.length > 0) {
+				dedupeError = $_('reports.duplicates.some_forbidden', { values: { count: failed.length } });
+				return;
+			}
+			closeDedupeModal();
+		} catch (err) {
+			dedupeError = err instanceof Error ? err.message : String(err);
+		} finally {
+			dedupeInProgress = false;
+		}
+	}
 
 	// Available tabs for filter dropdown
 	let availableTabs = $derived.by(() => {
@@ -253,6 +338,7 @@
 				}
 			}
 			closeDeleteModal();
+			if (report?.duplicate_groups?.length) void refreshReportQuietly();
 		} catch (err) {
 			deleteError = err instanceof Error ? err.message : String(err);
 		} finally {
@@ -266,6 +352,7 @@
 		selectedSource = 'all';
 		selectedScope = 'all';
 		selectedOwner = 'all';
+		duplicatesOnly = false;
 	}
 
 	async function openAddModal() {
@@ -326,6 +413,154 @@
 <svelte:head>
 	<title>{$_('reports.title')} · Tilora</title>
 </svelte:head>
+
+{#snippet tileCard(tile: TileReportItem)}
+	<article class="tile-row-card" class:is-hidden={tile.is_hidden}>
+		<div class="card-main">
+			<div class="tile-icon-badge" aria-hidden="true">
+				{TYPE_ICONS[tile.type] ?? '🧩'}
+			</div>
+
+			<div class="tile-details">
+				<div class="title-line">
+					<h2 class="tile-name">{tile.name}</h2>
+					{#if tile.has_custom_name}
+						<span class="pill-badge custom-name-pill" title="Custom user-assigned name">
+							{$_('reports.badge_custom_name')}
+						</span>
+					{/if}
+					{#if tile.is_hidden}
+						<span class="pill-badge hidden-pill">
+							{$_('reports.badge_hidden')}
+						</span>
+					{/if}
+					<span class="pill-badge source-pill" class:custom={tile.source === 'custom'}>
+						{tile.source === 'custom' ? $_('reports.badge_custom') : $_('reports.badge_builtin')}
+					</span>
+				</div>
+
+				<div class="meta-row">
+					<span class="meta-item id-item">
+						<span class="meta-label">ID:</span>
+						<code>{tile.id}</code>
+					</span>
+					<span class="meta-item">
+						<span class="meta-label">Type:</span>
+						<strong>{tile.type_name}</strong>
+					</span>
+					<span class="meta-item">
+						<span class="meta-label">Tab:</span>
+						<span class="tab-chip">🏷️ {tile.tab_name}</span>
+					</span>
+					<span class="meta-item">
+						<span class="meta-label">Size:</span>
+						<span
+							class="size-chip"
+							title="Grid layout: col {tile.layout.col}, row {tile.layout.row}, {tile.layout.colSpan} cols × {tile
+								.layout.rowSpan} rows"
+						>
+							📐 {tile.size_description}
+						</span>
+					</span>
+					<span class="meta-item">
+						<span class="meta-label">Scope:</span>
+						<span>{tile.settings_scope === 'network' ? '🌐 Shared' : '🔒 Personal'}</span>
+					</span>
+					{#if tile.owner_user_name && tile.source === 'custom'}
+						<span class="meta-item">
+							<span class="meta-label">Created by:</span>
+							<span>👤 {tile.owner_user_name}</span>
+						</span>
+					{/if}
+				</div>
+
+				{#if tile.health}
+					<div class="health-row" class:failing={tile.health.status === 'error'}>
+						<span class="meta-label">{$_('reports.health_label')}</span>
+						<span class="health-dot" aria-hidden="true"></span>
+						<strong>
+							{tile.health.status === 'ok' ? $_('reports.health_ok') : $_('reports.health_error')}
+						</strong>
+						{#if tile.health.status === 'error'}
+							<span class="health-meta">
+								· {$_('reports.health_failures', { values: { count: tile.health.consecutive_failures } })}
+								{#if tile.health.last_error_at}· {timeAgo(tile.health.last_error_at)}{/if}
+								{#if tile.health.last_ok_at}
+									· {$_('reports.health_last_ok', { values: { when: timeAgo(tile.health.last_ok_at) } })}
+								{/if}
+							</span>
+							{#if tile.health.last_error}
+								<code class="health-error">{tile.health.last_error}</code>
+							{/if}
+						{/if}
+					</div>
+				{/if}
+
+				<!-- Database Statistics & Details -->
+				<div class="db-details-grid">
+					{#if tile.network_integration}
+						<span class="db-stat-tag integration-tag">
+							🔗 Integration: {tile.network_integration}
+						</span>
+					{/if}
+					{#if tile.type === 'chores'}
+						<span class="db-stat-tag stat-count-tag">
+							📋 {$_('reports.stat_chores', {
+								values: { active: tile.stats.chores_active, total: tile.stats.chores_total },
+							})}
+						</span>
+					{/if}
+					{#if tile.type === 'shopping'}
+						<span class="db-stat-tag stat-count-tag">
+							🛒 {$_('reports.stat_shopping', {
+								values: { active: tile.stats.shopping_active, total: tile.stats.shopping_total },
+							})}
+						</span>
+					{/if}
+					{#if tile.stats.alerts_active > 0}
+						<span class="db-stat-tag alert-tag">
+							⚠️ {$_('reports.stat_alerts', { values: { count: tile.stats.alerts_active } })}
+						</span>
+					{/if}
+					{#if tile.stats.photos_count > 0}
+						<span class="db-stat-tag photo-tag">
+							🖼️ {$_('reports.stat_photos', { values: { count: tile.stats.photos_count } })}
+						</span>
+					{/if}
+					{#if tile.stats.has_custom_settings}
+						<span class="db-stat-tag settings-tag">⚙️ {$_('reports.stat_custom_settings')}</span>
+					{/if}
+					{#if tile.stats.has_user_settings}
+						<span class="db-stat-tag user-tag">👤 {$_('reports.stat_user_settings')}</span>
+					{/if}
+					{#if tile.stats.has_layout_overrides}
+						<span class="db-stat-tag layout-tag">📐 {$_('reports.stat_layout_overrides')}</span>
+					{/if}
+				</div>
+			</div>
+		</div>
+
+		<!-- Action Buttons -->
+		<div class="card-actions">
+			<button
+				class="action-btn rename-btn"
+				onclick={() => openRenameModal(tile)}
+				aria-label="{$_('reports.action_rename')} {tile.name}"
+			>
+				<span class="btn-icon">✏</span>
+				<span>{$_('reports.action_rename')}</span>
+			</button>
+			<button
+				class="action-btn delete-btn"
+				onclick={() => openDeleteModal(tile)}
+				aria-label="{tile.source === 'custom' ? $_('reports.action_delete') : $_('reports.action_hide')} {tile.name}"
+			>
+				<span class="btn-icon">🗑</span>
+				<span>{tile.source === 'custom' ? $_('reports.action_delete') : $_('reports.action_hide')}</span>
+			</button>
+		</div>
+	</article>
+{/snippet}
 
 <div class="report-container">
 	<!-- Top Navigation Header -->
@@ -392,6 +627,18 @@
 				<span class="metric-label">{$_('reports.summary_tabs')}</span>
 				<span class="metric-value">{report.summary.tabs_count}</span>
 			</div>
+			<button
+				type="button"
+				class="metric-card metric-button"
+				class:has-duplicates={(report.summary.duplicate_groups ?? 0) > 0}
+				class:active={duplicatesOnly}
+				title={$_('reports.duplicates.summary_hint')}
+				aria-pressed={duplicatesOnly}
+				onclick={() => (duplicatesOnly = !duplicatesOnly)}
+			>
+				<span class="metric-label">{$_('reports.duplicates.summary')}</span>
+				<span class="metric-value">{report.summary.duplicate_groups ?? 0}</span>
+			</button>
 		</section>
 
 		<!-- Search & Filter Controls -->
@@ -438,6 +685,11 @@
 						{/each}
 					</select>
 				{/if}
+
+				<label class="toggle-label">
+					<input type="checkbox" bind:checked={groupDuplicates} />
+					{$_('reports.duplicates.group_toggle')}
+				</label>
 			</div>
 		</section>
 
@@ -449,154 +701,42 @@
 			</div>
 		{:else}
 			<section class="tiles-list" aria-label="Tiles inventory">
-				{#each filteredTiles as tile (tile.id)}
-					<article class="tile-row-card" class:is-hidden={tile.is_hidden}>
-						<div class="card-main">
-							<div class="tile-icon-badge" aria-hidden="true">
-								{TYPE_ICONS[tile.type] ?? '🧩'}
-							</div>
-
-							<div class="tile-details">
-								<div class="title-line">
-									<h2 class="tile-name">{tile.name}</h2>
-									{#if tile.has_custom_name}
-										<span class="pill-badge custom-name-pill" title="Custom user-assigned name">
-											{$_('reports.badge_custom_name')}
-										</span>
-									{/if}
-									{#if tile.is_hidden}
-										<span class="pill-badge hidden-pill">
-											{$_('reports.badge_hidden')}
-										</span>
-									{/if}
-									<span class="pill-badge source-pill" class:custom={tile.source === 'custom'}>
-										{tile.source === 'custom' ? $_('reports.badge_custom') : $_('reports.badge_builtin')}
-									</span>
-								</div>
-
-								<div class="meta-row">
-									<span class="meta-item id-item">
-										<span class="meta-label">ID:</span>
-										<code>{tile.id}</code>
-									</span>
-									<span class="meta-item">
-										<span class="meta-label">Type:</span>
-										<strong>{tile.type_name}</strong>
-									</span>
-									<span class="meta-item">
-										<span class="meta-label">Tab:</span>
-										<span class="tab-chip">🏷️ {tile.tab_name}</span>
-									</span>
-									<span class="meta-item">
-										<span class="meta-label">Size:</span>
-										<span
-											class="size-chip"
-											title="Grid layout: col {tile.layout.col}, row {tile.layout.row}, {tile.layout
-												.colSpan} cols × {tile.layout.rowSpan} rows"
-										>
-											📐 {tile.size_description}
-										</span>
-									</span>
-									<span class="meta-item">
-										<span class="meta-label">Scope:</span>
-										<span>{tile.settings_scope === 'network' ? '🌐 Shared' : '🔒 Personal'}</span>
-									</span>
-									{#if tile.owner_user_name && tile.source === 'custom'}
-										<span class="meta-item">
-											<span class="meta-label">Created by:</span>
-											<span>👤 {tile.owner_user_name}</span>
-										</span>
-									{/if}
-								</div>
-
-								{#if tile.health}
-									<div class="health-row" class:failing={tile.health.status === 'error'}>
-										<span class="meta-label">{$_('reports.health_label')}</span>
-										<span class="health-dot" aria-hidden="true"></span>
-										<strong>
-											{tile.health.status === 'ok' ? $_('reports.health_ok') : $_('reports.health_error')}
-										</strong>
-										{#if tile.health.status === 'error'}
-											<span class="health-meta">
-												· {$_('reports.health_failures', { values: { count: tile.health.consecutive_failures } })}
-												{#if tile.health.last_error_at}· {timeAgo(tile.health.last_error_at)}{/if}
-												{#if tile.health.last_ok_at}
-													· {$_('reports.health_last_ok', { values: { when: timeAgo(tile.health.last_ok_at) } })}
-												{/if}
-											</span>
-											{#if tile.health.last_error}
-												<code class="health-error">{tile.health.last_error}</code>
-											{/if}
-										{/if}
-									</div>
+				{#each listItems as item (item.kind === 'tile' ? item.tile.id : item.group.group_id)}
+					{#if item.kind === 'tile'}
+						{@render tileCard(item.tile)}
+					{:else}
+						<div
+							class="duplicate-group"
+							class:exact={item.group.kind === 'exact'}
+							role="group"
+							aria-label={$_('reports.duplicates.group_aria', {
+								values: { type: item.tiles[0]?.type_name ?? item.group.type },
+							})}
+						>
+							<div class="duplicate-group-header">
+								<span class="tile-icon-badge small" aria-hidden="true">{TYPE_ICONS[item.group.type] ?? '🧩'}</span>
+								<span class="pill-badge duplicate-pill" class:exact={item.group.kind === 'exact'}>
+									{item.group.kind === 'exact'
+										? $_('reports.duplicates.exact_badge', { values: { count: item.group.tile_ids.length } })
+										: $_('reports.duplicates.likely_badge', { values: { count: item.group.tile_ids.length } })}
+								</span>
+								<span class="duplicate-group-hint">
+									{item.group.kind === 'exact'
+										? $_('reports.duplicates.exact_hint')
+										: $_('reports.duplicates.likely_hint')}
+								</span>
+								{#if item.group.kind === 'exact'}
+									<button type="button" class="action-btn dedupe-btn" onclick={() => openDedupeModal(item.group)}>
+										<span class="btn-icon">🧹</span>
+										<span>{$_('reports.duplicates.remove_action')}</span>
+									</button>
 								{/if}
-
-								<!-- Database Statistics & Details -->
-								<div class="db-details-grid">
-									{#if tile.network_integration}
-										<span class="db-stat-tag integration-tag">
-											🔗 Integration: {tile.network_integration}
-										</span>
-									{/if}
-									{#if tile.type === 'chores'}
-										<span class="db-stat-tag stat-count-tag">
-											📋 {$_('reports.stat_chores', {
-												values: { active: tile.stats.chores_active, total: tile.stats.chores_total },
-											})}
-										</span>
-									{/if}
-									{#if tile.type === 'shopping'}
-										<span class="db-stat-tag stat-count-tag">
-											🛒 {$_('reports.stat_shopping', {
-												values: { active: tile.stats.shopping_active, total: tile.stats.shopping_total },
-											})}
-										</span>
-									{/if}
-									{#if tile.stats.alerts_active > 0}
-										<span class="db-stat-tag alert-tag">
-											⚠️ {$_('reports.stat_alerts', { values: { count: tile.stats.alerts_active } })}
-										</span>
-									{/if}
-									{#if tile.stats.photos_count > 0}
-										<span class="db-stat-tag photo-tag">
-											🖼️ {$_('reports.stat_photos', { values: { count: tile.stats.photos_count } })}
-										</span>
-									{/if}
-									{#if tile.stats.has_custom_settings}
-										<span class="db-stat-tag settings-tag">⚙️ {$_('reports.stat_custom_settings')}</span>
-									{/if}
-									{#if tile.stats.has_user_settings}
-										<span class="db-stat-tag user-tag">👤 {$_('reports.stat_user_settings')}</span>
-									{/if}
-									{#if tile.stats.has_layout_overrides}
-										<span class="db-stat-tag layout-tag">📐 {$_('reports.stat_layout_overrides')}</span>
-									{/if}
-								</div>
 							</div>
+							{#each item.tiles as tile (tile.id)}
+								{@render tileCard(tile)}
+							{/each}
 						</div>
-
-						<!-- Action Buttons -->
-						<div class="card-actions">
-							<button
-								class="action-btn rename-btn"
-								onclick={() => openRenameModal(tile)}
-								aria-label="{$_('reports.action_rename')} {tile.name}"
-							>
-								<span class="btn-icon">✏</span>
-								<span>{$_('reports.action_rename')}</span>
-							</button>
-							<button
-								class="action-btn delete-btn"
-								onclick={() => openDeleteModal(tile)}
-								aria-label="{tile.source === 'custom'
-									? $_('reports.action_delete')
-									: $_('reports.action_hide')} {tile.name}"
-							>
-								<span class="btn-icon">🗑</span>
-								<span>{tile.source === 'custom' ? $_('reports.action_delete') : $_('reports.action_hide')}</span>
-							</button>
-						</div>
-					</article>
+					{/if}
 				{/each}
 			</section>
 		{/if}
@@ -696,6 +836,68 @@
 						: deletingTile.source === 'custom'
 							? $_('reports.delete_confirm')
 							: $_('reports.hide_confirm')}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Remove Duplicates Modal -->
+{#if dedupeGroup}
+	<div class="modal-backdrop" role="presentation" onclick={closeDedupeModal}>
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
+		<div
+			class="modal-box"
+			role="dialog"
+			tabindex="-1"
+			aria-modal="true"
+			aria-labelledby="dedupe-title"
+			onclick={(e) => e.stopPropagation()}
+		>
+			<h3 id="dedupe-title">{$_('reports.duplicates.modal_title')}</h3>
+			<p class="modal-hint">{$_('reports.duplicates.modal_hint')}</p>
+
+			{#if dedupeError}
+				<div class="modal-error" role="alert">{dedupeError}</div>
+			{/if}
+
+			<fieldset class="keep-list">
+				<legend>{$_('reports.duplicates.keep_legend')}</legend>
+				{#each dedupeGroup.tile_ids as id (id)}
+					{@const t = tilesById.get(id)}
+					{#if t}
+						<label class="keep-option" class:selected={dedupeKeepId === id}>
+							<input type="radio" name="dedupe-keep" value={id} bind:group={dedupeKeepId} />
+							<span class="keep-text">
+								<strong>{t.name}</strong>
+								<span class="keep-meta">
+									<code>{t.id}</code> · 🏷️ {t.tab_name} ·
+									{t.source === 'custom' ? $_('reports.badge_custom') : $_('reports.badge_builtin')}
+									{#if t.source === 'custom'}· 👤 {t.owner_user_name}{/if}
+									{#if id === dedupeGroup.suggested_keep_id}· {$_('reports.duplicates.suggested')}{/if}
+								</span>
+							</span>
+							<span class="keep-outcome">
+								{dedupeKeepId === id
+									? $_('reports.duplicates.outcome_keep')
+									: t.source === 'custom'
+										? $_('reports.duplicates.outcome_delete')
+										: $_('reports.duplicates.outcome_hide')}
+							</span>
+						</label>
+					{/if}
+				{/each}
+			</fieldset>
+			<p class="modal-hint small">{$_('reports.duplicates.hide_note')}</p>
+
+			<div class="modal-buttons modal-right-only">
+				<button type="button" class="btn cancel-btn" onclick={closeDedupeModal} disabled={dedupeInProgress}>
+					{$_('reports.delete_cancel')}
+				</button>
+				<button type="button" class="btn danger-btn" onclick={handleConfirmDedupe} disabled={dedupeInProgress}>
+					{dedupeInProgress
+						? $_('reports.delete_in_progress')
+						: $_('reports.duplicates.confirm', { values: { count: dedupeGroup.tile_ids.length - 1 } })}
 				</button>
 			</div>
 		</div>
@@ -1435,5 +1637,139 @@
 			border-top: 1px solid var(--color-border);
 			padding-top: 0.75rem;
 		}
+	}
+
+	/* Duplicate grouping */
+	.metric-button {
+		font: inherit;
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.metric-button.has-duplicates .metric-value {
+		color: var(--color-warning);
+	}
+
+	.metric-button.active {
+		border-color: var(--color-accent);
+	}
+
+	.toggle-label {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.875rem;
+		color: var(--color-text-muted);
+		cursor: pointer;
+	}
+
+	.duplicate-group {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 0.75rem;
+		border: 1px dashed var(--color-border);
+		border-radius: 1rem;
+		background: rgba(224, 160, 90, 0.04);
+	}
+
+	.duplicate-group.exact {
+		border-style: solid;
+		border-color: rgba(224, 160, 90, 0.45);
+		background: rgba(224, 160, 90, 0.07);
+	}
+
+	.duplicate-group-header {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+	}
+
+	.tile-icon-badge.small {
+		font-size: 1.1rem;
+		padding: 0.3rem;
+	}
+
+	.duplicate-pill {
+		background: rgba(91, 141, 250, 0.12);
+		color: var(--color-accent);
+		border: 1px solid rgba(91, 141, 250, 0.3);
+	}
+
+	.duplicate-pill.exact {
+		background: rgba(224, 160, 90, 0.15);
+		color: var(--color-warning);
+		border-color: rgba(224, 160, 90, 0.35);
+	}
+
+	.duplicate-group-hint {
+		flex: 1;
+		font-size: 0.8rem;
+		color: var(--color-text-muted);
+	}
+
+	.dedupe-btn:hover {
+		border-color: var(--color-warning);
+		color: var(--color-warning);
+	}
+
+	.keep-list {
+		border: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+
+	.keep-list legend {
+		font-size: 0.85rem;
+		font-weight: 600;
+		margin-bottom: 0.4rem;
+	}
+
+	.keep-option {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		padding: 0.55rem 0.7rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.6rem;
+		cursor: pointer;
+	}
+
+	.keep-option.selected {
+		border-color: var(--color-accent);
+	}
+
+	.keep-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.keep-meta {
+		font-size: 0.75rem;
+		color: var(--color-text-muted);
+		overflow-wrap: anywhere;
+	}
+
+	.keep-outcome {
+		font-size: 0.75rem;
+		font-weight: 600;
+		text-transform: uppercase;
+		color: var(--color-text-muted);
+	}
+
+	.keep-option.selected .keep-outcome {
+		color: var(--color-accent);
+	}
+
+	.modal-hint.small {
+		font-size: 0.78rem;
 	}
 </style>

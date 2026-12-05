@@ -70,6 +70,7 @@ describe('SteamTile', () => {
 					icon_url: null,
 				},
 				{ appid: 400, name: 'Portal', playtime_2weeks_minutes: 0, playtime_forever_minutes: 300, icon_url: null },
+				{ appid: 620, name: 'Portal 2', playtime_2weeks_minutes: 0, playtime_forever_minutes: 200, icon_url: null },
 			],
 			news: [],
 			steamid: '76561197960435530',
@@ -81,6 +82,8 @@ describe('SteamTile', () => {
 		expect(await screen.findByText('Robin')).toBeInTheDocument();
 		expect(screen.getAllByText('Half-Life 2').length).toBeGreaterThan(0);
 		expect(screen.getByText('Portal')).toBeInTheDocument();
+		// the third recent game only shows on tall tiles
+		expect(screen.getByText('Portal 2')).toHaveClass('tile-more-h');
 	});
 
 	it('shows the persona status when not currently playing anything', async () => {

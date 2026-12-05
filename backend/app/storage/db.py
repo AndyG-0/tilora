@@ -1412,6 +1412,12 @@ def get_widget_settings(widget_id: str) -> dict[str, Any] | None:
     return None if row is None else json.loads(row["settings"])
 
 
+def delete_widget_settings(widget_id: str) -> None:
+    """Drop a widget's persisted settings override (on full deletion)."""
+    with _connect() as conn:
+        conn.execute("DELETE FROM widget_settings WHERE widget_id = ?", (widget_id,))
+
+
 def list_widget_settings() -> dict[str, dict[str, Any]]:
     """All widget_settings rows in one query, keyed by widget_id — for
     startup plugin loading, which otherwise calls `get_widget_settings` once
@@ -2133,7 +2139,7 @@ def delete_custom_widget(widget_id: str) -> None:
 
 def list_custom_widgets() -> list[dict[str, Any]]:
     with _connect() as conn:
-        rows = conn.execute("SELECT id, type, layout, tab, owner_user_id FROM custom_widgets").fetchall()
+        rows = conn.execute("SELECT id, type, layout, tab, owner_user_id FROM custom_widgets ORDER BY rowid").fetchall()
     return [
         {
             "id": row["id"],

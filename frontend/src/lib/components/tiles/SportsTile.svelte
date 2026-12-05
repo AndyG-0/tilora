@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { pollWidget } from '$lib/polling';
-	import { api, type SportsSummary, type SportsTrendingGame } from '$lib/api';
+	import { api, type SportsSummary, type SportsSummaryGame, type SportsTrendingGame } from '$lib/api';
 	import { scrollFade } from '$lib/scrollFade';
 	import TileCard from '$lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
@@ -35,6 +35,15 @@
 			hour: 'numeric',
 			minute: '2-digit',
 		});
+	}
+
+	function hasScore(game: { state: string; home_score: string | null; away_score: string | null }): boolean {
+		return game.state !== 'pre' && game.home_score != null && game.away_score != null;
+	}
+
+	// Followed-team games read "team vs/@ opponent", so lead with that team's score.
+	function teamScore(game: SportsSummaryGame): string {
+		return game.is_home ? `${game.home_score}–${game.away_score}` : `${game.away_score}–${game.home_score}`;
 	}
 
 	function awayLabel(game: SportsTrendingGame): string {
@@ -85,12 +94,17 @@
 													{game.team}
 												{/if}{' ' + (game.is_home ? $_('sports.vs') : '@') + ' ' + game.opponent}
 											</span>
+											{#if hasScore(game)}
+												<span class="score" class:live={game.state === 'in'}>{teamScore(game)}</span>
+											{/if}
 										</div>
 										<div class="meta">
 											<span class="when">
 												{game.state === 'in'
 													? $_('sports.live_status', { values: { status: game.status_detail } })
-													: formatDate(game.date)}
+													: game.completed
+														? game.status_detail
+														: formatDate(game.date)}
 											</span>
 											{#if game.broadcast_links.length > 0}
 												<span class="broadcast">
@@ -141,12 +155,17 @@
 													{homeLabel(game)}
 												{/if}
 											</span>
+											{#if hasScore(game)}
+												<span class="score" class:live={game.state === 'in'}>{game.away_score}–{game.home_score}</span>
+											{/if}
 										</div>
 										<div class="meta">
 											<span class="when">
 												{game.state === 'in'
 													? $_('sports.live_status', { values: { status: game.status_detail } })
-													: formatDate(game.date)}
+													: game.completed
+														? game.status_detail
+														: formatDate(game.date)}
 											</span>
 											{#if game.broadcast_links.length > 0}
 												<span class="broadcast">
@@ -241,6 +260,18 @@
 
 	.hint {
 		color: var(--color-text-muted);
+	}
+
+	.score {
+		margin-left: auto;
+		padding-left: 0.4rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+
+	.score.live {
+		color: var(--color-error);
 	}
 
 	.scroll-wrap {

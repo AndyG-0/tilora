@@ -31,6 +31,9 @@
 		speed: 'output_tokens_per_second',
 	};
 
+	type Category = ArtificialAnalysisSummary['category'];
+	const CATEGORIES = Object.keys(METRIC_FIELD) as Category[];
+
 	function metricLabel(category: ArtificialAnalysisSummary['category'], value: number | null): string {
 		if (value == null) return '—';
 		if (category === 'cost') return `$${value.toFixed(2)}/1M`;
@@ -69,6 +72,11 @@
 						<span class="metric"
 							>{metricLabel(summary.category, model[METRIC_FIELD[summary.category]] as number | null)}</span
 						>
+						{#each CATEGORIES.filter((c) => c !== summary!.category) as other (other)}
+							<span class="metric secondary tile-more-w"
+								>{metricLabel(other, model[METRIC_FIELD[other]] as number | null)}</span
+							>
+						{/each}
 					</div>
 				{/each}
 			</div>
@@ -92,6 +100,13 @@
 </TileCard>
 
 <style>
+	.metric.secondary {
+		color: var(--color-text-muted);
+		font-weight: 400;
+		min-width: 4.5rem;
+		text-align: right;
+	}
+
 	.widget {
 		display: flex;
 		flex-direction: column;

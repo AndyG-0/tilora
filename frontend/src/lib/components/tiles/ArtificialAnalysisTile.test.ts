@@ -52,4 +52,17 @@ describe('ArtificialAnalysisTile', () => {
 		expect(await screen.findByText(/Couldn't load this tile/)).toBeInTheDocument();
 		expect(screen.getByText('HTTP 500: Internal Server Error')).toBeInTheDocument();
 	});
+
+	it('adds the other two metrics as columns on wide tiles', async () => {
+		widgetSummary.mockResolvedValue({
+			category: 'intelligence',
+			models: [{ ...model('a', 70.2), blended_price_per_1m: 3.5, output_tokens_per_second: 142.4 }],
+		});
+
+		render(ArtificialAnalysisTile, { props });
+
+		expect(await screen.findByText('$3.50/1M')).toHaveClass('tile-more-w');
+		expect(screen.getByText('142 tok/s')).toHaveClass('tile-more-w');
+		expect(screen.getByText('70.2')).not.toHaveClass('tile-more-w');
+	});
 });

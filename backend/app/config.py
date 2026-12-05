@@ -127,6 +127,11 @@ class Settings(BaseSettings):
     # leaderboard. No demo/shared key exists — required for the widget to work.
     artificial_analysis_api_key: str | None = None
 
+    # NASA Open APIs key (api.nasa.gov), used by the space_watch plugin
+    # (NeoWs asteroids + DONKI space weather) and, optionally, epic_earth.
+    # DEMO_KEY works but is limited to ~30 requests/hour per IP.
+    nasa_api_key: str | None = None
+
     # Discord bot token, used by the discord plugin (discord.com/developers/applications).
     discord_bot_token: str | None = None
 
@@ -235,6 +240,7 @@ APP_SETTINGS_KEYS = (
     "piper_voices",
     "tmdb_api_key",
     "artificial_analysis_api_key",
+    "nasa_api_key",
     "adsb_lol_api_key",
     "discord_bot_token",
     "google_calendar_client_id",
@@ -257,6 +263,7 @@ SECRET_APP_SETTINGS_KEYS = (
     "gemini_api_key",
     "tmdb_api_key",
     "artificial_analysis_api_key",
+    "nasa_api_key",
     "adsb_lol_api_key",
     "discord_bot_token",
     "google_calendar_client_id",

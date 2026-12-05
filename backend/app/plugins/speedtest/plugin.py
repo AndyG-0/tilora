@@ -22,6 +22,9 @@ _EMPTY_RUN_FIELDS = {
     "server_name": None,
 }
 
+# Runs shown in the tile's sparkline.
+_SPARKLINE_RUNS = 20
+
 
 class SpeedtestPlugin(Plugin):
     id = "speedtest"
@@ -38,13 +41,18 @@ class SpeedtestPlugin(Plugin):
 
     async def get_summary(self) -> dict[str, Any]:
         title = self.config["settings"].get("title", self.name)
-        latest = await asyncio.to_thread(db.latest_speedtest_run, self.id)
-        if latest is None:
-            return {"title": title, **_EMPTY_RUN_FIELDS}
-        return {"title": title, **latest}
+        history = await asyncio.to_thread(db.speedtest_run_history, self.id, _SPARKLINE_RUNS)
+        if not history:
+            return {"title": title, **_EMPTY_RUN_FIELDS, "recent": []}
+        recent = [
+            {"ran_at": run["ran_at"], "download_mbps": run["download_mbps"], "upload_mbps": run["upload_mbps"]}
+            for run in reversed(history)
+        ]
+        return {"title": title, **history[0], "recent": recent}
 
     async def get_detail(self) -> dict[str, Any]:
         summary = await self.get_summary()
+        summary.pop("recent", None)
         return {
             **summary,
             "history": await asyncio.to_thread(db.speedtest_run_history, self.id),

@@ -12,6 +12,7 @@ export const SCREENSAVER_VISUAL_TYPES = [
 	'photos',
 	'weather',
 	'flights',
+	'epic_earth',
 ] as const;
 
 export const SCREENSAVER_WORDY_TYPES = ['rss', 'sports', 'ai', 'discord', 'message', 'artificial_analysis'] as const;

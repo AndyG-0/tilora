@@ -47,4 +47,25 @@ describe('SpeedtestTile', () => {
 		expect(screen.getByText('↑ 25.1 Mbps')).toBeInTheDocument();
 		expect(screen.getByText('8 ms · Acme ISP')).toBeInTheDocument();
 	});
+
+	it('shows when the test ran and a download trend', async () => {
+		const ranAt = new Date(Date.now() - 12 * 60_000).toISOString();
+		widgetSummary.mockResolvedValue({
+			title: 'Speedtest',
+			ran_at: ranAt,
+			download_mbps: 150,
+			upload_mbps: 20,
+			ping_ms: 12,
+			server_name: 'Acme ISP',
+			recent: [
+				{ ran_at: ranAt, download_mbps: 120, upload_mbps: 20 },
+				{ ran_at: ranAt, download_mbps: 150, upload_mbps: 20 },
+			],
+		});
+
+		render(SpeedtestTile, { props: { widgetId: 'speedtest', refreshIntervalSeconds: 300 } });
+
+		expect(await screen.findByText('12 minutes ago')).toBeInTheDocument();
+		expect(screen.getByRole('img', { name: 'Download trend' })).toBeInTheDocument();
+	});
 });

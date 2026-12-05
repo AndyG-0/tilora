@@ -98,6 +98,19 @@ _REMOTE_SECTIONS = [
         'echo "wl2_ifnames=$(nvram get wl2_ifnames 2>/dev/null)"; '
         'echo "wl3_ifnames=$(nvram get wl3_ifnames 2>/dev/null)"',
     ),
+    ("LOADAVG", "cat /proc/loadavg"),
+    ("MEMINFO", "grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached):' /proc/meminfo"),
+    ("UPTIME", "cat /proc/uptime"),
+    # Broadcom builds expose the CPU temperature via /proc/dmu; others via
+    # the kernel thermal zone (millidegrees).
+    (
+        "CPU_TEMP",
+        "cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null || cat /proc/dmu/temperature 2>/dev/null",
+    ),
+    (
+        "FIRMWARE",
+        'echo "$(nvram get firmver 2>/dev/null)|$(nvram get buildno 2>/dev/null)|$(nvram get extendno 2>/dev/null)"',
+    ),
     ("BRIDGE_MACS", "brctl showmacs br0 2>/dev/null"),
     (
         "BRIDGE_PORTS",
@@ -589,6 +602,15 @@ class AsusRouterStatus:
     clients: list[dict[str, Any]] = field(default_factory=list)
     rx_bytes: int = 0
     tx_bytes: int = 0
+    # WAN throughput since the previous uncached poll; None on the first poll
+    # or right after a counter reset/wrap.
+    rx_rate_bps: float | None = None
+    tx_rate_bps: float | None = None
+    system: dict[str, Any] = field(default_factory=dict)
+
+
+# widget_id -> (rx_bytes, tx_bytes, monotonic time) from the last uncached poll.
+_last_counters: dict[str, tuple[int, int, float]] = {}
 
 
 def is_configured(settings: dict[str, Any]) -> bool:
@@ -713,6 +735,81 @@ def _parse_netdev(text: str) -> dict[str, tuple[int, int]]:
         except ValueError:
             continue
     return result
+
+
+def _first_number(text: str) -> float | None:
+    match = re.search(r"-?\d+(?:\.\d+)?", text)
+    return float(match.group(0)) if match else None
+
+
+def _parse_loadavg(text: str) -> float | None:
+    parts = text.split()
+    try:
+        return float(parts[0]) if parts else None
+    except ValueError:
+        return None
+
+
+def _parse_meminfo_percent(text: str) -> float | None:
+    values: dict[str, int] = {}
+    for line in text.splitlines():
+        key, _, rest = line.partition(":")
+        number = _first_number(rest)
+        if number is not None:
+            values[key.strip()] = int(number)
+    total = values.get("MemTotal")
+    if not total:
+        return None
+    available = values.get("MemAvailable")
+    if available is None:
+        available = values.get("MemFree", 0) + values.get("Buffers", 0) + values.get("Cached", 0)
+    return round(max(0.0, min(100.0, (total - available) / total * 100)), 1)
+
+
+def _parse_uptime_seconds(text: str) -> int | None:
+    number = _parse_loadavg(text)  # same "first float" shape
+    return int(number) if number is not None else None
+
+
+def _parse_cpu_temp(text: str) -> float | None:
+    number = _first_number(text)
+    if number is None or number <= 0:
+        return None
+    # thermal_zone reports millidegrees.
+    return round(number / 1000, 1) if number > 1000 else round(number, 1)
+
+
+def _parse_firmware(text: str) -> str | None:
+    firmver, _, rest = text.strip().partition("|")
+    buildno, _, extendno = rest.partition("|")
+    if not firmver and not buildno:
+        return None
+    version = ".".join(part for part in (firmver, buildno) if part)
+    extend = extendno.split("-")[0].strip()
+    return f"{version}_{extend}" if extend else version
+
+
+def _parse_system(sections: dict[str, str]) -> dict[str, Any]:
+    return {
+        "load_1m": _parse_loadavg(sections.get("LOADAVG", "")),
+        "mem_percent": _parse_meminfo_percent(sections.get("MEMINFO", "")),
+        "uptime_seconds": _parse_uptime_seconds(sections.get("UPTIME", "")),
+        "cpu_temp_celsius": _parse_cpu_temp(sections.get("CPU_TEMP", "")),
+        "firmware": _parse_firmware(sections.get("FIRMWARE", "")),
+    }
+
+
+def _update_rates(widget_id: str, rx_bytes: int, tx_bytes: int, now: float) -> tuple[float | None, float | None]:
+    previous = _last_counters.get(widget_id)
+    _last_counters[widget_id] = (rx_bytes, tx_bytes, now)
+    if previous is None:
+        return None, None
+    prev_rx, prev_tx, prev_time = previous
+    elapsed = now - prev_time
+    # Counters go backwards on a router reboot, a WAN reconnect, or a 32-bit wrap.
+    if elapsed <= 0 or rx_bytes < prev_rx or tx_bytes < prev_tx:
+        return None, None
+    return round((rx_bytes - prev_rx) / elapsed, 1), round((tx_bytes - prev_tx) / elapsed, 1)
 
 
 def _parse_leases(text: str) -> dict[str, dict[str, Any]]:
@@ -1362,6 +1459,7 @@ async def _fetch_status(settings: dict[str, Any], widget_id: str, *, use_cache: 
 
     wan_ifname = sections.get("WAN_IFNAME", "")
     rx_bytes, tx_bytes = _parse_netdev(sections.get("NETDEV", "")).get(wan_ifname, (0, 0))
+    rx_rate, tx_rate = _update_rates(widget_id, rx_bytes, tx_bytes, time.monotonic()) if use_cache else (None, None)
 
     status = AsusRouterStatus(
         wan_connected=sections.get("WAN_STATE", "").strip() == _WAN_STATE_CONNECTED,
@@ -1382,6 +1480,9 @@ async def _fetch_status(settings: dict[str, Any], widget_id: str, *, use_cache: 
         ),
         rx_bytes=rx_bytes,
         tx_bytes=tx_bytes,
+        rx_rate_bps=rx_rate,
+        tx_rate_bps=tx_rate,
+        system=_parse_system(sections),
     )
     _LOGGER.debug(
         "Fetched Asus router status (widget=%s): wan_connected=%s, clients=%d, product=%s",
@@ -1413,6 +1514,22 @@ async def get_clients(settings: dict[str, Any], widget_id: str) -> list[dict[str
 async def get_traffic(settings: dict[str, Any], widget_id: str) -> dict[str, Any]:
     status = await _fetch_status(settings, widget_id)
     return {"rx_bytes": status.rx_bytes, "tx_bytes": status.tx_bytes}
+
+
+async def get_overview(settings: dict[str, Any], widget_id: str) -> dict[str, Any]:
+    """Everything the tile shows, from the one cached status poll."""
+    status = await _fetch_status(settings, widget_id)
+    return {
+        "wan_connected": status.wan_connected,
+        "wan_ip": status.wan_ip,
+        "model": status.product_id,
+        "clients": status.clients,
+        "rx_bytes": status.rx_bytes,
+        "tx_bytes": status.tx_bytes,
+        "rx_rate_bps": status.rx_rate_bps,
+        "tx_rate_bps": status.tx_rate_bps,
+        **status.system,
+    }
 
 
 # --- Network Diagnostics & Router Actions ---

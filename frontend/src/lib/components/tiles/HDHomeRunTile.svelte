@@ -16,6 +16,8 @@
 		tuner_connected: boolean;
 		dvr_connected: boolean;
 		channel_count: number;
+		tuners_in_use?: number | null;
+		tuner_count?: number | null;
 		guide_available: boolean;
 		now_playing: NowPlayingEntry[];
 		active_recordings_count: number;
@@ -52,6 +54,13 @@
 			{#if summary.tuner_connected}
 				<div class="channel-count">
 					{$_('hdhomerun.tile.channel_count', { values: { count: summary.channel_count } })}
+					{#if summary.tuner_count}
+						<span class="tuners tile-more-w">
+							· {$_('hdhomerun.tile.tuners_in_use', {
+								values: { used: summary.tuners_in_use ?? 0, total: summary.tuner_count },
+							})}
+						</span>
+					{/if}
 				</div>
 			{/if}
 			{#if summary.guide_available}

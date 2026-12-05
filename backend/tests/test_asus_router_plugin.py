@@ -243,3 +243,40 @@ async def test_get_summary_includes_poll_interval_seconds():
     summary = await plugin.get_summary()
 
     assert summary["poll_interval_seconds"] == 90
+
+
+async def test_get_summary_includes_breakdown_and_system_stats(monkeypatch):
+    output = (
+        _build_output() + "\n@@LOADAVG@@\n0.50 0.40 0.30 1/99 123\n@@UPTIME@@\n7200.5 1.0\n@@FIRMWARE@@\n3.0.0.4|388|"
+    )
+    monkeypatch.setattr(asyncssh, "connect", _fake_connect(stdout=output))
+    plugin = make_plugin(**CONNECTED_SETTINGS)
+
+    summary = await plugin.get_summary()
+
+    assert summary["wan_ip"] == "203.0.113.5"
+    assert summary["model"] == "RT-AX88U"
+    assert summary["wired_count"] + summary["wireless_count"] <= summary["client_count"]
+    assert summary["load_1m"] == 0.5
+    assert summary["uptime_seconds"] == 7200
+    assert summary["firmware"] == "3.0.0.4.388"
+    assert summary["mem_percent"] is None
+
+
+def test_client_breakdown_groups_wireless_by_band():
+    clients = [
+        {"connection_type": "wired"},
+        {"connection_type": "wireless", "wireless_band": "5GHz"},
+        {"connection_type": "wireless", "wireless_band": "2.4GHz"},
+        {"connection_type": "wireless", "wireless_band": "5GHz"},
+        {"connection_type": "wireless", "wireless_band": "wireless"},
+        {"connection_type": "unknown"},
+    ]
+
+    breakdown = AsusRouterPlugin._client_breakdown(clients)
+
+    assert breakdown == {
+        "wired_count": 1,
+        "wireless_count": 4,
+        "bands": [{"band": "2.4GHz", "count": 1}, {"band": "5GHz", "count": 2}, {"band": "other", "count": 1}],
+    }

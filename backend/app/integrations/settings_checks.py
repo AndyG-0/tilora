@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 
-from app.integrations import artificial_analysis_client, caldav_client, searxng_client
+from app.integrations import artificial_analysis_client, caldav_client, nasa_open_api_client, searxng_client
 
 _TIMEOUT_SECONDS = 10
 
@@ -149,6 +149,15 @@ async def check_artificial_analysis(settings: dict[str, Any]) -> str:
     return f"Key accepted ({count} models on the first page)"
 
 
+async def check_nasa(settings: dict[str, Any]) -> str:
+    key = _require(settings, "nasa_api_key", "NASA API key")
+    try:
+        count = await nasa_open_api_client.check_api_key(key)
+    except nasa_open_api_client.NASAApiError as exc:
+        raise ConnectionCheckError(str(exc)) from exc
+    return f"Key accepted ({count:,} near-Earth asteroids tracked)"
+
+
 async def check_adsb_lol(settings: dict[str, Any]) -> str:
     key = _require(settings, "adsb_lol_api_key", "adsb.lol API key")
     async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as client:
@@ -181,5 +190,6 @@ CHECKS: dict[str, Callable[[dict[str, Any]], Awaitable[str]]] = {
     "discord": check_discord,
     "tmdb": check_tmdb,
     "artificial_analysis": check_artificial_analysis,
+    "nasa": check_nasa,
     "adsb_lol": check_adsb_lol,
 }

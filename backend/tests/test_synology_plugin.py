@@ -64,8 +64,8 @@ async def test_get_summary_when_connected_reports_volumes():
 
     assert summary["connected"] is True
     assert summary["volumes"] == [
-        {"name": "Volume 1", "used_percent": 25.0, "status": "normal"},
-        {"name": "Volume 2", "used_percent": 90.0, "status": "warning"},
+        {"name": "Volume 1", "used_percent": 25.0, "status": "normal", "used_bytes": 250, "total_bytes": 1000},
+        {"name": "Volume 2", "used_percent": 90.0, "status": "warning", "used_bytes": 1800, "total_bytes": 2000},
     ]
 
 
@@ -165,3 +165,123 @@ async def test_get_ai_tools_returns_storage_status_tool():
     assert tools[0].name == "get_synology_storage_status"
     result = await tools[0].handler()
     assert result["connected"] is False
+
+
+FULL_STORAGE_RESPONSE = {
+    "success": True,
+    "data": {
+        **STORAGE_RESPONSE["data"],
+        "disks": [
+            {
+                "id": "sata1",
+                "name": "Drive 1",
+                "model": "WD80EFAX ",
+                "status": "normal",
+                "smart_status": "normal",
+                "temp": 38,
+            },
+            {
+                "id": "sata2",
+                "name": "Drive 2",
+                "model": "WD80EFAX",
+                "status": "normal",
+                "smart_status": "normal",
+                "temp": 41,
+            },
+            {
+                "id": "sata3",
+                "name": "Drive 3",
+                "model": "WD80EFAX",
+                "status": "crashed",
+                "smart_status": "failing",
+                "temp": 0,
+            },
+        ],
+        "storagePools": [
+            {"id": "reuse_1", "desc": "Storage Pool 1", "device_type": "shr_with_1_disk_protect", "status": "normal"}
+        ],
+    },
+}
+
+UTILIZATION_RESPONSE = {
+    "success": True,
+    "data": {
+        "cpu": {"user_load": 7, "system_load": 3, "other_load": 1},
+        "memory": {"real_usage": 42},
+        "network": [{"device": "total", "rx": 125000, "tx": 64000}, {"device": "eth0", "rx": 125000, "tx": 64000}],
+    },
+}
+
+
+def _route_by_api(responses: dict[str, httpx.Response]):
+    def handler(request: httpx.Request) -> httpx.Response:
+        api = httpx.QueryParams(request.url.query).get("api")
+        return responses.get(api, httpx.Response(200, json={"success": False, "error": {"code": 105}}))
+
+    return handler
+
+
+@respx.mock
+async def test_get_summary_includes_disks_utilization_and_system_info():
+    respx.get("http://syno.local:5000/webapi/auth.cgi").mock(return_value=httpx.Response(200, json=AUTH_OK))
+    respx.get("http://syno.local:5000/webapi/query.cgi").mock(return_value=httpx.Response(500))
+    respx.get("http://syno.local:5000/webapi/entry.cgi").mock(
+        side_effect=_route_by_api(
+            {
+                "SYNO.Storage.CGI.Storage": httpx.Response(200, json=FULL_STORAGE_RESPONSE),
+                "SYNO.Core.System.Utilization": httpx.Response(200, json=UTILIZATION_RESPONSE),
+                "SYNO.Core.System": httpx.Response(200, json=SYSTEM_INFO_RESPONSE),
+            }
+        )
+    )
+    plugin = make_plugin(**CONNECTED_SETTINGS)
+
+    summary = await plugin.get_summary()
+
+    assert summary["disk_count"] == 3
+    assert summary["disks_ok"] == 2
+    assert summary["max_disk_temp_celsius"] == 41
+    assert summary["cpu_percent"] == 11.0
+    assert summary["mem_percent"] == 42.0
+    assert summary["net_rx_bps"] == 125000
+    assert summary["net_tx_bps"] == 64000
+    assert summary["model"] == "DS920+"
+    assert summary["temperature_celsius"] == 42
+
+
+@respx.mock
+async def test_get_summary_keeps_volumes_when_utilization_is_denied():
+    respx.get("http://syno.local:5000/webapi/auth.cgi").mock(return_value=httpx.Response(200, json=AUTH_OK))
+    respx.get("http://syno.local:5000/webapi/query.cgi").mock(return_value=httpx.Response(500))
+    respx.get("http://syno.local:5000/webapi/entry.cgi").mock(
+        side_effect=_route_by_api({"SYNO.Storage.CGI.Storage": httpx.Response(200, json=FULL_STORAGE_RESPONSE)})
+    )
+    plugin = make_plugin(**CONNECTED_SETTINGS)
+
+    summary = await plugin.get_summary()
+
+    assert "error" not in summary
+    assert len(summary["volumes"]) == 2
+    assert summary["cpu_percent"] is None
+    assert summary["model"] is None
+
+
+@respx.mock
+async def test_get_detail_includes_disks_and_pools():
+    respx.get("http://syno.local:5000/webapi/auth.cgi").mock(return_value=httpx.Response(200, json=AUTH_OK))
+    respx.get("http://syno.local:5000/webapi/query.cgi").mock(return_value=httpx.Response(500))
+    respx.get("http://syno.local:5000/webapi/entry.cgi").mock(
+        side_effect=_route_by_api(
+            {
+                "SYNO.Storage.CGI.Storage": httpx.Response(200, json=FULL_STORAGE_RESPONSE),
+                "SYNO.Core.System": httpx.Response(200, json=SYSTEM_INFO_RESPONSE),
+            }
+        )
+    )
+    plugin = make_plugin(**CONNECTED_SETTINGS)
+
+    detail = await plugin.get_detail()
+
+    assert [d["model"] for d in detail["disks"]] == ["WD80EFAX", "WD80EFAX", "WD80EFAX"]
+    assert detail["disks"][2]["temperature_celsius"] is None
+    assert detail["pools"] == [{"name": "Storage Pool 1", "raid_type": "shr_with_1_disk_protect", "status": "normal"}]

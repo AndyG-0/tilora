@@ -76,4 +76,27 @@ describe('PiholeTile', () => {
 
 		expect(await screen.findByText('Pi-hole request failed (HTTP 401).')).toBeInTheDocument();
 	});
+
+	it('shows the pause countdown, active clients and blocklist size', async () => {
+		widgetSummary.mockResolvedValue({
+			connected: true,
+			host: 'pi.local',
+			port: 80,
+			use_https: false,
+			has_password: true,
+			blocking_enabled: false,
+			blocking_timer: 300,
+			queries_today: 1000,
+			blocked_today: 250,
+			percent_blocked: 25,
+			active_clients: 4,
+			domains_blocked: 1234567,
+		});
+
+		render(PiholeTile, { props: { widgetId: 'pihole', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('⏸ Paused · 5m')).toBeInTheDocument();
+		expect(screen.getByText('4 active clients')).toBeInTheDocument();
+		expect(screen.getByText(`${(1234567).toLocaleString()} domains on blocklist`)).toBeInTheDocument();
+	});
 });

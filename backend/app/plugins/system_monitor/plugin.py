@@ -69,4 +69,11 @@ class SystemMonitorPlugin(Plugin):
             "cpu_percent": detail["cpu_percent"],
             "memory_percent": detail["memory_percent"],
             "disk_percent": detail["disk_percent"],
+            "cpu_count": detail["cpu_count"],
+            "memory_used_gb": detail["memory_used_gb"],
+            "memory_total_gb": detail["memory_total_gb"],
+            "disk_used_gb": detail["disk_used_gb"],
+            "disk_total_gb": detail["disk_total_gb"],
+            "uptime_seconds": detail["uptime_seconds"],
+            "load_1m": round(detail["load_average"][0], 2),
         }

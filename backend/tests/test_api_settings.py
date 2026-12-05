@@ -262,6 +262,21 @@ def test_patch_settings_invalidates_artificial_analysis_cache(client, tmp_db):
     assert cache.get("detail:artificial_analysis:en") is None
 
 
+def test_patch_settings_nasa_api_key_is_secret_and_clears_nasa_caches(client, tmp_db):
+    from app.storage.cache import cache
+
+    cache.set("summary:space_watch:en", {"data": 1}, 3600)
+    cache.set("nasa_open_api:neo:2026-12-05:2026-12-11", [], 3600)
+
+    response = client.patch("/api/settings", json={"nasa_api_key": "nasa-secret"})
+
+    body = response.json()
+    assert "nasa_api_key" not in body
+    assert body["has_nasa_api_key"] is True
+    assert cache.get("summary:space_watch:en") is None
+    assert cache.get("nasa_open_api:neo:2026-12-05:2026-12-11") is None
+
+
 def test_patch_settings_invalidates_movies_and_discord_cache(client, tmp_db):
     from app.storage.cache import cache
 

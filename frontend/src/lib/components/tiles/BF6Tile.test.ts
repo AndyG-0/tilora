@@ -105,6 +105,9 @@ describe('BF6Tile', () => {
 		expect(await screen.findByText('levelcap')).toBeInTheDocument();
 		expect(screen.getByText('0.84 K/D')).toBeInTheDocument();
 		expect(screen.getByText('28.0% win')).toBeInTheDocument();
+		expect(screen.getByText('314 Kills')).toBeInTheDocument();
+		expect(screen.getByText('20.4% Accuracy')).toBeInTheDocument();
+		expect(screen.getByText('0.90 KPM')).toBeInTheDocument();
 	});
 
 	it('renders both server and player when both are configured', async () => {

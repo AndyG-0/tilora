@@ -59,7 +59,23 @@ class QBittorrentPlugin(Plugin):
             "seeding_count": seeding,
             "download_speed_bps": server_state.get("dl_info_speed", 0),
             "upload_speed_bps": server_state.get("up_info_speed", 0),
+            "free_space_bytes": server_state.get("free_space_on_disk"),
+            "connection_status": server_state.get("connection_status"),
             "_torrents": torrents,
+        }
+
+    @staticmethod
+    def _top_torrent(torrents: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+        """The fastest active download, for the tile's progress line."""
+        active = [t for t in torrents.values() if t.get("state") in _DOWNLOADING_STATES]
+        if not active:
+            return None
+        top = max(active, key=lambda t: (t.get("dlspeed", 0), t.get("progress", 0)))
+        return {
+            "name": top.get("name", ""),
+            "progress": top.get("progress", 0),
+            "eta_seconds": top.get("eta"),
+            "download_speed_bps": top.get("dlspeed", 0),
         }
 
     async def get_summary(self) -> dict[str, Any]:
@@ -67,7 +83,9 @@ class QBittorrentPlugin(Plugin):
         stats: dict[str, Any] = {}
         if connected:
             stats = await self._maindata()
-            stats.pop("_torrents", None)
+            torrents = stats.pop("_torrents", None)
+            if torrents is not None:
+                stats["top_torrent"] = self._top_torrent(torrents)
         return {"connected": connected, **stats, **self._safe_settings()}
 
     async def get_detail(self) -> dict[str, Any]:
