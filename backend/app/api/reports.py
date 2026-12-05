@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 
 from app.auth import get_current_user
 from app.config import list_widget_configs, load_dashboard_config, resolve_tabs
+from app.plugins import health as plugin_health
 from app.plugins.base import registry
 from app.plugins.naming import _raw_label, display_names
 from app.plugins.registry_types import PLUGIN_CLASSES_BY_TYPE
@@ -162,6 +163,9 @@ def _build_tiles_report_sync(user_id: str, is_admin: bool) -> dict[str, Any]:
                 "network_integration": network_integration_name,
                 "is_hidden": is_hidden,
                 "stats": stat,
+                # Integration health is admin-only: last_error carries the
+                # technical cause (status codes, exception text, hostnames).
+                "health": plugin_health.get(widget_id) if is_admin else None,
             }
         )
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api, type NetworkIntegration } from '$lib/api';
+	import TestConnectionRow from './TestConnectionRow.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -27,8 +28,6 @@
 
 	let saving = $state(false);
 	let error = $state<string | null>(null);
-	let testing = $state(false);
-	let testResult = $state<{ ok: boolean; detail: string | null; error: string | null } | null>(null);
 	let confirmingDelete = $state(false);
 	let deleting = $state(false);
 	let deleteError = $state<string | null>(null);
@@ -51,18 +50,6 @@
 			host: hostInput,
 			port: portInput,
 		};
-	}
-
-	async function testConnection() {
-		testing = true;
-		testResult = null;
-		try {
-			testResult = await api.testContainerIntegrationConnection(host.id, currentSettings());
-		} catch {
-			testResult = { ok: false, detail: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			testing = false;
-		}
 	}
 
 	async function save() {
@@ -128,19 +115,7 @@
 		</label>
 	{/if}
 
-	<div class="test-row">
-		<button class="test" disabled={testing} onclick={testConnection}>
-			{testing ? $_('common.testing') : $_('common.test_connection')}
-		</button>
-		{#if testResult}
-			{#if testResult.ok}
-				<span class="test-result ok">{$_('network_settings.test_ok', { values: { detail: testResult.detail } })}</span>
-			{:else}
-				<span class="test-result fail">{$_('network_settings.test_fail', { values: { error: testResult.error } })}</span
-				>
-			{/if}
-		{/if}
-	</div>
+	<TestConnectionRow run={() => api.testContainerIntegrationConnection(host.id, currentSettings())} />
 
 	{#if error}
 		<p class="hint error">{error}</p>
@@ -200,34 +175,6 @@
 		color: var(--color-text);
 	}
 
-	.test-row {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-
-	.test {
-		align-self: flex-start;
-		background: none;
-		border: 1px solid var(--color-border);
-		border-radius: 0.5rem;
-		padding: 0.5rem 1rem;
-		color: var(--color-accent);
-		cursor: pointer;
-	}
-
-	.test-result {
-		font-size: 0.85rem;
-	}
-
-	.test-result.ok {
-		color: var(--color-success);
-	}
-
-	.test-result.fail {
-		color: var(--color-error);
-	}
-
 	.hint.error {
 		color: var(--color-error);
 	}
@@ -236,6 +183,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
+		flex-wrap: wrap;
 	}
 
 	.save {
@@ -259,6 +207,7 @@
 	.confirm-actions {
 		display: flex;
 		gap: 0.5rem;
+		flex-wrap: wrap;
 	}
 
 	.cancel {

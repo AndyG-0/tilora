@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { summaryError } from '$lib/tileErrors';
 	import { fade } from 'svelte/transition';
 	import { api, describeFetchError, type FetchErrorKind, type ScreensaverSettings } from '$lib/api';
 	import { widgets, widgetsLoadError } from '$lib/stores/widgets';
@@ -81,6 +82,15 @@
 					detail = null;
 					detailError = describeFetchError(error);
 				}
+				// A slide whose upstream feed failed and has nothing to show
+				// (e.g. flights rate-limited with no cached data) would read as
+				// "no aircraft" on a wall display. Quietly move on to the next
+				// slide instead; the tile itself shows the reason.
+				if (onlyAnError(detail) && attempts < ids.length - 1) {
+					index = (index + 1) % ids.length;
+					setRotationIndex(index);
+					continue;
+				}
 				return;
 			}
 			index = (index + 1) % ids.length;
@@ -89,6 +99,12 @@
 		currentId = null;
 		detail = null;
 		detailError = null;
+	}
+
+	function onlyAnError(data: unknown): boolean {
+		if (!summaryError(data)) return false;
+		const { flights, models } = data as { flights?: unknown[]; models?: unknown[] };
+		return (Array.isArray(flights) && flights.length === 0) || (Array.isArray(models) && models.length === 0);
 	}
 
 	function advance() {

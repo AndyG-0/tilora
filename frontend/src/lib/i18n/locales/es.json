@@ -207,7 +207,15 @@
 		"edit_settings": "Editar configuración",
 		"saved": "Guardado.",
 		"back": "← Atrás",
-		"dismiss": "Descartar"
+		"dismiss": "Descartar",
+		"tile_error": {
+			"unreachable": "No se puede conectar con el servicio",
+			"auth": "Inicio de sesión o clave de API rechazados",
+			"rate_limited": "Límite de solicitudes alcanzado, se reintentará pronto",
+			"upstream_error": "El servicio devolvió un error",
+			"misconfigured": "La configuración de la conexión está incompleta",
+			"load_failed": "No se pudo cargar este mosaico"
+		}
 	},
 	"weather": {
 		"tile": {
@@ -272,6 +280,7 @@
 		}
 	},
 	"flights": {
+		"credit": "Datos: {source} ({license})",
 		"tile": {
 			"loading": "Cargando vuelos…",
 			"count": "{count} cerca",
@@ -428,7 +437,9 @@
 		"detail": {
 			"default_title": "Foto astronómica del día",
 			"unavailable": "La foto del día no está disponible en este momento.",
-			"stale_notice": "No se pudo cargar la foto de hoy; se muestra la del {date}."
+			"stale_notice": "No se pudo cargar la foto de hoy; se muestra la del {date}.",
+			"watch_video": "Ver el vídeo en science.nasa.gov",
+			"read_more": "Más información en science.nasa.gov"
 		}
 	},
 	"artificial_analysis": {
@@ -1268,7 +1279,12 @@
 		"add_cancel": "Cancelar",
 		"add_confirm": "Añadir mosaico",
 		"add_saving": "Añadiendo…",
-		"add_error": "No se pudo añadir el mosaico."
+		"add_error": "No se pudo añadir el mosaico.",
+		"health_label": "Estado:",
+		"health_ok": "Correcto",
+		"health_error": "Con errores",
+		"health_last_ok": "último éxito {when}",
+		"health_failures": "{count, plural, one {# fallo seguido} other {# fallos seguidos}}"
 	},
 	"pwa": {
 		"update_available": "Hay una nueva versión de Tilora disponible.",

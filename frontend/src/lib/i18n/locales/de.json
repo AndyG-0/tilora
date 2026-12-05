@@ -207,7 +207,15 @@
 		"edit_settings": "Einstellungen bearbeiten",
 		"saved": "Gespeichert.",
 		"back": "← Zurück",
-		"dismiss": "Verwerfen"
+		"dismiss": "Verwerfen",
+		"tile_error": {
+			"unreachable": "Dienst nicht erreichbar",
+			"auth": "Anmeldung oder API-Schlüssel abgelehnt",
+			"rate_limited": "Anfragelimit erreicht, neuer Versuch in Kürze",
+			"upstream_error": "Der Dienst hat einen Fehler gemeldet",
+			"misconfigured": "Verbindungseinstellungen sind unvollständig",
+			"load_failed": "Kachel konnte nicht geladen werden"
+		}
 	},
 	"weather": {
 		"tile": {
@@ -272,6 +280,7 @@
 		}
 	},
 	"flights": {
+		"credit": "Daten: {source} ({license})",
 		"tile": {
 			"loading": "Flüge werden geladen…",
 			"count": "{count} in der Nähe",
@@ -428,7 +437,9 @@
 		"detail": {
 			"default_title": "Astronomisches Bild des Tages",
 			"unavailable": "Das Bild des Tages ist gerade nicht verfügbar.",
-			"stale_notice": "Das heutige Bild konnte nicht geladen werden – angezeigt wird das Bild vom {date}."
+			"stale_notice": "Das heutige Bild konnte nicht geladen werden – angezeigt wird das Bild vom {date}.",
+			"watch_video": "Video auf science.nasa.gov ansehen",
+			"read_more": "Mehr auf science.nasa.gov lesen"
 		}
 	},
 	"artificial_analysis": {
@@ -1268,7 +1279,12 @@
 		"add_cancel": "Abbrechen",
 		"add_confirm": "Kachel hinzufügen",
 		"add_saving": "Wird hinzugefügt…",
-		"add_error": "Kachel konnte nicht hinzugefügt werden."
+		"add_error": "Kachel konnte nicht hinzugefügt werden.",
+		"health_label": "Status:",
+		"health_ok": "OK",
+		"health_error": "Fehlerhaft",
+		"health_last_ok": "zuletzt erfolgreich {when}",
+		"health_failures": "{count, plural, one {# Fehler in Folge} other {# Fehler in Folge}}"
 	},
 	"pwa": {
 		"update_available": "Eine neue Version von Tilora ist verfügbar.",

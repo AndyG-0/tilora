@@ -47,7 +47,7 @@ describe('NASADetail', () => {
 		expect(screen.getByText('A Beautiful Nebula')).toBeInTheDocument();
 		expect(screen.getByText('Some nebula.')).toBeInTheDocument();
 		expect(screen.getByText('© Jane Astronomer')).toBeInTheDocument();
-		expect(screen.getByRole('img')).toHaveAttribute('src', 'https://apod.nasa.gov/apod/image/nebula_hd.jpg');
+		expect(screen.getByRole('img')).toHaveAttribute('src', 'https://apod.nasa.gov/apod/image/nebula.jpg');
 	});
 
 	it('shows a stale notice with the cached date when the picture is a cached fallback', () => {
@@ -56,7 +56,28 @@ describe('NASADetail', () => {
 		expect(screen.getByText(/Couldn't fetch today's picture/)).toBeInTheDocument();
 	});
 
-	it('renders an iframe embed for a video day', () => {
+	it('shows the still and a link to the page that plays the video on a science.nasa.gov video day', () => {
+		const still = 'https://assets.science.nasa.gov/dynamicimage/apod/still.jpg?w=1600&fit=clip';
+		render(NASADetail, {
+			props: {
+				data: {
+					...videoDay,
+					url: still,
+					thumbnail_url: still,
+					page_url: 'https://science.nasa.gov/image-article/apod-a-cool-video/',
+				},
+			},
+		});
+
+		expect(screen.getByRole('img')).toHaveAttribute('src', still);
+		expect(screen.queryByTitle('A Cool Video')).not.toBeInTheDocument();
+		expect(screen.getByRole('link', { name: /Watch the video/ })).toHaveAttribute(
+			'href',
+			'https://science.nasa.gov/image-article/apod-a-cool-video/',
+		);
+	});
+
+	it('renders an iframe embed for a video day fetched from the old API', () => {
 		render(NASADetail, { props: { data: videoDay } });
 
 		expect(screen.getByText('A Cool Video')).toBeInTheDocument();

@@ -58,6 +58,18 @@ export interface TileReportItem {
 	network_integration: string | null;
 	is_hidden: boolean;
 	stats: TileReportStats;
+	// Integration health since the backend started; admin-only (null otherwise
+	// or when the widget hasn't been polled yet).
+	health?: TileHealth | null;
+}
+
+export interface TileHealth {
+	status: 'ok' | 'error';
+	last_ok_at: number | null;
+	last_error_at: number | null;
+	last_error: string | null;
+	last_error_code: string | null;
+	consecutive_failures: number;
 }
 
 export interface TileReportSummary {
@@ -155,6 +167,7 @@ export interface AppSettings {
 	piper_voices: string;
 	has_tmdb_api_key: boolean;
 	has_artificial_analysis_api_key: boolean;
+	has_adsb_lol_api_key: boolean;
 	has_discord_bot_token: boolean;
 	has_google_calendar_client_id: boolean;
 	has_google_calendar_client_secret: boolean;
@@ -265,6 +278,9 @@ export interface JellyfinItem {
 	year: number | null;
 	is_folder: boolean;
 	has_poster: boolean;
+	/** The item whose poster to show: the item itself, or an episode's series. */
+	poster_item_id?: string | null;
+	series_name?: string | null;
 	runtime_minutes: number | null;
 }
 
@@ -658,6 +674,10 @@ export interface NASAApodSummary {
 	thumbnail_url?: string | null;
 	stale?: boolean;
 	fetched_at?: string;
+	/** File name of the backend's own copy of the picture; see nasaApodImageUrl. */
+	cached_image?: string | null;
+	error?: string;
+	error_code?: string;
 }
 
 export interface NASAApodDetail {
@@ -671,8 +691,15 @@ export interface NASAApodDetail {
 	media_type?: string;
 	date?: string;
 	copyright?: string | null;
+	/** NASA's article page for the day; on video days, where the video plays. */
+	page_url?: string | null;
+	alt?: string | null;
 	stale?: boolean;
 	fetched_at?: string;
+	/** File name of the backend's own copy of the picture; see nasaApodImageUrl. */
+	cached_image?: string | null;
+	error?: string;
+	error_code?: string;
 }
 
 export interface SystemMonitorSummary {
@@ -1387,6 +1414,7 @@ export const api = {
 	jellyfinSubtitleUrl: (id: string, itemId: string, streamIndex: number) =>
 		apiUrl(`/api/jellyfin/${id}/subtitles/${itemId}/${streamIndex}.vtt`),
 	jellyfinImageUrl: (id: string, itemId: string) => apiUrl(`/api/jellyfin/${id}/images/${itemId}`),
+	nasaApodImageUrl: (name: string) => apiUrl(`/api/nasa_apod/images/${encodeURIComponent(name)}`),
 	jellyfinStreamUrl: (id: string, itemId: string, options?: { audioStreamIndex?: number }) => {
 		const base = apiUrl(`/api/jellyfin/${id}/stream/${itemId}`);
 		if (options?.audioStreamIndex !== undefined) {
@@ -1506,6 +1534,10 @@ export const api = {
 		patchJSON<NetworkIntegration>(`/api/network-settings/${type}`, settings),
 	testNetworkIntegrationConnection: (type: string, settings: Record<string, unknown>) =>
 		postJSON<NetworkTestConnectionResult>(`/api/network-settings/${type}/test-connection`, settings),
+	// Global (Admin → Settings) integrations; blank values fall back to the
+	// stored ones server-side, so a saved secret can be tested as-is.
+	testSettingsConnection: (service: string, settings: Record<string, unknown>) =>
+		postJSON<NetworkTestConnectionResult>(`/api/settings/${service}/test-connection`, settings),
 	testHDHomeRunTunerConnection: (settings: Record<string, unknown>) =>
 		postJSON<NetworkTestConnectionResult>('/api/network-settings/hdhomerun/test-tuner-connection', settings),
 	testHDHomeRunDvrConnection: (settings: Record<string, unknown>) =>

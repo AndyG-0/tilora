@@ -207,7 +207,15 @@
 		"edit_settings": "Modifier les paramètres",
 		"saved": "Enregistré.",
 		"back": "← Retour",
-		"dismiss": "Ignorer"
+		"dismiss": "Ignorer",
+		"tile_error": {
+			"unreachable": "Service injoignable",
+			"auth": "Identifiants ou clé API refusés",
+			"rate_limited": "Limite de requêtes atteinte, nouvel essai bientôt",
+			"upstream_error": "Le service a renvoyé une erreur",
+			"misconfigured": "Les paramètres de connexion sont incomplets",
+			"load_failed": "Impossible de charger cette tuile"
+		}
 	},
 	"weather": {
 		"tile": {
@@ -272,6 +280,7 @@
 		}
 	},
 	"flights": {
+		"credit": "Données : {source} ({license})",
 		"tile": {
 			"loading": "Chargement des vols…",
 			"count": "{count} à proximité",
@@ -428,7 +437,9 @@
 		"detail": {
 			"default_title": "Photo astronomique du jour",
 			"unavailable": "La photo du jour n'est pas disponible pour le moment.",
-			"stale_notice": "Impossible de charger la photo du jour — affichage de celle du {date}."
+			"stale_notice": "Impossible de charger la photo du jour — affichage de celle du {date}.",
+			"watch_video": "Voir la vidéo sur science.nasa.gov",
+			"read_more": "En savoir plus sur science.nasa.gov"
 		}
 	},
 	"artificial_analysis": {
@@ -1268,7 +1279,12 @@
 		"add_cancel": "Annuler",
 		"add_confirm": "Ajouter une tuile",
 		"add_saving": "Ajout en cours…",
-		"add_error": "Impossible d'ajouter la tuile."
+		"add_error": "Impossible d'ajouter la tuile.",
+		"health_label": "Santé :",
+		"health_ok": "OK",
+		"health_error": "En échec",
+		"health_last_ok": "dernier succès {when}",
+		"health_failures": "{count, plural, one {# échec consécutif} other {# échecs consécutifs}}"
 	},
 	"pwa": {
 		"update_available": "Une nouvelle version de Tilora est disponible.",

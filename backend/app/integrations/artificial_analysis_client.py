@@ -35,7 +35,15 @@ _MAX_PAGES = 20
 
 
 class ArtificialAnalysisError(Exception):
-    """Raised when the Artificial Analysis API can't be reached or rejects a request."""
+    """Raised when the Artificial Analysis API can't be reached or rejects a request.
+
+    ``status`` is the HTTP status when the API answered, None when it
+    couldn't be reached at all (or no request was made).
+    """
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def _flatten_model(raw: dict[str, Any]) -> dict[str, Any]:
@@ -89,14 +97,23 @@ async def _get_page(client: httpx.AsyncClient, api_key: str, page: int) -> dict[
             continue
         break
 
+    status = response.status_code
     try:
         body = response.json()
     except ValueError as exc:
-        raise ArtificialAnalysisError("Artificial Analysis API returned a non-JSON response") from exc
+        raise ArtificialAnalysisError(
+            f"Artificial Analysis API returned a non-JSON response (HTTP {status})", status
+        ) from exc
 
-    if response.status_code >= 400:
-        message = body.get("error", {}).get("message") if isinstance(body.get("error"), dict) else None
-        raise ArtificialAnalysisError(f"Artificial Analysis API error: {message or f'HTTP {response.status_code}'}")
+    if status >= 400:
+        error = body.get("error") if isinstance(body, dict) else None
+        message = error.get("message") if isinstance(error, dict) else None
+        raise ArtificialAnalysisError(f"Artificial Analysis API error: {message or f'HTTP {status}'}", status)
+
+    if not isinstance(body, dict):
+        raise ArtificialAnalysisError(
+            f"Artificial Analysis API returned unexpected JSON ({type(body).__name__}, HTTP {status})", status
+        )
 
     return body
 
@@ -122,6 +139,14 @@ async def get_language_models(api_key: str | None) -> list[dict[str, Any]]:
             page += 1
 
     return models
+
+
+async def check_api_key(api_key: str) -> int:
+    """Fetch only the first page, for Settings → Test. Returns its model count."""
+    async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS) as client:
+        body = await _get_page(client, api_key, 1)
+    data = body.get("data")
+    return len(data) if isinstance(data, list) else 0
 
 
 def is_configured(api_key: str | None) -> bool:

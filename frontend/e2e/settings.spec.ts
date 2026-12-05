@@ -6,6 +6,21 @@ test.describe('settings and configuration workflows', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	});
 
+	test('settings cards fit the viewport on mobile', async ({ page }, testInfo) => {
+		test.skip(testInfo.project.name !== 'mobile-safari', 'mobile-only layout check');
+		const viewportWidth = page.viewportSize()!.width;
+		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+		expect(overflow).toBeLessThanOrEqual(0);
+		const sections = page.locator('.settings-grid > section');
+		const count = await sections.count();
+		expect(count).toBeGreaterThan(0);
+		for (let i = 0; i < count; i++) {
+			const box = await sections.nth(i).boundingBox();
+			if (!box) continue; // hidden section
+			expect(box.x + box.width).toBeLessThanOrEqual(viewportWidth + 1);
+		}
+	});
+
 	test('admin settings sections are visible for admin user', async ({ page }) => {
 		await expect(
 			page

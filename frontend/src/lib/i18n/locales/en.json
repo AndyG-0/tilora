@@ -207,7 +207,15 @@
 		"edit_settings": "Edit settings",
 		"saved": "Saved.",
 		"back": "← Back",
-		"dismiss": "Dismiss"
+		"dismiss": "Dismiss",
+		"tile_error": {
+			"unreachable": "Can't reach the service",
+			"auth": "Sign-in or API key rejected",
+			"rate_limited": "Rate limited by the service, retrying soon",
+			"upstream_error": "The service returned an error",
+			"misconfigured": "Connection settings are incomplete",
+			"load_failed": "Couldn't load this tile"
+		}
 	},
 	"weather": {
 		"tile": {
@@ -272,6 +280,7 @@
 		}
 	},
 	"flights": {
+		"credit": "Data: {source} ({license})",
 		"tile": {
 			"loading": "Loading flights…",
 			"count": "{count} nearby",
@@ -428,7 +437,9 @@
 		"detail": {
 			"default_title": "Astronomy Picture of the Day",
 			"unavailable": "Picture of the day is unavailable right now.",
-			"stale_notice": "Couldn't fetch today's picture — showing the one from {date}."
+			"stale_notice": "Couldn't fetch today's picture — showing the one from {date}.",
+			"watch_video": "Watch the video on science.nasa.gov",
+			"read_more": "Read more on science.nasa.gov"
 		}
 	},
 	"artificial_analysis": {
@@ -1289,7 +1300,12 @@
 		"add_cancel": "Cancel",
 		"add_confirm": "Add Tile",
 		"add_saving": "Adding…",
-		"add_error": "Could not add tile."
+		"add_error": "Could not add tile.",
+		"health_label": "Health:",
+		"health_ok": "OK",
+		"health_error": "Failing",
+		"health_last_ok": "last success {when}",
+		"health_failures": "{count, plural, one {# failure in a row} other {# failures in a row}}"
 	},
 	"pwa": {
 		"update_available": "A new version of Tilora is available.",

@@ -4,6 +4,7 @@ import httpx
 import pytest
 import respx
 
+from app.plugins.flights import plugin as flights_plugin
 from app.plugins.flights.aircraft import lookup_aircraft
 from app.plugins.flights.airlines import lookup
 from app.plugins.flights.plugin import (
@@ -90,6 +91,14 @@ def mock_external_apis():
     respx.get(url__startswith="https://api.planespotters.net/pub/photos/reg/").mock(
         return_value=httpx.Response(200, json={"photos": []})
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_fresh_cache(monkeypatch):
+    """Most tests call the plugin repeatedly and expect each call to hit
+    the (mocked) feed; the shared fresh-result cache is tested on its own."""
+    monkeypatch.setattr(flights_plugin, "_FRESH_CACHE_TTL_SECONDS", -1)
+    flights_plugin._fetch_locks.clear()
 
 
 def make_plugin() -> FlightsPlugin:
@@ -818,6 +827,68 @@ async def test_get_summary_falls_back_to_empty_on_fetch_http_error():
     assert summary["count"] == 0
     assert summary["flights"] == []
     assert not summary["stale"]
+    assert summary["error_code"] == "upstream_error"
+    assert "503" in summary["error_detail"]
+
+
+@respx.mock
+async def test_get_summary_reports_rate_limit_and_backs_off():
+    route = respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(429, headers={"Retry-After": "120"})
+    )
+    plugin = make_plugin()
+
+    first = await plugin.get_summary()
+    assert first["flights"] == []
+    assert first["error_code"] == "rate_limited"
+    assert route.call_count == 1
+
+    # While backing off the feed is not called again.
+    second = await plugin.get_summary()
+    assert second["error_code"] == "rate_limited"
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_backoff_clears_after_success(monkeypatch):
+    route = respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(return_value=httpx.Response(429))
+    mock_external_apis()
+    mock_routeset()
+    plugin = make_plugin()
+
+    await plugin.get_summary()
+    assert flights_plugin._backoff_remaining() > 0
+
+    flights_plugin.cache.delete(flights_plugin._BACKOFF_UNTIL_KEY)
+    route.mock(return_value=httpx.Response(200, json=FAKE_RESPONSE))
+    summary = await plugin.get_summary()
+    assert summary["count"] == 3
+    assert "error" not in summary
+    assert flights_plugin.cache.get(flights_plugin._BACKOFF_LEVEL_KEY) is None
+
+
+@respx.mock
+async def test_summary_and_detail_share_one_feed_call(monkeypatch):
+    monkeypatch.setattr(flights_plugin, "_FRESH_CACHE_TTL_SECONDS", 60)
+    route = respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(200, json=FAKE_RESPONSE)
+    )
+    mock_external_apis()
+    mock_routeset()
+    plugin = make_plugin()
+
+    summary = await plugin.get_summary()
+    detail = await plugin.get_detail()
+
+    assert summary["count"] == detail["count"] == 3
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_get_summary_reports_unreachable_feed():
+    respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(side_effect=httpx.ConnectError("refused"))
+    summary = await make_plugin().get_summary()
+    assert summary["error_code"] == "unreachable"
 
 
 @respx.mock
@@ -1024,3 +1095,114 @@ async def test_fetch_logs_exception_type_on_timeout_with_empty_str(caplog: pytes
             await plugin._fetch(client)
 
     assert "Could not fetch nearby flights from ADS-B feed for widget 'flights': ConnectTimeout" in caplog.text
+
+
+# --- adsb.lol request budget (500/day without a key; see plugin notes) ---
+
+
+@respx.mock
+async def test_budget_caps_requests_and_serves_the_last_positions_quietly():
+    route = respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(200, json=FAKE_RESPONSE)
+    )
+    mock_external_apis()
+    routeset = mock_routeset()
+    plugin = make_plugin()
+
+    for _ in range(int(flights_plugin._BUDGET_BURST) + 3):
+        summary = await plugin.get_summary()
+
+    # Position fetches and route lookups share one budget.
+    assert route.call_count + routeset.call_count == int(flights_plugin._BUDGET_BURST)
+    assert route.call_count > routeset.call_count  # routes never spend the last request
+    # The last call was paced, not failed: real data, no error, not stale.
+    assert summary["count"] == 3
+    assert "error" not in summary
+    assert summary["stale"] is False
+
+
+@respx.mock
+async def test_an_empty_budget_with_nothing_to_show_says_so():
+    route = respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(200, json=FAKE_RESPONSE)
+    )
+    flights_plugin.cache.set(
+        flights_plugin._BUDGET_KEY,
+        {"tokens": 0.0, "at": flights_plugin.time.monotonic(), "limit": 500},
+        60,
+    )
+
+    summary = await make_plugin().get_summary()
+
+    assert route.call_count == 0
+    assert summary["error_code"] == "rate_limited"
+    assert "adsb.lol's free limit" in summary["error"]
+
+
+@respx.mock
+async def test_budget_follows_the_limit_adsb_lol_reports():
+    respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(
+            200,
+            json=FAKE_RESPONSE,
+            headers={"x-ratelimit-limit": "1000, 1000;w=86400", "x-ratelimit-remaining": "900"},
+        )
+    )
+    mock_external_apis()
+    mock_routeset()
+
+    await make_plugin().get_summary()
+
+    assert flights_plugin.cache.get(flights_plugin._BUDGET_KEY)["limit"] == 1000
+    assert flights_plugin._backoff_remaining() == 0
+
+
+@respx.mock
+async def test_stops_until_the_daily_window_resets_when_nearly_spent():
+    route = respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(
+            200,
+            json=FAKE_RESPONSE,
+            headers={"x-ratelimit-limit": "500", "x-ratelimit-remaining": "3", "x-ratelimit-reset": "7200"},
+        )
+    )
+    mock_external_apis()
+    mock_routeset()
+    plugin = make_plugin()
+
+    first = await plugin.get_summary()
+    second = await plugin.get_summary()
+
+    assert first["count"] == 3
+    assert route.call_count == 1
+    assert 7000 < flights_plugin._backoff_remaining() <= 7200
+    assert second["stale"] is True
+    assert second["error_code"] == "rate_limited"
+    assert "2 h" in second["error"]
+
+
+@respx.mock
+async def test_a_429_waits_out_the_full_retry_after():
+    respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(429, headers={"Retry-After": "23885", "x-ratelimit-remaining": "0"})
+    )
+
+    await make_plugin().get_summary()
+
+    assert flights_plugin._backoff_remaining() > 23000
+
+
+@respx.mock
+async def test_sends_the_adsb_lol_api_key_when_one_is_set(monkeypatch):
+    from app import config
+
+    monkeypatch.setattr(config.settings, "adsb_lol_api_key", "feeder-key")
+    route = respx.get(url__startswith="https://api.adsb.lol/v2/point/").mock(
+        return_value=httpx.Response(200, json=FAKE_RESPONSE)
+    )
+    mock_external_apis()
+    mock_routeset()
+
+    await make_plugin().get_summary()
+
+    assert route.calls.last.request.headers["x-api-key"] == "feeder-key"

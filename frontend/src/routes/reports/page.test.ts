@@ -32,6 +32,17 @@ vi.mock('$app/navigation', () => ({ goto }));
 
 import Page from './+page.svelte';
 
+function okHealth(now: number) {
+	return {
+		status: 'ok' as const,
+		last_ok_at: now - 10,
+		last_error_at: null,
+		last_error: null,
+		last_error_code: null,
+		consecutive_failures: 0,
+	};
+}
+
 const mockHouseholdUsers = [
 	{ id: 'admin1', name: 'Admin', avatar: null, has_pin: true, role: 'admin' as const, created_at: '2026-01-01' },
 	{ id: 'user-1', name: 'Alice', avatar: null, has_pin: false, role: 'member' as const, created_at: '2026-01-01' },
@@ -179,6 +190,34 @@ describe('Tile Reporting Page', () => {
 		expect(screen.getByTitle('Tiles that have a custom user-assigned display name override.')).toBeInTheDocument();
 		expect(screen.getByTitle("Shared tiles you've hidden from your dashboard on every device.")).toBeInTheDocument();
 		expect(screen.getByTitle('Total dashboard tabs configured for organizing tiles.')).toBeInTheDocument();
+	});
+
+	it('shows integration health with the last error', async () => {
+		const now = Date.now() / 1000;
+		tilesReport.mockResolvedValue({
+			...mockReportData,
+			tiles: [
+				{
+					...mockReportData.tiles[0],
+					health: {
+						status: 'error',
+						last_ok_at: now - 7200,
+						last_error_at: now - 30,
+						last_error: 'Rate limited by adsb.lol: HTTP 429 from https://api.adsb.lol/v2/point',
+						last_error_code: 'rate_limited',
+						consecutive_failures: 3,
+					},
+				},
+				{ ...mockReportData.tiles[1], health: { ...okHealth(now) } },
+			],
+		});
+
+		render(Page);
+
+		expect(await screen.findByText('Failing')).toBeInTheDocument();
+		expect(screen.getByText(/3 failures in a row/)).toBeInTheDocument();
+		expect(screen.getByText(/HTTP 429 from https:\/\/api\.adsb\.lol/)).toBeInTheDocument();
+		expect(screen.getByText('OK')).toBeInTheDocument();
 	});
 
 	it('filters tiles by search query', async () => {

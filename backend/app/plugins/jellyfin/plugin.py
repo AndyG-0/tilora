@@ -17,6 +17,7 @@ from typing import Any
 from app.i18n import t
 from app.integrations import jellyfin_client
 from app.plugins.base import Plugin
+from app.plugins.health import error_fields
 
 logger = logging.getLogger(__name__)
 
@@ -57,33 +58,44 @@ class JellyfinPlugin(Plugin):
     def _is_connected(self) -> bool:
         return jellyfin_client.is_configured(self.config["settings"])
 
-    async def _fetch_sections(self) -> list[dict[str, Any]]:
+    async def _fetch_sections(self) -> tuple[list[dict[str, Any]], jellyfin_client.JellyfinError | None]:
+        """Returns the sections plus the first error hit, if any, so the
+        tile can say *why* it's empty instead of looking like an empty
+        library."""
         settings = self.config["settings"]
         content_mode = settings.get("content_mode", "added")
         sections: list[dict[str, Any]] = []
+        error: jellyfin_client.JellyfinError | None = None
 
         if content_mode in ("added", "both"):
             try:
                 added = await jellyfin_client.list_recent_items(settings, self.id)
-            except jellyfin_client.JellyfinError:
-                logger.warning("Could not fetch recent items for widget '%s'", self.id, exc_info=True)
+            except jellyfin_client.JellyfinError as exc:
+                logger.warning("Could not fetch recent items for widget '%s': %s", self.id, exc)
+                error = error or exc
                 added = []
             sections.append({"label": t("jellyfin.section.recently_added", self.locale), "items": added})
 
         if content_mode in ("played", "both"):
             try:
                 played = await jellyfin_client.list_resume_items(settings, self.id)
-            except jellyfin_client.JellyfinError:
-                logger.warning("Could not fetch resume items for widget '%s'", self.id, exc_info=True)
+            except jellyfin_client.JellyfinError as exc:
+                logger.warning("Could not fetch resume items for widget '%s': %s", self.id, exc)
+                error = error or exc
                 played = []
             sections.append({"label": t("jellyfin.section.continue_watching", self.locale), "items": played})
 
-        return sections
+        return sections, error
 
     async def get_summary(self) -> dict[str, Any]:
         connected = self._is_connected()
-        sections: list[dict[str, Any]] = await self._fetch_sections() if connected else []
-        return {"connected": connected, "sections": sections, **self._safe_settings()}
+        if not connected:
+            return {"connected": False, "sections": [], **self._safe_settings()}
+        sections, error = await self._fetch_sections()
+        result: dict[str, Any] = {"connected": True, "sections": sections, **self._safe_settings()}
+        if error is not None:
+            result.update(error_fields(str(error), error.code))  # type: ignore[arg-type]
+        return result
 
     async def get_detail(self) -> dict[str, Any]:
         return {"connected": self._is_connected(), **self._safe_settings()}

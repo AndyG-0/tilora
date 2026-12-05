@@ -9,7 +9,6 @@
 		type HouseholdUser,
 		type TTSVoice,
 		type NetworkIntegration,
-		type NetworkTestConnectionResult,
 		type IcloudCredentials,
 		type CityResult,
 		type LocationPreference,
@@ -45,6 +44,7 @@
 	import { userLocation, loadLocationFromServer, persistLocation } from '$lib/stores/location';
 	import { listBrowserVoices, speak, ensureMicrophonePermission } from '$lib/speech';
 	import { getInsecureOriginInfo, type InsecureOriginInfo } from '$lib/network';
+	import TestConnectionRow from '$lib/components/settings/TestConnectionRow.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 	import { locale, persistLocale } from '$lib/i18n';
@@ -73,6 +73,7 @@
 	let caldavUsernameInput = $state('');
 	let caldavPasswordInput = $state('');
 	let tmdbKeyInput = $state('');
+	let adsbLolKeyInput = $state('');
 	let aaKeyInput = $state('');
 	let discordTokenInput = $state('');
 	let icloudCredentials = $state<IcloudCredentials>({ username: '', has_password: false });
@@ -110,6 +111,9 @@
 	let tmdbSaving = $state(false);
 	let tmdbSaved = $state(false);
 	let tmdbError = $state<string | null>(null);
+	let adsbLolSaving = $state(false);
+	let adsbLolSaved = $state(false);
+	let adsbLolError = $state<string | null>(null);
 
 	let aaSaving = $state(false);
 	let aaSaved = $state(false);
@@ -294,8 +298,6 @@
 	let piholePasswordInput = $state('');
 	let piholeSaving = $state(false);
 	let piholeError = $state<string | null>(null);
-	let piholeTesting = $state(false);
-	let piholeTestResult = $state<NetworkTestConnectionResult | null>(null);
 
 	let jellyfinSettings = $state<Record<string, unknown>>({});
 	let jellyfinHostInput = $state('');
@@ -307,8 +309,6 @@
 	let jellyfinPasswordInput = $state('');
 	let jellyfinSaving = $state(false);
 	let jellyfinError = $state<string | null>(null);
-	let jellyfinTesting = $state(false);
-	let jellyfinTestResult = $state<NetworkTestConnectionResult | null>(null);
 
 	let synologySettings = $state<Record<string, unknown>>({});
 	let synologyHostInput = $state('');
@@ -318,8 +318,6 @@
 	let synologyPasswordInput = $state('');
 	let synologySaving = $state(false);
 	let synologyError = $state<string | null>(null);
-	let synologyTesting = $state(false);
-	let synologyTestResult = $state<NetworkTestConnectionResult | null>(null);
 
 	let asusSettings = $state<Record<string, unknown>>({});
 	let asusHostInput = $state('');
@@ -328,8 +326,6 @@
 	let asusPasswordInput = $state('');
 	let asusSaving = $state(false);
 	let asusError = $state<string | null>(null);
-	let asusTesting = $state(false);
-	let asusTestResult = $state<NetworkTestConnectionResult | null>(null);
 
 	let hdhomerunSettings = $state<Record<string, unknown>>({});
 	let hdhomerunTunerHostInput = $state('');
@@ -339,10 +335,6 @@
 	let hdhomerunEpgUrlInput = $state('');
 	let hdhomerunSaving = $state(false);
 	let hdhomerunError = $state<string | null>(null);
-	let hdhomerunTestingTuner = $state(false);
-	let hdhomerunTunerTestResult = $state<NetworkTestConnectionResult | null>(null);
-	let hdhomerunTestingDvr = $state(false);
-	let hdhomerunDvrTestResult = $state<NetworkTestConnectionResult | null>(null);
 
 	let containerHosts = $state<NetworkIntegration[]>([]);
 	let addHostNameInput = $state('');
@@ -414,18 +406,6 @@
 		return settings;
 	}
 
-	async function testPihole() {
-		piholeTesting = true;
-		piholeTestResult = null;
-		try {
-			piholeTestResult = await api.testNetworkIntegrationConnection('pihole', piholeFormSettings());
-		} catch {
-			piholeTestResult = { ok: false, detail: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			piholeTesting = false;
-		}
-	}
-
 	async function savePihole() {
 		piholeSaving = true;
 		piholeError = null;
@@ -451,18 +431,6 @@
 		if (jellyfinApiKeyInput) settings.api_key = jellyfinApiKeyInput;
 		if (jellyfinPasswordInput) settings.password = jellyfinPasswordInput;
 		return settings;
-	}
-
-	async function testJellyfin() {
-		jellyfinTesting = true;
-		jellyfinTestResult = null;
-		try {
-			jellyfinTestResult = await api.testNetworkIntegrationConnection('jellyfin', jellyfinFormSettings());
-		} catch {
-			jellyfinTestResult = { ok: false, detail: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			jellyfinTesting = false;
-		}
 	}
 
 	async function saveJellyfin() {
@@ -491,18 +459,6 @@
 		return settings;
 	}
 
-	async function testSynology() {
-		synologyTesting = true;
-		synologyTestResult = null;
-		try {
-			synologyTestResult = await api.testNetworkIntegrationConnection('synology', synologyFormSettings());
-		} catch {
-			synologyTestResult = { ok: false, detail: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			synologyTesting = false;
-		}
-	}
-
 	async function saveSynology() {
 		synologySaving = true;
 		synologyError = null;
@@ -527,18 +483,6 @@
 		return settings;
 	}
 
-	async function testAsus() {
-		asusTesting = true;
-		asusTestResult = null;
-		try {
-			asusTestResult = await api.testNetworkIntegrationConnection('asus_router', asusFormSettings());
-		} catch {
-			asusTestResult = { ok: false, detail: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			asusTesting = false;
-		}
-	}
-
 	async function saveAsus() {
 		asusSaving = true;
 		asusError = null;
@@ -561,30 +505,6 @@
 			dvr_port: hdhomerunDvrPortInput,
 			epg_url: hdhomerunEpgUrlInput,
 		};
-	}
-
-	async function testHdhomerunTuner() {
-		hdhomerunTestingTuner = true;
-		hdhomerunTunerTestResult = null;
-		try {
-			hdhomerunTunerTestResult = await api.testHDHomeRunTunerConnection(hdhomerunFormSettings());
-		} catch {
-			hdhomerunTunerTestResult = { ok: false, detail: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			hdhomerunTestingTuner = false;
-		}
-	}
-
-	async function testHdhomerunDvr() {
-		hdhomerunTestingDvr = true;
-		hdhomerunDvrTestResult = null;
-		try {
-			hdhomerunDvrTestResult = await api.testHDHomeRunDvrConnection(hdhomerunFormSettings());
-		} catch {
-			hdhomerunDvrTestResult = { ok: false, detail: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			hdhomerunTestingDvr = false;
-		}
 	}
 
 	async function saveHdhomerun() {
@@ -1140,6 +1060,23 @@
 		}
 	}
 
+	async function saveAdsbLol() {
+		adsbLolSaving = true;
+		adsbLolSaved = false;
+		adsbLolError = null;
+		try {
+			const partial: Record<string, string> = {};
+			if (adsbLolKeyInput) partial.adsb_lol_api_key = adsbLolKeyInput;
+			settings = await api.updateSettings(partial);
+			adsbLolKeyInput = '';
+			adsbLolSaved = true;
+		} catch {
+			adsbLolError = 'Could not save the adsb.lol key.';
+		} finally {
+			adsbLolSaving = false;
+		}
+	}
+
 	async function saveArtificialAnalysis() {
 		aaSaving = true;
 		aaSaved = false;
@@ -1280,6 +1217,7 @@
 			| 'gemini_api_key'
 			| 'tmdb_api_key'
 			| 'artificial_analysis_api_key'
+			| 'adsb_lol_api_key'
 			| 'discord_bot_token'
 			| 'google_calendar_client_id'
 			| 'google_calendar_client_secret'
@@ -1507,6 +1445,11 @@
 							Optional. URL of a self-hosted SearXNG instance. When configured, enables live web search and page
 							fetching tools for the AI assistant.
 						</p>
+						<TestConnectionRow
+							label="Test SearXNG"
+							disabled={!searxngUrlInput.trim()}
+							run={() => api.testSettingsConnection('searxng', { searxng_url: searxngUrlInput })}
+						/>
 
 						<label>
 							Reasoning effort
@@ -1537,6 +1480,10 @@
 								>Clear key</button
 							>
 						{/if}
+						<TestConnectionRow
+							label="Test Anthropic key"
+							run={() => api.testSettingsConnection('anthropic', { anthropic_api_key: anthropicKeyInput })}
+						/>
 
 						<label>
 							OpenAI API key
@@ -1551,6 +1498,10 @@
 								>Clear key</button
 							>
 						{/if}
+						<TestConnectionRow
+							label="Test OpenAI key"
+							run={() => api.testSettingsConnection('openai', { openai_api_key: openaiKeyInput })}
+						/>
 
 						<label>
 							Gemini API key
@@ -1565,6 +1516,10 @@
 								>Clear key</button
 							>
 						{/if}
+						<TestConnectionRow
+							label="Test Gemini key"
+							run={() => api.testSettingsConnection('gemini', { gemini_api_key: geminiKeyInput })}
+						/>
 
 						{#if aiProviderError}
 							<p class="hint error">{aiProviderError}</p>
@@ -1729,6 +1684,11 @@
 								Comma-separated list of voice IDs from your Piper server, each optionally followed by
 								<code>|Display Name</code>.
 							</p>
+							<TestConnectionRow
+								label="Test Piper server"
+								disabled={!piperServerUrlInput.trim()}
+								run={() => api.testSettingsConnection('piper', { piper_server_url: piperServerUrlInput })}
+							/>
 						{/if}
 
 						{#if voiceOutputError}
@@ -1810,22 +1770,7 @@
 							/>
 						</label>
 
-						<div class="test-row">
-							<button class="test" disabled={synologyTesting} onclick={testSynology}>
-								{synologyTesting ? $_('common.testing') : $_('common.test_connection')}
-							</button>
-							{#if synologyTestResult}
-								{#if synologyTestResult.ok}
-									<span class="test-result ok"
-										>{$_('network_settings.test_ok', { values: { detail: synologyTestResult.detail } })}</span
-									>
-								{:else}
-									<span class="test-result fail"
-										>{$_('network_settings.test_fail', { values: { error: synologyTestResult.error } })}</span
-									>
-								{/if}
-							{/if}
-						</div>
+						<TestConnectionRow run={() => api.testNetworkIntegrationConnection('synology', synologyFormSettings())} />
 
 						{#if synologyError}
 							<p class="hint error">{synologyError}</p>
@@ -1859,22 +1804,7 @@
 							/>
 						</label>
 
-						<div class="test-row">
-							<button class="test" disabled={asusTesting} onclick={testAsus}>
-								{asusTesting ? $_('common.testing') : $_('common.test_connection')}
-							</button>
-							{#if asusTestResult}
-								{#if asusTestResult.ok}
-									<span class="test-result ok"
-										>{$_('network_settings.test_ok', { values: { detail: asusTestResult.detail } })}</span
-									>
-								{:else}
-									<span class="test-result fail"
-										>{$_('network_settings.test_fail', { values: { error: asusTestResult.error } })}</span
-									>
-								{/if}
-							{/if}
-						</div>
+						<TestConnectionRow run={() => api.testNetworkIntegrationConnection('asus_router', asusFormSettings())} />
 
 						{#if asusError}
 							<p class="hint error">{asusError}</p>
@@ -1965,6 +1895,14 @@
 								>Clear password</button
 							>
 						{/if}
+						<TestConnectionRow
+							run={() =>
+								api.testSettingsConnection('caldav', {
+									caldav_url: caldavUrlInput,
+									caldav_username: caldavUsernameInput,
+									caldav_password: caldavPasswordInput,
+								})}
+						/>
 						<p class="hint">
 							Works with iCloud, Fastmail, Nextcloud, and most self-hosted calendars — usually an app-specific password
 							rather than your account password. Set a calendar widget's
@@ -2038,22 +1976,7 @@
 							/>
 						</label>
 
-						<div class="test-row">
-							<button class="test" disabled={piholeTesting} onclick={testPihole}>
-								{piholeTesting ? $_('common.testing') : $_('common.test_connection')}
-							</button>
-							{#if piholeTestResult}
-								{#if piholeTestResult.ok}
-									<span class="test-result ok"
-										>{$_('network_settings.test_ok', { values: { detail: piholeTestResult.detail } })}</span
-									>
-								{:else}
-									<span class="test-result fail"
-										>{$_('network_settings.test_fail', { values: { error: piholeTestResult.error } })}</span
-									>
-								{/if}
-							{/if}
-						</div>
+						<TestConnectionRow run={() => api.testNetworkIntegrationConnection('pihole', piholeFormSettings())} />
 
 						{#if piholeError}
 							<p class="hint error">{piholeError}</p>
@@ -2124,22 +2047,7 @@
 							</label>
 						{/if}
 
-						<div class="test-row">
-							<button class="test" disabled={jellyfinTesting} onclick={testJellyfin}>
-								{jellyfinTesting ? $_('common.testing') : $_('common.test_connection')}
-							</button>
-							{#if jellyfinTestResult}
-								{#if jellyfinTestResult.ok}
-									<span class="test-result ok"
-										>{$_('network_settings.test_ok', { values: { detail: jellyfinTestResult.detail } })}</span
-									>
-								{:else}
-									<span class="test-result fail"
-										>{$_('network_settings.test_fail', { values: { error: jellyfinTestResult.error } })}</span
-									>
-								{/if}
-							{/if}
-						</div>
+						<TestConnectionRow run={() => api.testNetworkIntegrationConnection('jellyfin', jellyfinFormSettings())} />
 
 						{#if jellyfinError}
 							<p class="hint error">{jellyfinError}</p>
@@ -2161,22 +2069,7 @@
 							{$_('hdhomerun.detail.port_label')}
 							<input type="number" min="1" max="65535" bind:value={hdhomerunTunerPortInput} />
 						</label>
-						<div class="test-row">
-							<button class="test" disabled={hdhomerunTestingTuner} onclick={testHdhomerunTuner}>
-								{hdhomerunTestingTuner ? $_('common.testing') : $_('common.test_connection')}
-							</button>
-							{#if hdhomerunTunerTestResult}
-								{#if hdhomerunTunerTestResult.ok}
-									<span class="test-result ok"
-										>{$_('network_settings.test_ok', { values: { detail: hdhomerunTunerTestResult.detail } })}</span
-									>
-								{:else}
-									<span class="test-result fail"
-										>{$_('network_settings.test_fail', { values: { error: hdhomerunTunerTestResult.error } })}</span
-									>
-								{/if}
-							{/if}
-						</div>
+						<TestConnectionRow run={() => api.testHDHomeRunTunerConnection(hdhomerunFormSettings())} />
 
 						<h4>
 							{$_('hdhomerun.detail.guide_heading')} <span class="optional">{$_('hdhomerun.detail.optional')}</span>
@@ -2199,22 +2092,7 @@
 							{$_('hdhomerun.detail.port_label')}
 							<input type="number" min="1" max="65535" bind:value={hdhomerunDvrPortInput} />
 						</label>
-						<div class="test-row">
-							<button class="test" disabled={hdhomerunTestingDvr} onclick={testHdhomerunDvr}>
-								{hdhomerunTestingDvr ? $_('common.testing') : $_('common.test_connection')}
-							</button>
-							{#if hdhomerunDvrTestResult}
-								{#if hdhomerunDvrTestResult.ok}
-									<span class="test-result ok"
-										>{$_('network_settings.test_ok', { values: { detail: hdhomerunDvrTestResult.detail } })}</span
-									>
-								{:else}
-									<span class="test-result fail"
-										>{$_('network_settings.test_fail', { values: { error: hdhomerunDvrTestResult.error } })}</span
-									>
-								{/if}
-							{/if}
-						</div>
+						<TestConnectionRow run={() => api.testHDHomeRunDvrConnection(hdhomerunFormSettings())} />
 
 						{#if hdhomerunError}
 							<p class="hint error">{hdhomerunError}</p>
@@ -2240,6 +2118,9 @@
 								Clear bot token
 							</button>
 						{/if}
+						<TestConnectionRow
+							run={() => api.testSettingsConnection('discord', { discord_bot_token: discordTokenInput })}
+						/>
 						<p class="hint">
 							Used by the Discord widget (discord.com/developers/applications). Requires a bot token for a bot invited
 							to your server.
@@ -2271,6 +2152,7 @@
 								Clear API key
 							</button>
 						{/if}
+						<TestConnectionRow run={() => api.testSettingsConnection('tmdb', { tmdb_api_key: tmdbKeyInput })} />
 						<p class="hint">
 							Used by the Movies &amp; Shows widget (themoviedb.org/settings/api). Enter your TMDB v3 API key.
 						</p>
@@ -2283,6 +2165,43 @@
 						{/if}
 						<button class="save" disabled={tmdbSaving} onclick={saveTmdb}>
 							{tmdbSaving ? 'Saving…' : 'Save TMDB'}
+						</button>
+					</section>
+
+					<section>
+						<h3>adsb.lol (Nearby Flights)</h3>
+						<label>
+							API key
+							<input
+								type="password"
+								bind:value={adsbLolKeyInput}
+								placeholder={settings.has_adsb_lol_api_key
+									? 'Set — enter a new value to replace it'
+									: 'Not set (free shared limit)'}
+							/>
+						</label>
+						{#if settings.has_adsb_lol_api_key}
+							<button class="clear" onclick={() => clearKey('adsb_lol_api_key', (m) => (adsbLolError = m))}>
+								Clear API key
+							</button>
+						{/if}
+						<TestConnectionRow
+							run={() => api.testSettingsConnection('adsb_lol', { adsb_lol_api_key: adsbLolKeyInput })}
+						/>
+						<p class="hint">
+							Optional. Used by the Nearby Flights widget. Without a key adsb.lol allows 500 requests a day per home
+							connection, so flights update every few minutes; a free key from adsb.lol/request doubles that. Testing
+							uses one request.
+						</p>
+
+						{#if adsbLolError}
+							<p class="hint error">{adsbLolError}</p>
+						{/if}
+						{#if adsbLolSaved}
+							<p class="hint">Saved.</p>
+						{/if}
+						<button class="save" disabled={adsbLolSaving} onclick={saveAdsbLol}>
+							{adsbLolSaving ? 'Saving…' : 'Save adsb.lol'}
 						</button>
 					</section>
 
@@ -2303,6 +2222,9 @@
 								Clear API key
 							</button>
 						{/if}
+						<TestConnectionRow
+							run={() => api.testSettingsConnection('artificial_analysis', { artificial_analysis_api_key: aaKeyInput })}
+						/>
 						<p class="hint">
 							Used by the Artificial Analysis widget (artificialanalysis.ai/data-api) for AI model
 							coding/intelligence/cost/speed leaderboards. Enter your free-tier API key.
@@ -2991,21 +2913,23 @@
 
 	.settings-grid {
 		display: grid;
-		grid-template-columns: 1fr;
+		/* minmax(0, …) so wide content (long <select> options, URLs) can't
+		   stretch the column past the viewport on phones. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 1.25rem;
 		align-items: stretch;
 	}
 
 	@media (min-width: 700px) {
 		.settings-grid {
-			grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+			grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
 			gap: 1.25rem;
 		}
 	}
 
 	@media (min-width: 1100px) {
 		.settings-grid {
-			grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+			grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
 			gap: 1.5rem;
 		}
 	}
@@ -3052,6 +2976,8 @@
 		padding: 1.25rem;
 		height: 100%;
 		box-sizing: border-box;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	section > .save,
@@ -3115,13 +3041,6 @@
 		color: var(--color-accent);
 	}
 
-	.test-row {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-
-	.test,
 	.secondary {
 		align-self: flex-start;
 		background: none;
@@ -3130,18 +3049,6 @@
 		padding: 0.5rem 1rem;
 		color: var(--color-accent);
 		cursor: pointer;
-	}
-
-	.test-result {
-		font-size: 0.85rem;
-	}
-
-	.test-result.ok {
-		color: var(--color-success);
-	}
-
-	.test-result.fail {
-		color: var(--color-error);
 	}
 
 	.host-list {
@@ -3195,6 +3102,8 @@
 		border: 1px solid var(--color-border);
 		background: var(--color-surface);
 		color: var(--color-text);
+		max-width: 100%;
+		min-width: 0;
 	}
 
 	.clear {
@@ -3244,6 +3153,7 @@
 		display: flex;
 		align-items: center;
 		gap: 1rem;
+		flex-wrap: wrap;
 	}
 
 	.save {
@@ -3257,7 +3167,6 @@
 	}
 
 	.save:disabled,
-	.test:disabled,
 	.secondary:disabled,
 	.danger:disabled {
 		opacity: 0.5;
@@ -3352,7 +3261,7 @@
 
 	.device-rename-form input {
 		flex: 1;
-		min-width: 150px;
+		min-width: min(150px, 100%);
 	}
 
 	.action-link {
@@ -3497,6 +3406,7 @@
 		justify-content: space-between;
 		gap: 1rem;
 		margin-bottom: 0.5rem;
+		flex-wrap: wrap;
 	}
 
 	.help-link {

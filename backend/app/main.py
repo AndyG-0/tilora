@@ -41,6 +41,9 @@ from app.api import (
     jellyfin as jellyfin_api,
 )
 from app.api import (
+    nasa_apod as nasa_apod_api,
+)
+from app.api import (
     network_settings as network_settings_api,
 )
 from app.api import (
@@ -197,6 +200,7 @@ app.include_router(calendar_auth.router)
 app.include_router(icloud_auth.router)
 app.include_router(assistant_api.router)
 app.include_router(jellyfin_api.router)
+app.include_router(nasa_apod_api.router)
 app.include_router(hdhomerun_api.router)
 app.include_router(pihole_api.router)
 app.include_router(asus_router_api.router)

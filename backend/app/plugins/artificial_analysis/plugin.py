@@ -1,5 +1,10 @@
-"""Artificial Analysis plugin: AI language-model leaderboards (coding,
-intelligence, cost, speed) from the free-tier artificialanalysis.ai API.
+"""Artificial Analysis plugin: AI language-model leaderboards (intelligence,
+cost, speed) from the free-tier artificialanalysis.ai API.
+
+Artificial Analysis stopped publishing its Coding and Agentic indexes; the
+API still returns those fields but always as null. "coding" is therefore no
+longer offered, and a widget that saved it is shown the intelligence
+leaderboard instead (ranking on an all-null field produced an empty tile).
 
 The free tier is rate-limited to 100 requests/day and the underlying
 leaderboard data doesn't change meaningfully within a day, so this plugin
@@ -26,6 +31,7 @@ from typing import Any, ClassVar
 from app.config import effective_settings
 from app.integrations import artificial_analysis_client
 from app.plugins.base import Plugin, ToolDef
+from app.plugins.health import code_for_status, error_fields
 from app.storage import db
 
 logger = logging.getLogger(__name__)
@@ -37,34 +43,46 @@ _GLOBAL_FETCH_KEY = "global"
 
 _DAILY_REFRESH = timedelta(hours=24)
 _TILE_ITEM_COUNT = 5
-_ALLOWED_CATEGORIES = ("coding", "intelligence", "cost", "speed")
+_DEFAULT_CATEGORY = "intelligence"
+_ALLOWED_CATEGORIES = ("intelligence", "cost", "speed")
+# Accepted on save so older clients don't get a validation error, but
+# displayed as _DEFAULT_CATEGORY (see module docstring).
+_RETIRED_CATEGORIES = ("coding",)
 
 # (field to sort by, True = descending/"biggest is best")
 _SORT_KEY_BY_CATEGORY: dict[str, tuple[str, bool]] = {
-    "coding": ("coding_index", True),
     "intelligence": ("intelligence_index", True),
     "cost": ("blended_price_per_1m", False),  # ascending: cheapest first
     "speed": ("output_tokens_per_second", True),
 }
 
 
+def _error_keys(fetched: dict[str, Any]) -> dict[str, Any]:
+    return {k: fetched[k] for k in ("error", "error_code", "error_detail") if k in fetched}
+
+
 class ArtificialAnalysisPlugin(Plugin):
     id = "artificial_analysis"
     name = "Artificial Analysis"
     refresh_interval_seconds = 1800
-    default_settings: ClassVar[dict[str, Any]] = {"category": "coding"}
+    default_settings: ClassVar[dict[str, Any]] = {"category": _DEFAULT_CATEGORY}
     default_layout: ClassVar[dict[str, int]] = {"colSpan": 2, "rowSpan": 1}
 
     @property
     def category(self) -> str:
         # Defensive fallback since widget settings have no schema layer
         # (same rationale as MoviesPlugin.categories).
-        raw = self.config["settings"].get("category", "coding")
-        return raw if raw in _ALLOWED_CATEGORIES else "coding"
+        raw = self.config["settings"].get("category", _DEFAULT_CATEGORY)
+        if raw in _ALLOWED_CATEGORIES:
+            return raw
+        logger.debug(
+            "Artificial Analysis widget %s: category %r unavailable, using %s", self.id, raw, _DEFAULT_CATEGORY
+        )
+        return _DEFAULT_CATEGORY
 
     def validate_settings(self, payload: dict[str, Any]) -> None:
         category = payload.get("category")
-        if category is not None and category not in _ALLOWED_CATEGORIES:
+        if category is not None and category not in _ALLOWED_CATEGORIES + _RETIRED_CATEGORIES:
             raise ValueError(f"category must be one of {_ALLOWED_CATEGORIES}")
 
     async def _is_configured(self) -> bool:
@@ -85,8 +103,12 @@ class ArtificialAnalysisPlugin(Plugin):
             # perfectly good data to show.
             logger.warning("Could not persist Artificial Analysis fetch", exc_info=True)
 
-    async def _fetch(self) -> dict[str, Any] | None:
-        """Returns {"models": [...], "fetched_at": iso str, "stale": bool}, or None if never fetched and unavailable."""
+    async def _fetch(self) -> dict[str, Any]:
+        """Returns {"models": [...], "fetched_at": iso str | None, "stale": bool}.
+
+        On an API failure the result also carries the shared error keys
+        (see app.plugins.health), with the last good models if there are any.
+        """
         last = await asyncio.to_thread(db.latest_artificial_analysis_fetch, _GLOBAL_FETCH_KEY)
         if not self._should_refetch(last):
             assert last is not None
@@ -98,9 +120,16 @@ class ArtificialAnalysisPlugin(Plugin):
             )
         except artificial_analysis_client.ArtificialAnalysisError as exc:
             logger.warning("Could not fetch Artificial Analysis leaderboard: %s", exc)
+            code = code_for_status(exc.status)
+            message = {
+                "auth": "Artificial Analysis rejected the API key",
+                "rate_limited": "Artificial Analysis rate limit reached (100 requests/day)",
+                "unreachable": "Could not reach Artificial Analysis",
+            }.get(code, "Artificial Analysis returned an error")
+            errors = error_fields(message, code, str(exc))
             if last is None:
-                return None
-            return {"models": last["models"], "fetched_at": last["fetched_at"], "stale": True}
+                return {"models": [], "fetched_at": None, "stale": False, **errors}
+            return {"models": last["models"], "fetched_at": last["fetched_at"], "stale": True, **errors}
 
         await self._persist(models)
         return {"models": models, "fetched_at": datetime.now(UTC).isoformat(), "stale": False}
@@ -116,8 +145,6 @@ class ArtificialAnalysisPlugin(Plugin):
             return {"configured": False, "category": self.category, "models": []}
 
         fetched = await self._fetch()
-        if fetched is None:
-            return {"configured": True, "category": self.category, "stale": False, "models": []}
 
         return {
             "configured": True,
@@ -125,6 +152,7 @@ class ArtificialAnalysisPlugin(Plugin):
             "stale": fetched["stale"],
             "fetched_at": fetched["fetched_at"],
             "models": self._ranked(fetched["models"], self.category)[:_TILE_ITEM_COUNT],
+            **_error_keys(fetched),
         }
 
     async def get_detail(self) -> dict[str, Any]:
@@ -132,8 +160,6 @@ class ArtificialAnalysisPlugin(Plugin):
             return {"configured": False, "category": self.category, "models": []}
 
         fetched = await self._fetch()
-        if fetched is None:
-            return {"configured": True, "category": self.category, "stale": False, "models": []}
 
         return {
             "configured": True,
@@ -144,6 +170,7 @@ class ArtificialAnalysisPlugin(Plugin):
             # so the detail view can re-sort by any of the four dimensions
             # client-side without a second fetch.
             "models": self._ranked(fetched["models"], self.category),
+            **_error_keys(fetched),
         }
 
     def get_ai_tools(self) -> list[ToolDef]:
@@ -151,13 +178,12 @@ class ArtificialAnalysisPlugin(Plugin):
             if not await self._is_configured():
                 return {"models": [], "configured": False}
             fetched = await self._fetch()
-            if fetched is None:
-                return {"models": [], "configured": True, "as_of": None, "stale": None}
             return {
                 "models": self._ranked(fetched["models"], category)[:limit],
                 "configured": True,
                 "as_of": fetched["fetched_at"],
                 "stale": fetched["stale"],
+                **({"error": fetched["error"]} if fetched.get("error") else {}),
             }
 
         def _limit_param(description: str) -> dict[str, Any]:
@@ -171,9 +197,6 @@ class ArtificialAnalysisPlugin(Plugin):
                 },
             }
 
-        async def get_best_coding_ai_models(limit: int = _TILE_ITEM_COUNT) -> dict[str, Any]:
-            return await leaderboard("coding", limit)
-
         async def get_smartest_ai_models(limit: int = _TILE_ITEM_COUNT) -> dict[str, Any]:
             return await leaderboard("intelligence", limit)
 
@@ -184,13 +207,6 @@ class ArtificialAnalysisPlugin(Plugin):
             return await leaderboard("speed", limit)
 
         return [
-            ToolDef(
-                name="get_best_coding_ai_models",
-                description="Get the AI language models currently ranked best for coding tasks, "
-                "per Artificial Analysis's Coding Index (free-tier leaderboard, updated at most daily).",
-                parameters=_limit_param("How many top models to return (default 5)."),
-                handler=get_best_coding_ai_models,
-            ),
             ToolDef(
                 name="get_smartest_ai_models",
                 description="Get the AI language models currently ranked highest for general intelligence, "

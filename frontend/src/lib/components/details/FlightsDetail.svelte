@@ -1,4 +1,7 @@
 <script lang="ts">
+	import FlightDataCredit from '$lib/components/FlightDataCredit.svelte';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
 	import { page } from '$app/state';
 	import { api, type CityResult } from '$lib/api';
 	import { airlineLogoSrc } from '$lib/airlineLogos';
@@ -71,6 +74,8 @@
 		truncated: boolean;
 		stale?: boolean;
 		fetched_at?: string | null;
+		error?: string;
+		error_code?: string;
 	}
 
 	let { data: initialData }: { data: FlightsDetailData } = $props();
@@ -78,6 +83,8 @@
 	// svelte-ignore state_referenced_locally -- seed local state from the
 	// initial load once; subsequent updates come from selectCity/saveRadius/selectSpeedUnit.
 	let flightsData = $state({ ...initialData, flights: initialData?.flights ?? [] });
+
+	const feedError = $derived(summaryError(flightsData));
 
 	let selectedCallsign = $state<string | null>(null);
 	let rowElements = $state<Record<string, HTMLElement | null>>({});
@@ -269,7 +276,9 @@
 	</p>
 {/if}
 
-{#if !flightsData.flights || flightsData.flights.length === 0}
+{#if (!flightsData.flights || flightsData.flights.length === 0) && feedError}
+	<TileError error={feedError} />
+{:else if !flightsData.flights || flightsData.flights.length === 0}
 	<p class="empty">{$_('flights.detail.empty')}</p>
 {:else}
 	<div class="table">
@@ -389,7 +398,13 @@
 	</div>
 {/if}
 
+<p class="credit-row"><FlightDataCredit linked /></p>
+
 <style>
+	.credit-row {
+		margin: 1rem 0 0;
+	}
+
 	.header {
 		display: flex;
 		align-items: baseline;

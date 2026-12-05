@@ -2,6 +2,8 @@
 	import { pollWidget } from '$lib/polling';
 	import { api, type AsusRouterSummary } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
@@ -26,7 +28,7 @@
 	{:else if !summary.connected}
 		<div class="hint">{$_('common.not_connected')}</div>
 	{:else if summary.error}
-		<div class="hint error">{summary.error}</div>
+		<TileError error={summaryError(summary)!} />
 	{:else}
 		<div class="stats">
 			<div class="wan">
@@ -48,10 +50,6 @@
 
 	.hint {
 		color: var(--color-text-muted);
-	}
-
-	.hint.error {
-		color: var(--color-error);
 	}
 
 	.stats {

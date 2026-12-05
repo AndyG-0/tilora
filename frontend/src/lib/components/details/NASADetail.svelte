@@ -1,9 +1,25 @@
 <script lang="ts">
-	import type { NASAApodDetail } from '$lib/api';
+	import { api, type NASAApodDetail } from '$lib/api';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
 	let { data: apod }: { data: NASAApodDetail } = $props();
+
+	const sourceError = $derived(summaryError(apod));
+	// Our own copy first (it can't go stale), then NASA's display-size and
+	// full-size links. Full size can be a 15 MB PNG, so it's the last resort.
+	const imageCandidates = $derived(
+		[apod.cached_image ? api.nasaApodImageUrl(apod.cached_image) : null, apod.url, apod.hdurl].filter(
+			(url): url is string => !!url,
+		),
+	);
+	// Pictures fetched from the old api.nasa.gov carried an embeddable video
+	// URL; the science.nasa.gov feed gives a still and the page that plays it.
+	const embedVideo = $derived(apod.media_type === 'video' && !apod.page_url && !!apod.url);
+	let failedImages = $state<string[]>([]);
+	const imageSrc = $derived(imageCandidates.find((url) => !failedImages.includes(url)) ?? null);
 </script>
 
 <h1>{apod.title || $_('nasa_apod.detail.default_title')}</h1>
@@ -21,13 +37,23 @@
 				})}
 			</p>
 		{/if}
+		{#if sourceError}
+			<TileError error={sourceError} compact />
+		{/if}
 
-		{#if apod.media_type === 'video' && apod.url}
+		{#if embedVideo}
 			<div class="media video">
 				<iframe src={apod.url} title={apod.apod_title} allowfullscreen></iframe>
 			</div>
-		{:else if apod.url}
-			<img class="media image" src={apod.hdurl || apod.url} alt={apod.apod_title} loading="lazy" decoding="async" />
+		{:else if imageSrc}
+			<img
+				class="media image"
+				src={imageSrc}
+				alt={apod.alt || apod.apod_title}
+				loading="lazy"
+				decoding="async"
+				onerror={() => (failedImages = [...failedImages, imageSrc!])}
+			/>
 		{/if}
 
 		{#if apod.explanation}
@@ -37,7 +63,17 @@
 		{#if apod.copyright}
 			<p class="copyright">© {apod.copyright}</p>
 		{/if}
+
+		{#if apod.page_url}
+			<p class="source">
+				<a href={apod.page_url} target="_blank" rel="noopener noreferrer">
+					{apod.media_type === 'video' ? $_('nasa_apod.detail.watch_video') : $_('nasa_apod.detail.read_more')}
+				</a>
+			</p>
+		{/if}
 	</article>
+{:else if sourceError}
+	<TileError error={sourceError} />
 {:else}
 	<p class="hint">{$_('nasa_apod.detail.unavailable')}</p>
 {/if}
@@ -100,5 +136,9 @@
 
 	.hint {
 		color: var(--color-text-muted);
+	}
+
+	.source {
+		font-size: 0.9rem;
 	}
 </style>

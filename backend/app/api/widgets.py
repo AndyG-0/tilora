@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.auth import get_current_user, require_write_access
 from app.config import list_widget_configs, load_dashboard_config, resolve_tabs
+from app.plugins import health as plugin_health
 from app.plugins.ai_insights.plugin import AIInsightsPlugin
 from app.plugins.base import Plugin, registry
 from app.plugins.naming import display_names
@@ -284,13 +285,24 @@ async def _timed_call(kind: str, plugin: Plugin, call: Any) -> Any:
     start = time.monotonic()
     try:
         result = await call
-    except Exception:
+    except Exception as exc:
         elapsed_ms = (time.monotonic() - start) * 1000
         logger.exception("widget %s %s failed after %.1fms", plugin_label, kind, elapsed_ms)
+        plugin_health.record_failure(plugin.id, f"{kind} failed: {type(exc).__name__}: {exc}", "upstream_error")
         raise
     elapsed_ms = (time.monotonic() - start) * 1000
     logger.debug("widget %s %s took %.1fms", plugin_label, kind, elapsed_ms)
-    return result
+    if isinstance(result, dict) and result.get("error"):
+        logger.warning(
+            "widget %s %s reported error (%s): %s",
+            plugin_label,
+            kind,
+            result.get("error_code"),
+            result.get("error_detail") or result.get("error"),
+        )
+    # Records health and strips the admin-only ``error_detail`` key before
+    # the result is cached or sent to the client.
+    return plugin_health.record_result(plugin.id, result)
 
 
 def _cache_key(kind: str, plugin: Plugin, user: dict[str, Any], locale: str) -> str:

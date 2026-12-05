@@ -6,11 +6,18 @@ import pytest
 
 from app import auth, config, crypto
 from app.integrations import asus_router_client
+from app.plugins import health as plugin_health
 from app.plugins.base import registry
 from app.scheduler import scheduler
 from app.storage import db
 from app.storage.cache import cache
 from tests.schema_v0_17_0 import V0_17_0_SCHEMA
+
+
+@pytest.fixture(autouse=True)
+def _isolated_nasa_image_dir(tmp_path, monkeypatch):
+    """Keep the NASA plugin's picture copies out of the real backend dir."""
+    monkeypatch.setattr(config, "NASA_APOD_IMAGE_DIR", tmp_path / "nasa_apod_images")
 
 
 @pytest.fixture(autouse=True)
@@ -24,6 +31,7 @@ def _reset_shared_state():
     auth._failed_attempts.clear()
     scheduler.remove_all_jobs()
     asus_router_client._ssh_connections.clear()
+    plugin_health.reset()
     yield
     registry._plugins.clear()
     cache._store.clear()

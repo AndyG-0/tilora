@@ -2,6 +2,8 @@
 	import { pollWidget } from '$lib/polling';
 	import { api, type PiholeSummary } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
@@ -27,7 +29,7 @@
 		<div class="status">{$_('common.not_connected')}</div>
 	{:else if summary.error}
 		<div class="title">Pi-hole</div>
-		<div class="status error">{summary.error}</div>
+		<TileError error={summaryError(summary)!} />
 	{:else}
 		<div class="header">
 			<div class="title">Pi-hole</div>
@@ -83,9 +85,5 @@
 
 	.status {
 		color: var(--color-text-muted);
-	}
-
-	.status.error {
-		color: var(--color-error);
 	}
 </style>

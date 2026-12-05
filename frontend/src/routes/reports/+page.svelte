@@ -10,7 +10,7 @@
 		type WidgetLayout,
 	} from '$lib/api';
 	import { user } from '$lib/stores/user';
-	import { _ } from 'svelte-i18n';
+	import { _, locale } from 'svelte-i18n';
 
 	const TYPE_ICONS: Record<string, string> = {
 		weather: '☀️',
@@ -310,6 +310,17 @@
 			addSaving = false;
 		}
 	}
+
+	// Health timestamps are epoch seconds from the backend.
+	function timeAgo(epochSeconds: number): string {
+		const seconds = Math.round(epochSeconds - Date.now() / 1000);
+		const fmt = new Intl.RelativeTimeFormat($locale ?? undefined, { numeric: 'auto' });
+		const abs = Math.abs(seconds);
+		if (abs < 60) return fmt.format(seconds, 'second');
+		if (abs < 3600) return fmt.format(Math.round(seconds / 60), 'minute');
+		if (abs < 86400) return fmt.format(Math.round(seconds / 3600), 'hour');
+		return fmt.format(Math.round(seconds / 86400), 'day');
+	}
 </script>
 
 <svelte:head>
@@ -497,6 +508,28 @@
 										</span>
 									{/if}
 								</div>
+
+								{#if tile.health}
+									<div class="health-row" class:failing={tile.health.status === 'error'}>
+										<span class="meta-label">{$_('reports.health_label')}</span>
+										<span class="health-dot" aria-hidden="true"></span>
+										<strong>
+											{tile.health.status === 'ok' ? $_('reports.health_ok') : $_('reports.health_error')}
+										</strong>
+										{#if tile.health.status === 'error'}
+											<span class="health-meta">
+												· {$_('reports.health_failures', { values: { count: tile.health.consecutive_failures } })}
+												{#if tile.health.last_error_at}· {timeAgo(tile.health.last_error_at)}{/if}
+												{#if tile.health.last_ok_at}
+													· {$_('reports.health_last_ok', { values: { when: timeAgo(tile.health.last_ok_at) } })}
+												{/if}
+											</span>
+											{#if tile.health.last_error}
+												<code class="health-error">{tile.health.last_error}</code>
+											{/if}
+										{/if}
+									</div>
+								{/if}
 
 								<!-- Database Statistics & Details -->
 								<div class="db-details-grid">
@@ -1122,6 +1155,43 @@
 		font-size: 0.825rem;
 		color: var(--color-text-muted);
 		align-items: center;
+	}
+
+	.health-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.85rem;
+		margin-top: 0.4rem;
+		min-width: 0;
+	}
+
+	.health-dot {
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--color-success, #22c55e);
+	}
+
+	.health-row.failing .health-dot {
+		background: var(--color-error);
+	}
+
+	.health-row.failing strong {
+		color: var(--color-error);
+	}
+
+	.health-meta {
+		color: var(--color-text-muted);
+	}
+
+	.health-error {
+		flex-basis: 100%;
+		font-size: 0.8rem;
+		color: var(--color-text-muted);
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 	}
 
 	.meta-item {
