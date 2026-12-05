@@ -93,6 +93,7 @@ nav:
           - Date: user-guide/widgets/date.md
           - Discord: user-guide/widgets/discord.md
           - Flights (ADS-B / OpenSky): user-guide/widgets/flights.md
+          - EPIC Earth: user-guide/widgets/epic-earth.md
           - Game 2048: user-guide/widgets/game2048.md
           - Goodreads: user-guide/widgets/goodreads.md
           - HDHomeRun Live TV: user-guide/widgets/hdhomerun.md
@@ -107,6 +108,7 @@ nav:
           - RSS News: user-guide/widgets/rss.md
           - Shopping List: user-guide/widgets/shopping.md
           - Speedtest: user-guide/widgets/speedtest.md
+          - Space Watch: user-guide/widgets/space-watch.md
           - Sports Scores: user-guide/widgets/sports.md
           - Steam: user-guide/widgets/steam.md
           - Synology NAS: user-guide/widgets/synology.md

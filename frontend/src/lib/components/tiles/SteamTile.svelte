@@ -2,6 +2,8 @@
 	import { pollWidget } from '$lib/polling';
 	import { api, type SteamSummary } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
@@ -28,7 +30,7 @@
 	{:else if !summary.configured}
 		<div class="hint">{$_('common.not_configured')}</div>
 	{:else if summary.error}
-		<div class="hint error">{summary.error}</div>
+		<TileError error={summaryError(summary)!} />
 	{:else if !summary.player}
 		<div class="hint">{$_('common.no_data')}</div>
 	{:else}
@@ -45,8 +47,8 @@
 		</div>
 		{#if summary.recent_games.length > 0}
 			<ul class="recent">
-				{#each summary.recent_games.slice(0, 2) as game (game.appid)}
-					<li>{game.name}</li>
+				{#each summary.recent_games.slice(0, 3) as game, index (game.appid)}
+					<li class:tile-more-h={index >= 2}>{game.name}</li>
 				{/each}
 			</ul>
 		{/if}
@@ -66,10 +68,6 @@
 
 	.hint {
 		color: var(--color-text-muted);
-	}
-
-	.hint.error {
-		color: var(--color-error);
 	}
 
 	.player {

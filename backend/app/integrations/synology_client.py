@@ -232,24 +232,85 @@ async def test_connection(settings: dict[str, Any], widget_id: str) -> str:
     return data.get("model") or "Synology NAS"
 
 
-async def get_storage(settings: dict[str, Any], widget_id: str) -> list[dict[str, Any]]:
+def _int(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _float_or_none(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _map_volume(volume: dict[str, Any]) -> dict[str, Any]:
+    size = volume.get("size") or {}
+    total = _int(size.get("total"))
+    used = _int(size.get("used"))
+    return {
+        "name": volume.get("desc") or volume.get("id") or "Volume",
+        "total_bytes": total,
+        "used_bytes": used,
+        "used_percent": round((used / total) * 100, 1) if total else 0,
+        "status": volume.get("status") or "unknown",
+    }
+
+
+def _map_disk(disk: dict[str, Any]) -> dict[str, Any]:
+    temp = disk.get("temp")
+    return {
+        "name": disk.get("longName") or disk.get("name") or disk.get("id") or "Disk",
+        "model": (disk.get("model") or "").strip() or None,
+        "status": disk.get("status") or "unknown",
+        "smart_status": disk.get("smart_status") or None,
+        "temperature_celsius": temp if isinstance(temp, (int, float)) and temp > 0 else None,
+        "size_bytes": _int(disk.get("size_total")),
+    }
+
+
+def _map_pool(pool: dict[str, Any]) -> dict[str, Any]:
+    raid = pool.get("device_type") or pool.get("raidType") or None
+    return {
+        "name": pool.get("desc") or pool.get("id") or "Storage pool",
+        "raid_type": raid,
+        "status": pool.get("status") or "unknown",
+    }
+
+
+async def get_storage_overview(settings: dict[str, Any], widget_id: str) -> dict[str, list[dict[str, Any]]]:
+    """Volumes plus the disks and storage pools from the same load_info call."""
     data = await _request("SYNO.Storage.CGI.Storage", "load_info", version=1, settings=settings, widget_id=widget_id)
-    volumes = data.get("volumes") or []
-    result = []
-    for volume in volumes:
-        size = volume.get("size") or {}
-        total = int(size.get("total", 0))
-        used = int(size.get("used", 0))
-        result.append(
-            {
-                "name": volume.get("desc") or volume.get("id") or "Volume",
-                "total_bytes": total,
-                "used_bytes": used,
-                "used_percent": round((used / total) * 100, 1) if total else 0,
-                "status": volume.get("status") or "unknown",
-            }
-        )
-    return result
+    return {
+        "volumes": [_map_volume(v) for v in data.get("volumes") or []],
+        "disks": [_map_disk(d) for d in data.get("disks") or []],
+        "pools": [_map_pool(p) for p in data.get("storagePools") or []],
+    }
+
+
+async def get_storage(settings: dict[str, Any], widget_id: str) -> list[dict[str, Any]]:
+    return (await get_storage_overview(settings, widget_id))["volumes"]
+
+
+async def get_utilization(settings: dict[str, Any], widget_id: str) -> dict[str, Any]:
+    """Live CPU %, memory % and total network rates (bytes/s)."""
+    data = await _request("SYNO.Core.System.Utilization", "get", version=1, settings=settings, widget_id=widget_id)
+    cpu = data.get("cpu") or {}
+    loads = [_float_or_none(cpu.get(k)) for k in ("user_load", "system_load", "other_load")]
+    known_loads = [v for v in loads if v is not None]
+    memory = data.get("memory") or {}
+    networks = data.get("network") or []
+    total = next((n for n in networks if n.get("device") == "total"), None)
+    if total is None and networks:
+        total = {"rx": sum(_int(n.get("rx")) for n in networks), "tx": sum(_int(n.get("tx")) for n in networks)}
+    return {
+        "cpu_percent": round(sum(known_loads), 1) if known_loads else None,
+        "mem_percent": _float_or_none(memory.get("real_usage")),
+        "net_rx_bps": _int(total.get("rx")) if total else None,
+        "net_tx_bps": _int(total.get("tx")) if total else None,
+    }
 
 
 async def get_system_info(settings: dict[str, Any], widget_id: str) -> dict[str, Any]:

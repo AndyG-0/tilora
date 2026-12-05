@@ -66,3 +66,27 @@ button,
 	pointer-events: none;
 	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
+
+/* Size-aware tile extras. TileCard is a `tile` size container, so tiles wrap
+   optional sections in these classes to fill out larger tiles while staying
+   compact at 1×1. Hidden only when the container is too small, so a section
+   keeps its own display (flex/grid) when shown, and renders normally outside
+   a tile (detail pages, tests). Thresholds are on the card's content box: one
+   12rem grid row is ~9.5rem tall, two are ~22rem. */
+@container tile not (min-width: 22rem) {
+	.tile-more-w {
+		display: none !important;
+	}
+}
+
+@container tile not (min-height: 16rem) {
+	.tile-more-h {
+		display: none !important;
+	}
+}
+
+@container tile not ((min-width: 22rem) and (min-height: 16rem)) {
+	.tile-more-wh {
+		display: none !important;
+	}
+}

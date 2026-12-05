@@ -54,6 +54,8 @@ async def test_get_summary_when_connected():
     assert summary["queries_today"] == 1000
     assert summary["blocked_today"] == 250
     assert summary["percent_blocked"] == 25.0
+    assert summary["active_clients"] == 4
+    assert summary["domains_blocked"] == 999999
 
 
 @respx.mock

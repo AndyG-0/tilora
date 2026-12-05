@@ -29,3 +29,16 @@ Configure host and credentials under **Settings → Admin settings → Jellyfin*
     auth_mode: api_key # "api_key" or "password"
     library_ids: [] # Optional: limit to specific library folders
 ```
+
+---
+
+## Troubleshooting
+
+Use **Settings → Admin settings → Jellyfin → Test connection** to check the host and credentials; it reports the server's name and version, or why it failed.
+
+If something goes wrong after setup, the tile shows the reason in place of "Nothing to show yet":
+
+- **Sign-in or API key rejected**: the API key was revoked, or the username/password changed. Create a new key under **Jellyfin Dashboard → API Keys**.
+- **Can't reach the service**: check the host, port and HTTPS setting.
+
+Tilora authenticates with the standard `Authorization: MediaBrowser … Token="…"` header, so it keeps working on Jellyfin 10.11+ servers that have the legacy `X-Emby-Token` header turned off (the default from Jellyfin 12). Admins can see the full error on the **Reports** page.

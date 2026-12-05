@@ -1,10 +1,13 @@
 <script lang="ts">
+	import FlightDataCredit from '$lib/components/FlightDataCredit.svelte';
 	import { pollWidget } from '$lib/polling';
 	import { api } from '$lib/api';
 	import { formatAircraftTooltip, formatAirlineTooltip } from '$lib/aircraftTypes';
 	import TileCard from '$lib/components/TileCard.svelte';
 	import LedText from '$lib/components/LedText.svelte';
 	import AircraftIcon from '$lib/components/AircraftIcon.svelte';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
 	import { _ } from 'svelte-i18n';
 
 	interface AirportRef {
@@ -35,6 +38,8 @@
 		flights: FlightItem[];
 		truncated: boolean;
 		stale?: boolean;
+		error?: string;
+		error_code?: string;
 	}
 
 	const LED_COLOR = '#ff8a00';
@@ -42,12 +47,17 @@
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 
 	let summary = $state<FlightsSummary | null>(null);
+	let loadError = $state<TileErrorInfo | null>(null);
+	const feedError = $derived(summaryError(summary));
 
 	async function refresh() {
 		try {
 			summary = await api.widgetSummary<FlightsSummary>(widgetId);
-		} catch {
-			// keep showing the last known value on a failed poll
+			loadError = null;
+		} catch (err) {
+			// keep showing the last known value on a failed poll; only say
+			// something when there's nothing to show at all
+			if (!summary) loadError = fetchFailure(err);
 		}
 	}
 
@@ -63,14 +73,18 @@
 		{#if summary}
 			<div class="header">
 				<LedText text={summary.location_name.toUpperCase()} color={LED_COLOR} weight={700} />
-				<span class="count">
-					{summary.count > 0
-						? $_('flights.tile.count', { values: { count: summary.count } })
-						: $_('flights.tile.empty')}
-				</span>
+				{#if summary.count > 0 || !feedError}
+					<span class="count">
+						{summary.count > 0
+							? $_('flights.tile.count', { values: { count: summary.count } })
+							: $_('flights.tile.empty')}
+					</span>
+				{/if}
 			</div>
 			{#if summary.stale}
-				<div class="stale-badge">{$_('flights.tile.stale_badge')}</div>
+				<div class="stale-badge" title={feedError?.message ?? undefined}>{$_('flights.tile.stale_badge')}</div>
+			{:else if feedError && summary.count === 0}
+				<TileError error={feedError} />
 			{/if}
 			<ul class="rows">
 				{#each summary.flights as flight (flight.hex ?? flight.callsign)}
@@ -117,6 +131,9 @@
 					{$_('flights.tile.truncated', { values: { shown: summary.flights.length, total: summary.count } })}
 				</div>
 			{/if}
+			<div class="credit-row"><FlightDataCredit /></div>
+		{:else if loadError}
+			<TileError error={loadError} />
 		{:else}
 			<div class="count">{$_('flights.tile.loading')}</div>
 		{/if}
@@ -124,6 +141,12 @@
 </TileCard>
 
 <style>
+	.credit-row {
+		margin-top: auto;
+		text-align: right;
+		line-height: 1;
+	}
+
 	.board {
 		margin: -1.25rem;
 		padding: 1.25rem;

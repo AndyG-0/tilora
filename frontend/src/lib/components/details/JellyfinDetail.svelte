@@ -48,8 +48,11 @@
 		itemsError = null;
 		try {
 			items = await api.jellyfinChildren(widgetId, path.at(-1)?.id);
-		} catch {
-			itemsError = get(_)('jellyfin.detail.load_items_error');
+		} catch (err) {
+			// Include the server's reason (e.g. "Jellyfin rejected the API key
+			// (HTTP 401)") so the cause is visible without digging into logs.
+			const reason = err instanceof Error && err.message ? ` ${err.message}` : '';
+			itemsError = get(_)('jellyfin.detail.load_items_error') + reason;
 			items = [];
 		} finally {
 			itemsLoading = false;
@@ -144,7 +147,7 @@
 			{#each items as item (item.id)}
 				<button class="movie" onclick={() => openItem(item)}>
 					{#if item.has_poster}
-						<img class="poster" src={api.jellyfinImageUrl(widgetId, item.id)} alt={item.name} />
+						<img class="poster" src={api.jellyfinImageUrl(widgetId, item.poster_item_id ?? item.id)} alt={item.name} />
 					{:else}
 						<div class="poster placeholder"></div>
 					{/if}

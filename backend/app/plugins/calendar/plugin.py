@@ -27,7 +27,7 @@ from app.plugins.base import Plugin, ToolDef
 
 _EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events"
 _MICROSOFT_EVENTS_URL = "https://graph.microsoft.com/v1.0/me/calendarView"
-_SUMMARY_EVENT_COUNT = 5
+_SUMMARY_EVENT_COUNT = 10
 
 
 def _event_is_today(event: dict[str, Any], tz: ZoneInfo) -> bool:

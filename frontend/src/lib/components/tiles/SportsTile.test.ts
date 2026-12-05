@@ -172,6 +172,48 @@ describe('SportsTile', () => {
 		render(SportsTile, { props: { widgetId: 'sports', refreshIntervalSeconds: 60 } });
 
 		expect(await screen.findByText('Live — Q3 4:12')).toBeInTheDocument();
+		// Dallas is away, so its own score leads.
+		expect(screen.getByText('14–10')).toHaveClass('live');
+	});
+
+	it('shows the final score and status for finished games', async () => {
+		widgetSummary.mockResolvedValue({
+			configured: true,
+			todays_games: [
+				makeGame({ state: 'post', completed: true, status_detail: 'Final', home_score: '20', away_score: '17' }),
+			],
+			trending: [
+				makeTrendingGame({
+					state: 'post',
+					completed: true,
+					status_detail: 'Final/OT',
+					home_score: '31',
+					away_score: '28',
+				}),
+			],
+			upcoming_games: [],
+		});
+
+		render(SportsTile, { props: { widgetId: 'sports', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('17–20')).not.toHaveClass('live');
+		expect(screen.getByText('Final')).toBeInTheDocument();
+		expect(screen.getByText('28–31')).toBeInTheDocument();
+		expect(screen.getByText('Final/OT')).toBeInTheDocument();
+	});
+
+	it('shows no score before kickoff', async () => {
+		widgetSummary.mockResolvedValue({
+			configured: true,
+			todays_games: [makeGame({ home_score: '0', away_score: '0' })],
+			trending: [],
+			upcoming_games: [],
+		});
+
+		render(SportsTile, { props: { widgetId: 'sports', refreshIntervalSeconds: 60 } });
+
+		await screen.findByText('NFL');
+		expect(screen.queryByText('0–0')).not.toBeInTheDocument();
 	});
 
 	it('renders today, top, and upcoming sections in that order with labels when all three have content', async () => {

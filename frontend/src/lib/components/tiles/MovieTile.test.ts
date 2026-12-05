@@ -75,4 +75,18 @@ describe('MovieTile', () => {
 
 		expect(await screen.findByText(/No data yet/)).toBeInTheDocument();
 	});
+
+	it('badges each poster with its rating', async () => {
+		widgetSummary.mockResolvedValue({
+			popular_movies: [
+				{ id: 1, title: 'Rated', poster_url: 'https://example.com/a.jpg', rating: 7.83 },
+				{ id: 2, title: 'Unrated', poster_url: 'https://example.com/b.jpg', rating: null },
+			],
+		});
+
+		render(MovieTile, { props: { widgetId: 'movies', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('★ 7.8')).toBeInTheDocument();
+		expect(screen.getAllByText(/^★/)).toHaveLength(1);
+	});
 });

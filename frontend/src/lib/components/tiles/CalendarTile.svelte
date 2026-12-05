@@ -43,6 +43,9 @@
 	}
 
 	pollWidget(refresh, refreshIntervalSeconds * 1000);
+
+	// A 1-row tile fits about five events; taller tiles show the rest.
+	const COMPACT_COUNT = 5;
 </script>
 
 <TileCard {widgetId}>
@@ -55,11 +58,14 @@
 		<div class="empty">{$_('common.not_connected')}</div>
 	{:else if summary.events.length}
 		<ul class="events">
-			{#each summary.events as event (event.id + event.start)}
-				<li>
+			{#each summary.events as event, index (event.id + event.start)}
+				<li class:tile-more-h={index >= COMPACT_COUNT}>
 					<span class="dot" style:background={event.color ?? 'transparent'}></span>
 					<span class="time">{formatEventTime(event)}</span>
 					<span class="event-title">{event.title}</span>
+					{#if event.location}
+						<span class="location tile-more-w">{event.location}</span>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -69,6 +75,17 @@
 </TileCard>
 
 <style>
+	.location {
+		margin-left: auto;
+		max-width: 40%;
+		flex-shrink: 1;
+		color: var(--color-text-muted);
+		font-size: 0.75rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	.title {
 		font-size: 1rem;
 		font-weight: 600;

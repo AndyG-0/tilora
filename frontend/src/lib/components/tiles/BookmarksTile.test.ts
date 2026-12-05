@@ -34,6 +34,21 @@ describe('BookmarksTile', () => {
 		expect(screen.getByText('Links')).toBeInTheDocument();
 	});
 
+	it('shows a link added twice instead of crashing', async () => {
+		widgetSummary.mockResolvedValue({
+			title: 'Links',
+			bookmarks: [
+				{ name: 'Wiki', url: 'https://wikipedia.org' },
+				{ name: 'Wiki again', url: 'https://wikipedia.org' },
+			],
+		});
+
+		render(BookmarksTile, { props: { widgetId: 'bookmarks', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('Wiki')).toBeInTheDocument();
+		expect(screen.getByText('Wiki again')).toBeInTheDocument();
+	});
+
 	it('falls back to "Bookmarks" when no title is set', async () => {
 		widgetSummary.mockResolvedValue({
 			bookmarks: [{ name: 'GitHub', url: 'https://github.com' }],

@@ -255,4 +255,31 @@ describe('FlightsTile', () => {
 		await screen.findByText('No aircraft nearby');
 		expect(screen.queryByText('Cached')).not.toBeInTheDocument();
 	});
+
+	it('explains a rate-limited feed instead of "No aircraft nearby"', async () => {
+		widgetSummary.mockResolvedValue({
+			location_name: 'Fort Worth, TX',
+			radius_nm: 15,
+			count: 0,
+			truncated: false,
+			flights: [],
+			error: 'Rate limited by adsb.lol, retrying in 5 min',
+			error_code: 'rate_limited',
+		});
+
+		render(FlightsTile, { props: { widgetId: 'flights', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('Rate limited by adsb.lol, retrying in 5 min')).toBeInTheDocument();
+		expect(screen.getByText(/Rate limited by the service/)).toBeInTheDocument();
+		expect(screen.queryByText('No aircraft nearby')).not.toBeInTheDocument();
+	});
+
+	it('shows a load error instead of loading forever when the first fetch fails', async () => {
+		widgetSummary.mockRejectedValue(new TypeError('Failed to fetch'));
+
+		render(FlightsTile, { props: { widgetId: 'flights', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+		expect(screen.queryByText(/Loading/)).not.toBeInTheDocument();
+	});
 });

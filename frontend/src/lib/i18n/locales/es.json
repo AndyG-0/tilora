@@ -207,11 +207,20 @@
 		"edit_settings": "Editar configuración",
 		"saved": "Guardado.",
 		"back": "← Atrás",
-		"dismiss": "Descartar"
+		"dismiss": "Descartar",
+		"tile_error": {
+			"unreachable": "No se puede conectar con el servicio",
+			"auth": "Inicio de sesión o clave de API rechazados",
+			"rate_limited": "Límite de solicitudes alcanzado, se reintentará pronto",
+			"upstream_error": "El servicio devolvió un error",
+			"misconfigured": "La configuración de la conexión está incompleta",
+			"load_failed": "No se pudo cargar este mosaico"
+		}
 	},
 	"weather": {
 		"tile": {
-			"loading": "Cargando el clima…"
+			"loading": "Cargando el clima…",
+			"high_low": "Máx {high}° · Mín {low}°"
 		},
 		"detail": {
 			"change_city": "Cambiar ciudad",
@@ -272,6 +281,7 @@
 		}
 	},
 	"flights": {
+		"credit": "Datos: {source} ({license})",
 		"tile": {
 			"loading": "Cargando vuelos…",
 			"count": "{count} cerca",
@@ -402,7 +412,8 @@
 	"speedtest": {
 		"tile": {
 			"loading": "Cargando velocidad…",
-			"no_results": "Sin resultados aún"
+			"no_results": "Sin resultados aún",
+			"trend": "Tendencia de descarga"
 		},
 		"detail": {
 			"run_now": "Medir ahora",
@@ -428,7 +439,9 @@
 		"detail": {
 			"default_title": "Foto astronómica del día",
 			"unavailable": "La foto del día no está disponible en este momento.",
-			"stale_notice": "No se pudo cargar la foto de hoy; se muestra la del {date}."
+			"stale_notice": "No se pudo cargar la foto de hoy; se muestra la del {date}.",
+			"watch_video": "Ver el vídeo en science.nasa.gov",
+			"read_more": "Más información en science.nasa.gov"
 		}
 	},
 	"artificial_analysis": {
@@ -507,7 +520,10 @@
 			"loading": "Cargando Pi-hole…",
 			"enabled": "● Activado",
 			"paused": "⏸ Pausado",
-			"blocked_summary": "{blocked} / {queries} bloqueadas"
+			"blocked_summary": "{blocked} / {queries} bloqueadas",
+			"paused_for": "⏸ En pausa · {time}",
+			"clients": "{count} clientes activos",
+			"blocklist": "{count} dominios en la lista de bloqueo"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -542,7 +558,11 @@
 			"loading": "Cargando estadísticas del sistema…",
 			"cpu": "CPU",
 			"ram": "RAM",
-			"disk": "Disco"
+			"disk": "Disco",
+			"used_of": "{used} / {total} GB",
+			"cores": "{count} núcleos",
+			"load": "Carga {load}",
+			"uptime": "Activo {uptime}"
 		},
 		"detail": {
 			"cpu_label": "CPU ({count} núcleos)",
@@ -579,7 +599,13 @@
 	},
 	"synology": {
 		"tile": {
-			"no_volumes": "No se encontraron volúmenes"
+			"no_volumes": "No se encontraron volúmenes",
+			"disks": "Discos {ok}/{count} OK",
+			"disk_temp": "{temp} °C máx.",
+			"cpu": "CPU",
+			"ram": "RAM",
+			"net": "Red",
+			"uptime": "Activo {uptime}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -600,7 +626,12 @@
 		"tile": {
 			"wan_up": "WAN activa",
 			"wan_down": "WAN caída",
-			"clients": "{count} conectados"
+			"clients": "{count} conectados",
+			"wired": "Cable",
+			"other_band": "Otros",
+			"load": "Carga {load}",
+			"ram": "RAM {percent} %",
+			"uptime": "Activo {uptime}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -763,13 +794,17 @@
 			"unknown_release_date": "Fecha de estreno desconocida",
 			"streaming_in": "Disponible en streaming en {region} en:",
 			"not_streaming_in": "No disponible actualmente en streaming en {region}"
+		},
+		"tile": {
+			"rating": "Valoración de TMDB"
 		}
 	},
 	"bf6": {
 		"tile": {
 			"players_label": "jugadores",
 			"mode_on_map": "{mode} en {map}",
-			"win_percent": "{percent} de victorias"
+			"win_percent": "{percent} de victorias",
+			"kpm": "KPM"
 		},
 		"detail": {
 			"server_name_label": "Nombre del servidor",
@@ -801,7 +836,11 @@
 		"tile": {
 			"loading": "Cargando qBittorrent…",
 			"torrent_count": "{count} torrents",
-			"status": "{downloading} descargando · {seeding} sembrando"
+			"status": "{downloading} descargando · {seeding} sembrando",
+			"free_space": "{size} libres",
+			"firewalled": "Tras cortafuegos",
+			"disconnected": "Desconectado",
+			"eta": "Quedan {eta}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -973,7 +1012,8 @@
 		"tile": {
 			"recording_badge": "● Grabando",
 			"channel_count": "{count} canales",
-			"guide_unavailable": "Guía no disponible — mostrando solo la lista de canales"
+			"guide_unavailable": "Guía no disponible — mostrando solo la lista de canales",
+			"tuners_in_use": "{used}/{total} sintonizadores en uso"
 		},
 		"detail": {
 			"tuner_heading": "Sintonizador",
@@ -1268,7 +1308,33 @@
 		"add_cancel": "Cancelar",
 		"add_confirm": "Añadir mosaico",
 		"add_saving": "Añadiendo…",
-		"add_error": "No se pudo añadir el mosaico."
+		"add_error": "No se pudo añadir el mosaico.",
+		"health_label": "Estado:",
+		"health_ok": "Correcto",
+		"health_error": "Con errores",
+		"health_last_ok": "último éxito {when}",
+		"health_failures": "{count, plural, one {# fallo seguido} other {# fallos seguidos}}",
+		"duplicates": {
+			"summary": "Duplicados",
+			"summary_hint": "Grupos de mosaicos que parecen duplicados: haz clic para mostrar solo esos",
+			"group_toggle": "Agrupar duplicados",
+			"group_aria": "Mosaicos {type} duplicados",
+			"exact_badge": "Duplicados exactos · {count}",
+			"likely_badge": "Posibles duplicados · {count}",
+			"exact_hint": "Mismo tipo, misma configuración, misma pestaña.",
+			"likely_hint": "Mismo nombre o misma configuración en otra pestaña: revisa antes de eliminar.",
+			"remove_action": "Eliminar duplicados",
+			"modal_title": "Eliminar mosaicos duplicados",
+			"modal_hint": "Estos mosaicos muestran exactamente lo mismo. Elige cuál conservar; los demás se eliminan.",
+			"keep_legend": "Mosaico a conservar",
+			"suggested": "sugerido",
+			"outcome_keep": "Conservar",
+			"outcome_delete": "Eliminar",
+			"outcome_hide": "Ocultar",
+			"hide_note": "Los mosaicos integrados y compartidos no se pueden eliminar: se ocultan de tu panel.",
+			"confirm": "Eliminar {count}",
+			"some_forbidden": "No se pudieron eliminar {count} mosaico(s) por falta de permisos."
+		}
 	},
 	"pwa": {
 		"update_available": "Hay una nueva versión de Tilora disponible.",
@@ -1281,5 +1347,61 @@
 		"ios_install_hint": "Para instalar en iOS / iPadOS: toca el botón Compartir en Safari y elige 'Añadir a pantalla de inicio'.",
 		"desktop_install_hint": "Para instalar en escritorio: haz clic en el icono de instalación en la barra de direcciones de tu navegador.",
 		"offline_status": "Actualmente estás sin conexión. Mostrando panel en caché."
+	},
+	"space_watch": {
+		"tile": {
+			"title": "Vigilancia espacial",
+			"asteroids_heading": "Asteroides más cercanos · {count} esta semana",
+			"hazardous_count": "{count} potencialmente peligrosos",
+			"no_asteroids": "Ningún asteroide pasa cerca esta semana",
+			"asteroids_unavailable": "Datos de asteroides no disponibles",
+			"weather_unavailable": "Clima espacial no disponible",
+			"strongest_flare": "Mayor fulguración",
+			"cmes": "EMC",
+			"max_kp": "Kp máx.",
+			"storm": "Tormenta {scale}",
+			"quiet": "Tranquilo",
+			"active": "Activo",
+			"kp_hint": "Actividad geomagnética esta semana (índice Kp, escala G de NOAA)"
+		},
+		"radar": {
+			"moon": "Luna",
+			"label": "{count} asteroides según su distancia a la Tierra",
+			"caption": "Distancia a escala (log) · dirección no representada"
+		},
+		"detail": {
+			"asteroids_heading": "Asteroides que pasan cerca de la Tierra en los próximos 7 días",
+			"name": "Nombre",
+			"closest_approach": "Máxima aproximación",
+			"distance_ld": "Distancia (DL)",
+			"distance_km": "Distancia (km)",
+			"speed": "Velocidad",
+			"size": "Tamaño",
+			"hazardous": "Peligroso",
+			"hazardous_hint": "1 DL (distancia lunar) es la distancia a la Luna, unos 384.400 km. «Potencialmente peligroso» es la etiqueta de la NASA para asteroides grandes cuya órbita se acerca a la de la Tierra; no significa que se espere un impacto.",
+			"weather_heading": "Clima espacial, últimos {days} días",
+			"quiet_week": "Una semana tranquila: sin fulguraciones fuertes ni tormentas geomagnéticas.",
+			"active_week": "Una semana activa: se registraron fulguraciones fuertes o tormentas geomagnéticas.",
+			"flares": "Fulguraciones solares",
+			"cmes": "Eyecciones de masa coronal",
+			"storms": "Tormentas geomagnéticas",
+			"none": "Ninguna registrada.",
+			"notifications": "Avisos de clima espacial de la NASA"
+		}
+	},
+	"epic_earth": {
+		"tile": {
+			"title": "Tierra EPIC",
+			"alt": "La cara iluminada de la Tierra, fotografiada por la cámara EPIC de la NASA",
+			"centered_on": "centro {lat}°, {lon}°",
+			"no_images": "Aún no hay imágenes de EPIC"
+		},
+		"detail": {
+			"play": "Reproducir",
+			"pause": "Pausa",
+			"scrub": "Elegir una imagen",
+			"about": "Tomada por la cámara EPIC de la NASA a bordo de la sonda DSCOVR, a unos 1,5 millones de km de la Tierra.",
+			"full_image": "Abrir imagen completa"
+		}
 	}
 }

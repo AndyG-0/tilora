@@ -3,11 +3,12 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.auth import get_current_admin
 from app.config import APP_SETTINGS_KEYS, EFFECTIVE_SETTINGS_CACHE_KEY, SECRET_APP_SETTINGS_KEYS, effective_settings
+from app.integrations import settings_checks
 from app.storage.cache import cache
 from app.storage.db import save_app_settings
 
@@ -60,6 +61,8 @@ class UpdateSettingsRequest(BaseModel):
     piper_voices: str | None = None
     tmdb_api_key: str | None = None
     artificial_analysis_api_key: str | None = None
+    nasa_api_key: str | None = None
+    adsb_lol_api_key: str | None = None
     discord_bot_token: str | None = None
     google_calendar_client_id: str | None = None
     google_calendar_client_secret: str | None = None
@@ -122,7 +125,40 @@ async def update_settings(payload: UpdateSettingsRequest):
     if "artificial_analysis_api_key" in overrides:
         cache.delete_prefix("summary:artificial_analysis")
         cache.delete_prefix("detail:artificial_analysis")
+    if "nasa_api_key" in overrides:
+        for prefix in ("summary:space_watch", "detail:space_watch", "summary:epic_earth", "detail:epic_earth"):
+            cache.delete_prefix(prefix)
+        cache.delete_prefix("nasa_open_api:")
+    if "adsb_lol_api_key" in overrides:
+        # The request budget was sized for the old key's limit.
+        cache.delete_prefix("flights:budget")
+        cache.delete_prefix("flights:backoff")
     if "discord_bot_token" in overrides:
         cache.delete_prefix("summary:discord")
         cache.delete_prefix("detail:discord")
     return _public_shape(await effective_settings())
+
+
+@router.post("/{service}/test-connection")
+async def test_settings_connection(service: str, payload: dict[str, Any]):
+    """Check a global integration with the form's values, without saving them.
+
+    Blank fields fall back to the stored value, so an admin can test a saved
+    secret without retyping it. Always answers 200 with ``{ok, detail,
+    error}`` (same shape as the network-settings test endpoints) so the UI
+    can show the reason inline.
+    """
+    check = settings_checks.CHECKS.get(service)
+    if check is None:
+        raise HTTPException(status_code=404, detail=f"No connection test for '{service}'")
+    overrides = {
+        key: value
+        for key, value in payload.items()
+        if key in APP_SETTINGS_KEYS and value is not None and not (isinstance(value, str) and not value.strip())
+    }
+    candidate = {**(await effective_settings()), **overrides}
+    try:
+        detail = await check(candidate)
+    except settings_checks.ConnectionCheckError as exc:
+        return {"ok": False, "detail": None, "error": exc.message}
+    return {"ok": True, "detail": detail, "error": None}

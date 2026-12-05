@@ -53,7 +53,11 @@ class PiholePlugin(Plugin):
             return {"error": str(exc)}, None
 
         queries = raw_summary.get("queries") or {}
+        clients = raw_summary.get("clients") or {}
+        gravity = raw_summary.get("gravity") or {}
         return {
+            "active_clients": clients.get("active"),
+            "domains_blocked": gravity.get("domains_being_blocked"),
             "blocking_enabled": blocking.get("blocking") == "enabled",
             "blocking_timer": blocking.get("timer"),
             "queries_today": queries.get("total", 0),

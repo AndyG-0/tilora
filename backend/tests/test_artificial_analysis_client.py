@@ -156,3 +156,20 @@ def test_is_configured():
     assert artificial_analysis_client.is_configured("a-key") is True
     assert artificial_analysis_client.is_configured("") is False
     assert artificial_analysis_client.is_configured(None) is False
+
+
+@respx.mock
+async def test_non_json_error_body_reports_the_status():
+    respx.get(_URL).mock(return_value=httpx.Response(404, text="<html>Not found</html>"))
+
+    with pytest.raises(artificial_analysis_client.ArtificialAnalysisError, match="HTTP 404") as exc_info:
+        await artificial_analysis_client.get_language_models("test-key")
+    assert exc_info.value.status == 404
+
+
+@respx.mock
+async def test_non_object_json_raises_a_client_error():
+    respx.get(_URL).mock(return_value=httpx.Response(200, json=["unexpected"]))
+
+    with pytest.raises(artificial_analysis_client.ArtificialAnalysisError, match="unexpected JSON"):
+        await artificial_analysis_client.get_language_models("test-key")

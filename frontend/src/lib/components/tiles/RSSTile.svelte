@@ -3,7 +3,13 @@
 	import { api } from '$lib/api';
 	import type { RSSSummary } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
-	import { _ } from 'svelte-i18n';
+	import { _, locale } from 'svelte-i18n';
+	import { formatRelativeTime } from '$lib/format';
+
+	function publishedAgo(published: string | null): string | null {
+		if (!published || Number.isNaN(Date.parse(published))) return null;
+		return formatRelativeTime(published, $locale);
+	}
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 
@@ -52,7 +58,12 @@
 							{/if}
 							<ul class="items">
 								{#each group.items as item (item.link)}
-									<li>{item.title}</li>
+									<li>
+										<span class="item-title">{item.title}</span>
+										{#if publishedAgo(item.published)}
+											<span class="ago tile-more-w">{publishedAgo(item.published)}</span>
+										{/if}
+									</li>
 								{/each}
 							</ul>
 						</div>
@@ -70,6 +81,21 @@
 </TileCard>
 
 <style>
+	.item-title {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.ago {
+		margin-left: auto;
+		padding-left: 0.4rem;
+		flex-shrink: 0;
+		color: var(--color-text-muted);
+		font-size: 0.75rem;
+		white-space: nowrap;
+	}
+
 	.widget {
 		display: flex;
 		flex-direction: column;
@@ -148,6 +174,8 @@
 	}
 
 	.items li {
+		display: flex;
+		align-items: baseline;
 		flex-shrink: 0;
 		font-size: 0.95rem;
 		line-height: 1.3;

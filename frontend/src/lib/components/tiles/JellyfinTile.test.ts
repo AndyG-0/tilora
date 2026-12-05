@@ -67,7 +67,21 @@ describe('JellyfinTile', () => {
 		expect(await screen.findByText('Nothing to show yet')).toBeInTheDocument();
 	});
 
-	it('renders posters only for items that have one', async () => {
+	it('explains why the library is empty when Jellyfin rejects the API key', async () => {
+		widgetSummary.mockResolvedValue({
+			connected: true,
+			sections: [{ label: 'Recently added', items: [] }],
+			error: 'Jellyfin rejected the API key (HTTP 401)',
+			error_code: 'auth',
+		});
+
+		render(JellyfinTile, { props: { widgetId: 'jellyfin', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('Jellyfin rejected the API key (HTTP 401)')).toBeInTheDocument();
+		expect(screen.queryByText('Nothing to show yet')).not.toBeInTheDocument();
+	});
+
+	it('shows a title card for items with no artwork instead of hiding them', async () => {
 		widgetSummary.mockResolvedValue({
 			connected: true,
 			sections: [
@@ -85,6 +99,24 @@ describe('JellyfinTile', () => {
 
 		expect(await screen.findByAltText('Movie With Poster')).toBeInTheDocument();
 		expect(screen.queryByAltText('Movie Without Poster')).not.toBeInTheDocument();
+		expect(screen.getByText('Movie Without Poster')).toBeInTheDocument();
+	});
+
+	it("uses an episode's series poster when the episode has no artwork", async () => {
+		widgetSummary.mockResolvedValue({
+			connected: true,
+			sections: [
+				{
+					label: 'Recently added',
+					items: [{ id: 'ep1', name: 'Week 13', has_poster: true, poster_item_id: 'series1' }],
+				},
+			],
+		});
+
+		render(JellyfinTile, { props: { widgetId: 'jellyfin', refreshIntervalSeconds: 60 } });
+
+		const img = await screen.findByAltText('Week 13');
+		expect(img.getAttribute('src')).toBe('https://example.com/jellyfin/series1/image');
 	});
 
 	it('shows a section label only when more than one section has items', async () => {

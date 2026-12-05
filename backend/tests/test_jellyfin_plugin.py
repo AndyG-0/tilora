@@ -64,6 +64,19 @@ async def test_get_summary_degrades_gracefully_on_connection_error():
 
     assert summary["connected"] is True
     assert summary["sections"] == [{"label": "Recently added", "items": []}]
+    assert summary["error_code"] == "upstream_error"
+    assert "500" in summary["error"]
+
+
+@respx.mock
+async def test_get_summary_reports_auth_error():
+    respx.get("http://jf.local:8096/Items", params={"Recursive": "true"}).mock(return_value=httpx.Response(401))
+    plugin = make_plugin(host="jf.local", api_key="bad")
+
+    summary = await plugin.get_summary()
+
+    assert summary["error_code"] == "auth"
+    assert "API key" in summary["error"]
 
 
 async def test_default_content_mode_is_added():

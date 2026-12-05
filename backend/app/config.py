@@ -41,6 +41,10 @@ HDHOMERUN_MEDIA_CACHE_DIR = Path(
     os.environ.get("HDHOMERUN_MEDIA_CACHE_DIR", str(BACKEND_ROOT / "hdhomerun_media_cache"))
 )
 
+# Local copies of NASA APOD pictures, served by app.api.nasa_apod so the tile
+# keeps its last picture when NASA's API is rate limited or its links move.
+NASA_APOD_IMAGE_DIR = Path(os.environ.get("NASA_APOD_IMAGE_DIR", str(BACKEND_ROOT / "nasa_apod_images")))
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -123,12 +127,18 @@ class Settings(BaseSettings):
     # leaderboard. No demo/shared key exists — required for the widget to work.
     artificial_analysis_api_key: str | None = None
 
+    # NASA Open APIs key (api.nasa.gov), used by the space_watch plugin
+    # (NeoWs asteroids + DONKI space weather) and, optionally, epic_earth.
+    # DEMO_KEY works but is limited to ~30 requests/hour per IP.
+    nasa_api_key: str | None = None
+
     # Discord bot token, used by the discord plugin (discord.com/developers/applications).
     discord_bot_token: str | None = None
 
-    # NASA API key, used by the nasa_apod plugin (api.nasa.gov). Falls back
-    # to NASA's shared "DEMO_KEY" (low rate limit) when unset.
-    nasa_api_key: str | None = None
+    # adsb.lol API key, used by the flights plugin (adsb.lol/request; free).
+    # Optional: without one adsb.lol allows 500 requests/day per IP, and the
+    # plugin paces itself to stay under whatever limit adsb.lol reports.
+    adsb_lol_api_key: str | None = None
 
     # Google Calendar OAuth client (console.cloud.google.com), used by the
     # calendar plugin. The redirect URI registered with Google must be
@@ -230,6 +240,8 @@ APP_SETTINGS_KEYS = (
     "piper_voices",
     "tmdb_api_key",
     "artificial_analysis_api_key",
+    "nasa_api_key",
+    "adsb_lol_api_key",
     "discord_bot_token",
     "google_calendar_client_id",
     "google_calendar_client_secret",
@@ -251,6 +263,8 @@ SECRET_APP_SETTINGS_KEYS = (
     "gemini_api_key",
     "tmdb_api_key",
     "artificial_analysis_api_key",
+    "nasa_api_key",
+    "adsb_lol_api_key",
     "discord_bot_token",
     "google_calendar_client_id",
     "google_calendar_client_secret",

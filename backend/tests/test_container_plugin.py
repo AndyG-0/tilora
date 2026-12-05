@@ -69,8 +69,8 @@ async def test_get_summary_when_connected_reports_counts(engine):
     assert summary["stopped_count"] == 1
     assert summary["total_count"] == 2
     assert summary["containers"] == [
-        {"name": "web", "state": "running", "status": "Up 2 hours"},
-        {"name": "worker", "state": "exited", "status": "Exited (1) 3 days ago"},
+        {"name": "web", "state": "running", "status": "Up 2 hours", "image": "nginx:latest"},
+        {"name": "worker", "state": "exited", "status": "Exited (1) 3 days ago", "image": "myapp:latest"},
     ]
 
 

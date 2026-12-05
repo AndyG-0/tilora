@@ -3,24 +3,34 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import type { TileReportResponse } from '$lib/api';
 import { user } from '$lib/stores/user';
 
-const { tilesReport, renameWidget, removeWidget, widgetTypes, tabs, listHouseholdUsers, addWidget, goto } = vi.hoisted(
-	() => ({
-		tilesReport: vi.fn(),
-		renameWidget: vi.fn(),
-		removeWidget: vi.fn(),
-		widgetTypes: vi.fn(),
-		tabs: vi.fn(),
-		listHouseholdUsers: vi.fn(),
-		addWidget: vi.fn(),
-		goto: vi.fn(),
-	}),
-);
+const {
+	tilesReport,
+	renameWidget,
+	removeWidget,
+	removeDuplicates,
+	widgetTypes,
+	tabs,
+	listHouseholdUsers,
+	addWidget,
+	goto,
+} = vi.hoisted(() => ({
+	tilesReport: vi.fn(),
+	removeDuplicates: vi.fn(),
+	renameWidget: vi.fn(),
+	removeWidget: vi.fn(),
+	widgetTypes: vi.fn(),
+	tabs: vi.fn(),
+	listHouseholdUsers: vi.fn(),
+	addWidget: vi.fn(),
+	goto: vi.fn(),
+}));
 
 vi.mock('$lib/api', () => ({
 	api: {
 		tilesReport,
 		renameWidget,
 		removeWidget,
+		removeDuplicates,
 		widgetTypes,
 		tabs,
 		listHouseholdUsers,
@@ -31,6 +41,17 @@ vi.mock('$lib/api', () => ({
 vi.mock('$app/navigation', () => ({ goto }));
 
 import Page from './+page.svelte';
+
+function okHealth(now: number) {
+	return {
+		status: 'ok' as const,
+		last_ok_at: now - 10,
+		last_error_at: null,
+		last_error: null,
+		last_error_code: null,
+		consecutive_failures: 0,
+	};
+}
 
 const mockHouseholdUsers = [
 	{ id: 'admin1', name: 'Admin', avatar: null, has_pin: true, role: 'admin' as const, created_at: '2026-01-01' },
@@ -181,6 +202,34 @@ describe('Tile Reporting Page', () => {
 		expect(screen.getByTitle('Total dashboard tabs configured for organizing tiles.')).toBeInTheDocument();
 	});
 
+	it('shows integration health with the last error', async () => {
+		const now = Date.now() / 1000;
+		tilesReport.mockResolvedValue({
+			...mockReportData,
+			tiles: [
+				{
+					...mockReportData.tiles[0],
+					health: {
+						status: 'error',
+						last_ok_at: now - 7200,
+						last_error_at: now - 30,
+						last_error: 'Rate limited by adsb.lol: HTTP 429 from https://api.adsb.lol/v2/point',
+						last_error_code: 'rate_limited',
+						consecutive_failures: 3,
+					},
+				},
+				{ ...mockReportData.tiles[1], health: { ...okHealth(now) } },
+			],
+		});
+
+		render(Page);
+
+		expect(await screen.findByText('Failing')).toBeInTheDocument();
+		expect(screen.getByText(/3 failures in a row/)).toBeInTheDocument();
+		expect(screen.getByText(/HTTP 429 from https:\/\/api\.adsb\.lol/)).toBeInTheDocument();
+		expect(screen.getByText('OK')).toBeInTheDocument();
+	});
+
 	it('filters tiles by search query', async () => {
 		render(Page);
 
@@ -313,6 +362,77 @@ describe('Tile Reporting Page', () => {
 		});
 		await vi.waitFor(() => {
 			expect(tilesReport).toHaveBeenCalled();
+		});
+	});
+
+	describe('duplicate tiles', () => {
+		function withDuplicates(): TileReportResponse {
+			const base = mockReportData.tiles[1];
+			const copy = {
+				...base,
+				id: 'date-abc123',
+				source: 'custom' as const,
+				name: 'Date (2)',
+				owner_user_id: 'admin1',
+				owner_user_name: 'Admin',
+				duplicate_group_id: 'exact:date',
+			};
+			return {
+				...mockReportData,
+				summary: { ...mockReportData.summary, total_tiles: 4, duplicate_groups: 1, duplicate_tiles: 2 },
+				tiles: [mockReportData.tiles[0], { ...base, duplicate_group_id: 'exact:date' }, mockReportData.tiles[2], copy],
+				duplicate_groups: [
+					{
+						group_id: 'exact:date',
+						kind: 'exact',
+						type: 'date',
+						tile_ids: ['date', 'date-abc123'],
+						suggested_keep_id: 'date',
+					},
+				],
+			};
+		}
+
+		it('renders duplicate tiles together in one group', async () => {
+			tilesReport.mockResolvedValue(withDuplicates());
+			render(Page);
+
+			const group = await screen.findByRole('group', { name: 'Duplicate Date tiles' });
+			expect(within(group).getByRole('heading', { name: 'Date' })).toBeInTheDocument();
+			expect(within(group).getByRole('heading', { name: 'Date (2)' })).toBeInTheDocument();
+			expect(within(group).queryByRole('heading', { name: 'Chores' })).not.toBeInTheDocument();
+			expect(within(group).getByText('Exact duplicates · 2')).toBeInTheDocument();
+		});
+
+		it('shows only duplicates when the summary card is clicked', async () => {
+			tilesReport.mockResolvedValue(withDuplicates());
+			render(Page);
+
+			await screen.findByRole('group', { name: 'Duplicate Date tiles' });
+			await fireEvent.click(screen.getByRole('button', { name: /Duplicates/ }));
+			expect(screen.queryByRole('heading', { name: 'Home Weather' })).not.toBeInTheDocument();
+			expect(screen.getByRole('heading', { name: 'Date (2)' })).toBeInTheDocument();
+		});
+
+		it('removes the duplicates, keeping the chosen tile', async () => {
+			tilesReport.mockResolvedValue(withDuplicates());
+			removeDuplicates.mockResolvedValue({ results: { date: 'hidden' } });
+			render(Page);
+
+			await screen.findByRole('group', { name: 'Duplicate Date tiles' });
+			await fireEvent.click(screen.getByRole('button', { name: /Remove duplicates/ }));
+
+			const dialog = await screen.findByRole('dialog');
+			// The builtin is suggested; switch to keeping the custom copy.
+			await fireEvent.click(within(dialog).getByDisplayValue('date-abc123'));
+			await fireEvent.click(within(dialog).getByRole('button', { name: 'Remove 1' }));
+
+			await vi.waitFor(() => {
+				expect(removeDuplicates).toHaveBeenCalledWith('date-abc123', ['date']);
+			});
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+			});
 		});
 	});
 });

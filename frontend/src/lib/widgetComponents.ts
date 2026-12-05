@@ -50,6 +50,8 @@ export const TILE_COMPONENTS: Record<string, ComponentLoader> = {
 	flights: () => import('$lib/components/tiles/FlightsTile.svelte'),
 	mapping: () => import('$lib/components/tiles/MappingTile.svelte'),
 	artificial_analysis: () => import('$lib/components/tiles/ArtificialAnalysisTile.svelte'),
+	space_watch: () => import('$lib/components/tiles/SpaceWatchTile.svelte'),
+	epic_earth: () => import('$lib/components/tiles/EpicEarthTile.svelte'),
 };
 
 export const DETAIL_COMPONENTS: Record<string, ComponentLoader> = {
@@ -88,6 +90,8 @@ export const DETAIL_COMPONENTS: Record<string, ComponentLoader> = {
 	flights: () => import('$lib/components/details/FlightsDetail.svelte'),
 	mapping: () => import('$lib/components/details/MappingDetail.svelte'),
 	artificial_analysis: () => import('$lib/components/details/ArtificialAnalysisDetail.svelte'),
+	space_watch: () => import('$lib/components/details/SpaceWatchDetail.svelte'),
+	epic_earth: () => import('$lib/components/details/EpicEarthDetail.svelte'),
 };
 
 // 'photos' and 'flights' are deliberately absent here: PhotoScreensaver needs
@@ -102,4 +106,5 @@ export const SCREENSAVER_COMPONENTS: Record<string, ComponentLoader> = {
 	calendar_caldav: () => import('$lib/components/screensaver/CalendarScreensaver.svelte'),
 	calendar_microsoft: () => import('$lib/components/screensaver/CalendarScreensaver.svelte'),
 	weather: () => import('$lib/components/screensaver/WeatherScreensaver.svelte'),
+	epic_earth: () => import('$lib/components/screensaver/EpicEarthScreensaver.svelte'),
 };

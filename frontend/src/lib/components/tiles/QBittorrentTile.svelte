@@ -3,6 +3,12 @@
 	import { api, type QBittorrentSummary } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
+	import { formatBytes, formatDuration } from '$lib/format';
+
+	// qBittorrent reports 8640000 (100 days) for "no ETA".
+	const NO_ETA_SECONDS = 8_640_000;
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 
@@ -30,6 +36,9 @@
 	{:else if !summary.connected}
 		<div class="title">qBittorrent</div>
 		<div class="status">{$_('common.not_connected')}</div>
+	{:else if summary.error}
+		<div class="title">qBittorrent</div>
+		<TileError error={summaryError(summary)!} />
 	{:else}
 		<div class="header">
 			<div class="title">qBittorrent</div>
@@ -44,10 +53,69 @@
 				values: { downloading: summary.downloading_count ?? 0, seeding: summary.seeding_count ?? 0 },
 			})}
 		</div>
+		{#if summary.connection_status === 'firewalled' || summary.connection_status === 'disconnected'}
+			<div class="status warn">{$_(`qbittorrent.tile.${summary.connection_status}`)}</div>
+		{/if}
+		{#if summary.top_torrent}
+			{@const top = summary.top_torrent}
+			<div class="top tile-more-h">
+				<div class="top-name" title={top.name}>{top.name}</div>
+				<div class="bar" aria-hidden="true"><span style:width="{Math.round(top.progress * 100)}%"></span></div>
+				<div class="top-meta">
+					<span>{Math.round(top.progress * 100)}%</span>
+					{#if top.eta_seconds != null && top.eta_seconds >= 0 && top.eta_seconds < NO_ETA_SECONDS}
+						<span>{$_('qbittorrent.tile.eta', { values: { eta: formatDuration(top.eta_seconds) } })}</span>
+					{/if}
+				</div>
+			</div>
+		{/if}
+		{#if summary.free_space_bytes != null}
+			<div class="status tile-more-w">
+				{$_('qbittorrent.tile.free_space', { values: { size: formatBytes(summary.free_space_bytes) } })}
+			</div>
+		{/if}
 	{/if}
 </TileCard>
 
 <style>
+	.warn {
+		color: var(--color-warning);
+	}
+
+	.top {
+		margin-top: 0.5rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		font-size: 0.85rem;
+	}
+
+	.top-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.bar {
+		height: 0.35rem;
+		border-radius: 999px;
+		background: var(--color-surface-hover);
+		overflow: hidden;
+	}
+
+	.bar span {
+		display: block;
+		height: 100%;
+		background: var(--color-accent);
+	}
+
+	.top-meta {
+		display: flex;
+		justify-content: space-between;
+		color: var(--color-text-muted);
+		font-size: 0.75rem;
+	}
+
 	.header {
 		display: flex;
 		align-items: center;

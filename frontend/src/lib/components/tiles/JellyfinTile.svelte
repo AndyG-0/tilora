@@ -4,24 +4,32 @@
 	import { scrollFade } from '$lib/scrollFade';
 	import TileCard from '$lib/components/TileCard.svelte';
 	import JellyfinPlayer from '$lib/components/JellyfinPlayer.svelte';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
 	import type { JellyfinItem, JellyfinSection } from '$lib/api';
 	import { _ } from 'svelte-i18n';
 
 	interface JellyfinSummary {
 		connected: boolean;
 		sections: JellyfinSection[];
+		error?: string;
+		error_code?: string;
 	}
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 
 	let summary = $state<JellyfinSummary | null>(null);
 	let playingItem = $state<JellyfinItem | null>(null);
+	let loadError = $state<TileErrorInfo | null>(null);
+	const serverError = $derived(summaryError(summary));
 
 	async function refresh() {
 		try {
 			summary = await api.widgetSummary<JellyfinSummary>(widgetId);
-		} catch {
+			loadError = null;
+		} catch (err) {
 			// keep showing the last known value on a failed poll
+			if (!summary) loadError = fetchFailure(err);
 		}
 	}
 
@@ -39,7 +47,9 @@
 <TileCard {widgetId}>
 	<div class="widget">
 		<div class="title">Jellyfin</div>
-		{#if !summary}
+		{#if !summary && loadError}
+			<TileError error={loadError} />
+		{:else if !summary}
 			<div class="condition">{$_('common.loading')}</div>
 		{:else if !summary.connected}
 			<div class="condition">{$_('common.not_connected')}</div>
@@ -54,20 +64,27 @@
 								{/if}
 								<div class="posters">
 									{#each section.items as item (item.id)}
-										{#if item.has_poster}
-											<span
-												class="poster-btn"
-												role="button"
-												tabindex="0"
-												aria-label={$_('jellyfin.tile.play_aria', { values: { name: item.name } })}
-												onclick={(event) => playItem(event, item)}
-												onkeydown={(event) => {
-													if (event.key === 'Enter' || event.key === ' ') playItem(event, item);
-												}}
-											>
-												<img class="poster" src={api.jellyfinImageUrl(widgetId, item.id)} alt={item.name} />
-											</span>
-										{/if}
+										<span
+											class="poster-btn"
+											role="button"
+											tabindex="0"
+											aria-label={$_('jellyfin.tile.play_aria', { values: { name: item.name } })}
+											onclick={(event) => playItem(event, item)}
+											onkeydown={(event) => {
+												if (event.key === 'Enter' || event.key === ' ') playItem(event, item);
+											}}
+										>
+											{#if item.has_poster}
+												<img
+													class="poster"
+													src={api.jellyfinImageUrl(widgetId, item.poster_item_id ?? item.id)}
+													alt={item.name}
+												/>
+											{:else}
+												<!-- No artwork at all: a title card, so the item still shows up. -->
+												<span class="poster placeholder">{item.series_name ?? item.name}</span>
+											{/if}
+										</span>
 									{/each}
 								</div>
 							</div>
@@ -75,6 +92,8 @@
 					{/each}
 				</div>
 			</div>
+		{:else if serverError}
+			<TileError error={serverError} />
 		{:else}
 			<div class="condition">{$_('jellyfin.tile.nothing_to_show')}</div>
 		{/if}
@@ -209,6 +228,18 @@
 		border-radius: 0.5rem;
 		object-fit: cover;
 		display: block;
+	}
+
+	.poster.placeholder {
+		width: 3rem;
+		padding: 0.25rem;
+		box-sizing: border-box;
+		background: var(--color-surface-hover);
+		color: var(--color-text-muted);
+		font-size: 0.6rem;
+		line-height: 1.2;
+		overflow: hidden;
+		overflow-wrap: anywhere;
 	}
 
 	.condition {

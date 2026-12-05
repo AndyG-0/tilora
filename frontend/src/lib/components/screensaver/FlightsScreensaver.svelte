@@ -2,6 +2,7 @@
 	import { airlineLogoSrc } from '$lib/airlineLogos';
 	import LedText from '$lib/components/LedText.svelte';
 	import FlightsMap from '$lib/components/FlightsMap.svelte';
+	import FlightDataCredit from '$lib/components/FlightDataCredit.svelte';
 	import { getCursor, setCursor } from '$lib/stores/screensaverProgress';
 	import ScreenIndicator from './ScreenIndicator.svelte';
 	import { _ } from 'svelte-i18n';
@@ -148,10 +149,19 @@
 		<FlightsMap {data} interactive={false} fillHeight={true} />
 	{/if}
 
+	<div class="credit-row"><FlightDataCredit /></div>
+
 	<ScreenIndicator current={phaseIndex} total={PHASES.length} onselect={(page) => (phaseIndex = page)} />
 </div>
 
 <style>
+	.credit-row {
+		position: absolute;
+		left: 1rem;
+		bottom: 0.75rem;
+		z-index: 1;
+	}
+
 	.sign {
 		height: 100%;
 		width: 100%;

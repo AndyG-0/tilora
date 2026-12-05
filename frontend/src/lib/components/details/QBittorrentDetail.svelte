@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type QBittorrentDetail, type QBittorrentTestConnectionResult } from '$lib/api';
+	import { api, type QBittorrentDetail, type NetworkTestConnectionResult } from '$lib/api';
 	import { user } from '$lib/stores/user';
+	import TestConnectionRow from '$lib/components/settings/TestConnectionRow.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -19,8 +20,6 @@
 	let passwordInput = $state('');
 	let saving = $state(false);
 	let error = $state<string | null>(null);
-	let testing = $state(false);
-	let testResult = $state<QBittorrentTestConnectionResult | null>(null);
 
 	const widgetId = $derived(page.params.id!);
 
@@ -30,7 +29,6 @@
 		useHttpsInput = qbittorrent.use_https;
 		usernameInput = qbittorrent.username;
 		passwordInput = '';
-		testResult = null;
 		editing = true;
 	}
 
@@ -45,16 +43,13 @@
 		return settings;
 	}
 
-	async function testConnection() {
-		testing = true;
-		testResult = null;
-		try {
-			testResult = await api.qbittorrentTestConnection(widgetId, currentFormSettings());
-		} catch {
-			testResult = { ok: false, version: null, error: get(_)('common.backend_unreachable') };
-		} finally {
-			testing = false;
-		}
+	async function testConnection(): Promise<NetworkTestConnectionResult> {
+		const result = await api.qbittorrentTestConnection(widgetId, currentFormSettings());
+		return {
+			ok: result.ok,
+			detail: result.ok ? get(_)('qbittorrent.detail.test_ok', { values: { version: result.version } }) : null,
+			error: result.error,
+		};
 	}
 
 	async function refetch() {
@@ -142,20 +137,7 @@
 			<button class="clear" onclick={clearPassword}>{$_('qbittorrent.detail.clear_password')}</button>
 		{/if}
 
-		<div class="test-row">
-			<button class="test" disabled={testing} onclick={testConnection}>
-				{testing ? $_('common.testing') : $_('common.test_connection')}
-			</button>
-			{#if testResult}
-				{#if testResult.ok}
-					<span class="test-result ok">
-						✓ {$_('qbittorrent.detail.test_ok', { values: { version: testResult.version } })}
-					</span>
-				{:else}
-					<span class="test-result fail">✗ {testResult.error}</span>
-				{/if}
-			{/if}
-		</div>
+		<TestConnectionRow run={testConnection} />
 
 		{#if error}
 			<p class="hint error">{error}</p>
@@ -304,34 +286,6 @@
 		font-size: 0.85rem;
 		color: var(--color-text-muted);
 		cursor: pointer;
-	}
-
-	.test-row {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-
-	.test {
-		align-self: flex-start;
-		background: none;
-		border: 1px solid var(--color-border);
-		border-radius: 0.5rem;
-		padding: 0.5rem 1rem;
-		color: var(--color-accent);
-		cursor: pointer;
-	}
-
-	.test-result {
-		font-size: 0.85rem;
-	}
-
-	.test-result.ok {
-		color: var(--color-success);
-	}
-
-	.test-result.fail {
-		color: var(--color-error);
 	}
 
 	.save {

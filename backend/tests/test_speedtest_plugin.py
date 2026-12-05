@@ -20,6 +20,7 @@ async def test_get_summary_with_no_prior_run(tmp_db):
         "upload_mbps": None,
         "ping_ms": None,
         "server_name": None,
+        "recent": [],
     }
 
 
@@ -47,6 +48,18 @@ async def test_get_detail_includes_history(tmp_db):
     assert detail["server_name"] == "Second"
     assert len(detail["history"]) == 2
     assert [run["server_name"] for run in detail["history"]] == ["Second", "First"]
+    assert "recent" not in detail
+
+
+async def test_get_summary_includes_recent_runs_oldest_first(tmp_db):
+    plugin = make_plugin()
+    for mbps in (100.0, 120.0, 90.0):
+        db.record_speedtest_run(plugin.id, download_mbps=mbps, upload_mbps=10.0, ping_ms=15.0, server_name="S")
+
+    summary = await plugin.get_summary()
+
+    assert [run["download_mbps"] for run in summary["recent"]] == [100.0, 120.0, 90.0]
+    assert summary["download_mbps"] == 90.0
 
 
 async def test_get_detail_includes_interval_minutes(tmp_db):

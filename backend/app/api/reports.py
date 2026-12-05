@@ -7,7 +7,9 @@ from fastapi import APIRouter, Depends
 
 from app.auth import get_current_user
 from app.config import list_widget_configs, load_dashboard_config, resolve_tabs
+from app.plugins import health as plugin_health
 from app.plugins.base import registry
+from app.plugins.duplicates import TileFingerprint, find_duplicate_groups
 from app.plugins.naming import _raw_label, display_names
 from app.plugins.registry_types import PLUGIN_CLASSES_BY_TYPE
 from app.storage.db import (
@@ -59,8 +61,10 @@ def _build_tiles_report_sync(user_id: str, is_admin: bool) -> dict[str, Any]:
     computed_display_names = display_names(live_plugins)
 
     tiles: list[dict[str, Any]] = []
+    fingerprints: list[TileFingerprint] = []
+    custom_order = {wid: index for index, wid in enumerate(custom_widget_map)}
 
-    for w in all_widget_configs:
+    for config_index, w in enumerate(all_widget_configs):
         widget_id = w["id"]
         widget_type = w.get("type", "unknown")
         plugin_cls = PLUGIN_CLASSES_BY_TYPE.get(widget_type)
@@ -141,6 +145,21 @@ def _build_tiles_report_sync(user_id: str, is_admin: bool) -> dict[str, Any]:
 
         is_hidden = widget_id in hidden_ids
 
+        fingerprints.append(
+            TileFingerprint(
+                widget_id=widget_id,
+                widget_type=widget_type,
+                source=source,
+                settings=dict(plugin.config.get("settings", {})) if plugin is not None else {},
+                label=default_name,
+                tab=tab_id,
+                # Builtins keep dashboard.yaml order; customs follow in
+                # creation (rowid) order, so "oldest" is well defined.
+                order=custom_order[widget_id] + len(all_widget_configs) if is_custom else config_index,
+                comparable=plugin is not None and not (scope == "personal" and bool(stat.get("has_user_settings"))),
+            )
+        )
+
         tiles.append(
             {
                 "id": widget_id,
@@ -162,6 +181,9 @@ def _build_tiles_report_sync(user_id: str, is_admin: bool) -> dict[str, Any]:
                 "network_integration": network_integration_name,
                 "is_hidden": is_hidden,
                 "stats": stat,
+                # Integration health is admin-only: last_error carries the
+                # technical cause (status codes, exception text, hostnames).
+                "health": plugin_health.get(widget_id) if is_admin else None,
             }
         )
 
@@ -171,6 +193,13 @@ def _build_tiles_report_sync(user_id: str, is_admin: bool) -> dict[str, Any]:
     custom_named_tiles = sum(1 for t in tiles if t["has_custom_name"])
     hidden_tiles = sum(1 for t in tiles if t["is_hidden"])
 
+    # Only tiles this caller can see are grouped, so a member never learns
+    # about another user's private tiles through a duplicate group.
+    duplicate_groups = find_duplicate_groups(fingerprints)
+    group_by_tile = {tid: g["group_id"] for g in duplicate_groups for tid in g["tile_ids"]}
+    for tile in tiles:
+        tile["duplicate_group_id"] = group_by_tile.get(tile["id"])
+
     return {
         "summary": {
             "total_tiles": total_tiles,
@@ -179,8 +208,11 @@ def _build_tiles_report_sync(user_id: str, is_admin: bool) -> dict[str, Any]:
             "custom_named_tiles": custom_named_tiles,
             "hidden_tiles": hidden_tiles,
             "tabs_count": len(tabs),
+            "duplicate_groups": len(duplicate_groups),
+            "duplicate_tiles": len(group_by_tile),
         },
         "tiles": tiles,
+        "duplicate_groups": duplicate_groups,
     }
 
 

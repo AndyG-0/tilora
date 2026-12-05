@@ -58,6 +58,32 @@ export interface TileReportItem {
 	network_integration: string | null;
 	is_hidden: boolean;
 	stats: TileReportStats;
+	// Integration health since the backend started; admin-only (null otherwise
+	// or when the widget hasn't been polled yet).
+	health?: TileHealth | null;
+	// Set when this tile is in a duplicate group (see TileDuplicateGroup).
+	duplicate_group_id?: string | null;
+}
+
+// Tiles of one type the backend considers duplicates: "exact" = identical
+// settings on the same tab (safe to remove), "likely" = same label or same
+// settings on another tab (review only). tile_ids start with the suggested
+// keep, then oldest to newest.
+export interface TileDuplicateGroup {
+	group_id: string;
+	kind: 'exact' | 'likely';
+	type: string;
+	tile_ids: string[];
+	suggested_keep_id: string;
+}
+
+export interface TileHealth {
+	status: 'ok' | 'error';
+	last_ok_at: number | null;
+	last_error_at: number | null;
+	last_error: string | null;
+	last_error_code: string | null;
+	consecutive_failures: number;
 }
 
 export interface TileReportSummary {
@@ -67,11 +93,14 @@ export interface TileReportSummary {
 	custom_named_tiles: number;
 	hidden_tiles: number;
 	tabs_count: number;
+	duplicate_groups?: number;
+	duplicate_tiles?: number;
 }
 
 export interface TileReportResponse {
 	summary: TileReportSummary;
 	tiles: TileReportItem[];
+	duplicate_groups?: TileDuplicateGroup[];
 }
 
 export interface TabMeta {
@@ -155,6 +184,8 @@ export interface AppSettings {
 	piper_voices: string;
 	has_tmdb_api_key: boolean;
 	has_artificial_analysis_api_key: boolean;
+	has_nasa_api_key: boolean;
+	has_adsb_lol_api_key: boolean;
 	has_discord_bot_token: boolean;
 	has_google_calendar_client_id: boolean;
 	has_google_calendar_client_secret: boolean;
@@ -265,6 +296,9 @@ export interface JellyfinItem {
 	year: number | null;
 	is_folder: boolean;
 	has_poster: boolean;
+	/** The item whose poster to show: the item itself, or an episode's series. */
+	poster_item_id?: string | null;
+	series_name?: string | null;
 	runtime_minutes: number | null;
 }
 
@@ -384,6 +418,8 @@ export interface PiholeSummary {
 	queries_today?: number;
 	blocked_today?: number;
 	percent_blocked?: number;
+	active_clients?: number | null;
+	domains_blocked?: number | null;
 	error?: string;
 }
 
@@ -408,6 +444,14 @@ export interface QBittorrentSummary {
 	seeding_count?: number;
 	download_speed_bps?: number;
 	upload_speed_bps?: number;
+	free_space_bytes?: number | null;
+	connection_status?: 'connected' | 'firewalled' | 'disconnected' | null;
+	top_torrent?: {
+		name: string;
+		progress: number;
+		eta_seconds: number | null;
+		download_speed_bps: number;
+	} | null;
 	error?: string;
 }
 
@@ -439,6 +483,7 @@ export interface SpeedtestSummary {
 	upload_mbps: number | null;
 	ping_ms: number | null;
 	server_name: string | null;
+	recent?: { ran_at: string; download_mbps: number; upload_mbps: number }[];
 }
 
 export interface SpeedtestRun {
@@ -458,11 +503,28 @@ export interface SynologyVolumeSummary {
 	name: string;
 	used_percent: number;
 	status: string;
+	total_bytes?: number;
+	used_bytes?: number;
 }
 
 export interface SynologyVolumeDetail extends SynologyVolumeSummary {
 	total_bytes: number;
 	used_bytes: number;
+}
+
+export interface SynologyDisk {
+	name: string;
+	model: string | null;
+	status: string;
+	smart_status: string | null;
+	temperature_celsius: number | null;
+	size_bytes: number;
+}
+
+export interface SynologyPool {
+	name: string;
+	raid_type: string | null;
+	status: string;
 }
 
 export interface SynologySummary {
@@ -474,10 +536,23 @@ export interface SynologySummary {
 	has_password: boolean;
 	volumes: SynologyVolumeSummary[];
 	error?: string;
+	// Present once connected; each is null when DSM withholds it.
+	disk_count?: number;
+	disks_ok?: number;
+	max_disk_temp_celsius?: number | null;
+	cpu_percent?: number | null;
+	mem_percent?: number | null;
+	net_rx_bps?: number | null;
+	net_tx_bps?: number | null;
+	model?: string | null;
+	uptime?: string | null;
+	temperature_celsius?: number | null;
 }
 
 export interface SynologyDetail extends Omit<SynologySummary, 'volumes'> {
 	volumes: SynologyVolumeDetail[];
+	disks?: SynologyDisk[];
+	pools?: SynologyPool[];
 	model: string | null;
 	uptime: string | null;
 	temperature_celsius: number | null;
@@ -532,6 +607,19 @@ export interface AsusRouterSummary {
 	has_password: boolean;
 	poll_interval_seconds: number;
 	error?: string;
+	// Present once connected.
+	wan_ip?: string | null;
+	model?: string | null;
+	wired_count?: number;
+	wireless_count?: number;
+	bands?: { band: string; count: number }[];
+	rx_rate_bps?: number | null;
+	tx_rate_bps?: number | null;
+	load_1m?: number | null;
+	mem_percent?: number | null;
+	uptime_seconds?: number | null;
+	cpu_temp_celsius?: number | null;
+	firmware?: string | null;
 }
 
 export interface AsusRouterDetail extends AsusRouterSummary {
@@ -658,6 +746,94 @@ export interface NASAApodSummary {
 	thumbnail_url?: string | null;
 	stale?: boolean;
 	fetched_at?: string;
+	/** File name of the backend's own copy of the picture; see nasaApodImageUrl. */
+	cached_image?: string | null;
+	error?: string;
+	error_code?: string;
+}
+
+export interface Asteroid {
+	id: string;
+	name: string;
+	/** ISO time of closest approach (UTC). */
+	close_approach_at: string | null;
+	/** Miss distance in lunar distances (1 LD ≈ 384,400 km). */
+	miss_lunar: number;
+	miss_km: number | null;
+	velocity_kps: number | null;
+	diameter_m_min: number | null;
+	diameter_m_max: number | null;
+	hazardous: boolean;
+	jpl_url: string | null;
+}
+
+export interface SolarFlare {
+	class_type: string | null;
+	begin_at: string | null;
+	peak_at: string | null;
+	source_location: string | null;
+	link: string | null;
+}
+
+export interface SpaceWeatherSummary {
+	days: number;
+	flare_count: number;
+	strongest_flare: SolarFlare | null;
+	latest_flare: SolarFlare | null;
+	cme_count: number;
+	storm_count: number;
+	max_kp: number | null;
+	/** NOAA geomagnetic storm level, G1–G5; null below storm level. */
+	g_scale: string | null;
+	quiet: boolean;
+}
+
+export interface SpaceWatchSummary {
+	title: string;
+	configured: boolean;
+	asteroids: Asteroid[];
+	asteroid_count?: number;
+	hazardous_count?: number;
+	space_weather: SpaceWeatherSummary | null;
+	asteroids_error?: string;
+	space_weather_error?: string;
+	error?: string;
+	error_code?: string;
+	error_detail?: string;
+}
+
+export interface SpaceWatchDetail extends SpaceWatchSummary {
+	flares: SolarFlare[];
+	cmes: {
+		start_at: string | null;
+		source_location: string | null;
+		speed_kps: number | null;
+		note: string | null;
+		link: string | null;
+	}[];
+	storms: { start_at: string | null; max_kp: number | null; g_scale: string | null; link: string | null }[];
+	notifications: { type: string | null; issued_at: string | null; url: string | null; summary: string }[];
+	notifications_error?: string;
+}
+
+export interface EpicFrame {
+	identifier: string;
+	/** ISO time the frame was taken (UTC). */
+	time: string;
+	caption: string;
+	lat: number | null;
+	lon: number | null;
+	image_url: string;
+}
+
+export interface EpicEarthSummary {
+	title: string;
+	collection: 'natural' | 'enhanced';
+	cycle_seconds: number;
+	date: string | null;
+	images: EpicFrame[];
+	error?: string;
+	error_code?: string;
 }
 
 export interface NASAApodDetail {
@@ -671,8 +847,15 @@ export interface NASAApodDetail {
 	media_type?: string;
 	date?: string;
 	copyright?: string | null;
+	/** NASA's article page for the day; on video days, where the video plays. */
+	page_url?: string | null;
+	alt?: string | null;
 	stale?: boolean;
 	fetched_at?: string;
+	/** File name of the backend's own copy of the picture; see nasaApodImageUrl. */
+	cached_image?: string | null;
+	error?: string;
+	error_code?: string;
 }
 
 export interface SystemMonitorSummary {
@@ -680,6 +863,13 @@ export interface SystemMonitorSummary {
 	cpu_percent: number;
 	memory_percent: number;
 	disk_percent: number;
+	cpu_count?: number;
+	memory_used_gb?: number;
+	memory_total_gb?: number;
+	disk_used_gb?: number;
+	disk_total_gb?: number;
+	uptime_seconds?: number;
+	load_1m?: number;
 }
 
 export interface SystemMonitorDetail extends SystemMonitorSummary {
@@ -699,6 +889,7 @@ export interface ContainerSummaryItem {
 	name: string;
 	state: string;
 	status: string;
+	image?: string;
 }
 
 export interface ContainerDetailItem extends ContainerSummaryItem {
@@ -1376,6 +1567,11 @@ export const api = {
 		}),
 	removeWidget: (id: string) => deleteJSON<{ status: string }>(`/api/widgets/${id}`),
 	tilesReport: () => getJSON<TileReportResponse>('/api/reports/tiles'),
+	removeDuplicates: (keepId: string, removeIds: string[]) =>
+		postJSON<{ results: Record<string, 'ok' | 'hidden' | 'forbidden' | 'missing'> }>('/api/widgets/remove-duplicates', {
+			keep_id: keepId,
+			remove_ids: removeIds,
+		}),
 	jellyfinChildren: (id: string, parentId?: string) =>
 		getJSON<JellyfinItem[]>(
 			parentId
@@ -1387,6 +1583,7 @@ export const api = {
 	jellyfinSubtitleUrl: (id: string, itemId: string, streamIndex: number) =>
 		apiUrl(`/api/jellyfin/${id}/subtitles/${itemId}/${streamIndex}.vtt`),
 	jellyfinImageUrl: (id: string, itemId: string) => apiUrl(`/api/jellyfin/${id}/images/${itemId}`),
+	nasaApodImageUrl: (name: string) => apiUrl(`/api/nasa_apod/images/${encodeURIComponent(name)}`),
 	jellyfinStreamUrl: (id: string, itemId: string, options?: { audioStreamIndex?: number }) => {
 		const base = apiUrl(`/api/jellyfin/${id}/stream/${itemId}`);
 		if (options?.audioStreamIndex !== undefined) {
@@ -1506,6 +1703,10 @@ export const api = {
 		patchJSON<NetworkIntegration>(`/api/network-settings/${type}`, settings),
 	testNetworkIntegrationConnection: (type: string, settings: Record<string, unknown>) =>
 		postJSON<NetworkTestConnectionResult>(`/api/network-settings/${type}/test-connection`, settings),
+	// Global (Admin → Settings) integrations; blank values fall back to the
+	// stored ones server-side, so a saved secret can be tested as-is.
+	testSettingsConnection: (service: string, settings: Record<string, unknown>) =>
+		postJSON<NetworkTestConnectionResult>(`/api/settings/${service}/test-connection`, settings),
 	testHDHomeRunTunerConnection: (settings: Record<string, unknown>) =>
 		postJSON<NetworkTestConnectionResult>('/api/network-settings/hdhomerun/test-tuner-connection', settings),
 	testHDHomeRunDvrConnection: (settings: Record<string, unknown>) =>

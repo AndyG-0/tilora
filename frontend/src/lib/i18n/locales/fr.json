@@ -207,11 +207,20 @@
 		"edit_settings": "Modifier les paramètres",
 		"saved": "Enregistré.",
 		"back": "← Retour",
-		"dismiss": "Ignorer"
+		"dismiss": "Ignorer",
+		"tile_error": {
+			"unreachable": "Service injoignable",
+			"auth": "Identifiants ou clé API refusés",
+			"rate_limited": "Limite de requêtes atteinte, nouvel essai bientôt",
+			"upstream_error": "Le service a renvoyé une erreur",
+			"misconfigured": "Les paramètres de connexion sont incomplets",
+			"load_failed": "Impossible de charger cette tuile"
+		}
 	},
 	"weather": {
 		"tile": {
-			"loading": "Chargement de la météo…"
+			"loading": "Chargement de la météo…",
+			"high_low": "Max {high}° · Min {low}°"
 		},
 		"detail": {
 			"change_city": "Changer de ville",
@@ -272,6 +281,7 @@
 		}
 	},
 	"flights": {
+		"credit": "Données : {source} ({license})",
 		"tile": {
 			"loading": "Chargement des vols…",
 			"count": "{count} à proximité",
@@ -402,7 +412,8 @@
 	"speedtest": {
 		"tile": {
 			"loading": "Chargement du test de vitesse…",
-			"no_results": "Pas encore de résultats"
+			"no_results": "Pas encore de résultats",
+			"trend": "Tendance du téléchargement"
 		},
 		"detail": {
 			"run_now": "Lancer maintenant",
@@ -428,7 +439,9 @@
 		"detail": {
 			"default_title": "Photo astronomique du jour",
 			"unavailable": "La photo du jour n'est pas disponible pour le moment.",
-			"stale_notice": "Impossible de charger la photo du jour — affichage de celle du {date}."
+			"stale_notice": "Impossible de charger la photo du jour — affichage de celle du {date}.",
+			"watch_video": "Voir la vidéo sur science.nasa.gov",
+			"read_more": "En savoir plus sur science.nasa.gov"
 		}
 	},
 	"artificial_analysis": {
@@ -507,7 +520,10 @@
 			"loading": "Chargement de Pi-hole…",
 			"enabled": "● Activé",
 			"paused": "⏸ En pause",
-			"blocked_summary": "{blocked} / {queries} bloquées"
+			"blocked_summary": "{blocked} / {queries} bloquées",
+			"paused_for": "⏸ En pause · {time}",
+			"clients": "{count} clients actifs",
+			"blocklist": "{count} domaines sur la liste de blocage"
 		},
 		"detail": {
 			"host_label": "Hôte",
@@ -542,7 +558,11 @@
 			"loading": "Chargement des statistiques système…",
 			"cpu": "CPU",
 			"ram": "RAM",
-			"disk": "Disque"
+			"disk": "Disque",
+			"used_of": "{used} / {total} Go",
+			"cores": "{count} cœurs",
+			"load": "Charge {load}",
+			"uptime": "Actif depuis {uptime}"
 		},
 		"detail": {
 			"cpu_label": "CPU ({count} cœurs)",
@@ -579,7 +599,13 @@
 	},
 	"synology": {
 		"tile": {
-			"no_volumes": "Aucun volume trouvé"
+			"no_volumes": "Aucun volume trouvé",
+			"disks": "Disques {ok}/{count} OK",
+			"disk_temp": "{temp} °C max",
+			"cpu": "CPU",
+			"ram": "RAM",
+			"net": "Réseau",
+			"uptime": "Actif depuis {uptime}"
 		},
 		"detail": {
 			"host_label": "Hôte",
@@ -600,7 +626,12 @@
 		"tile": {
 			"wan_up": "WAN active",
 			"wan_down": "WAN coupée",
-			"clients": "{count} connectés"
+			"clients": "{count} connectés",
+			"wired": "Filaire",
+			"other_band": "Autre",
+			"load": "Charge {load}",
+			"ram": "RAM {percent} %",
+			"uptime": "Actif depuis {uptime}"
 		},
 		"detail": {
 			"host_label": "Hôte",
@@ -763,13 +794,17 @@
 			"unknown_release_date": "Date de sortie inconnue",
 			"streaming_in": "Disponible en streaming en {region} sur :",
 			"not_streaming_in": "Actuellement indisponible en streaming en {region}"
+		},
+		"tile": {
+			"rating": "Note TMDB"
 		}
 	},
 	"bf6": {
 		"tile": {
 			"players_label": "joueurs",
 			"mode_on_map": "{mode} sur {map}",
-			"win_percent": "{percent} de victoires"
+			"win_percent": "{percent} de victoires",
+			"kpm": "KPM"
 		},
 		"detail": {
 			"server_name_label": "Nom du serveur",
@@ -801,7 +836,11 @@
 		"tile": {
 			"loading": "Chargement de qBittorrent…",
 			"torrent_count": "{count} torrents",
-			"status": "{downloading} en téléchargement · {seeding} en partage"
+			"status": "{downloading} en téléchargement · {seeding} en partage",
+			"free_space": "{size} libres",
+			"firewalled": "Derrière un pare-feu",
+			"disconnected": "Déconnecté",
+			"eta": "Reste {eta}"
 		},
 		"detail": {
 			"host_label": "Hôte",
@@ -973,7 +1012,8 @@
 		"tile": {
 			"recording_badge": "● Enregistrement",
 			"channel_count": "{count} chaînes",
-			"guide_unavailable": "Guide indisponible — affichage de la liste des chaînes uniquement"
+			"guide_unavailable": "Guide indisponible — affichage de la liste des chaînes uniquement",
+			"tuners_in_use": "{used}/{total} tuners utilisés"
 		},
 		"detail": {
 			"tuner_heading": "Tuner",
@@ -1268,7 +1308,33 @@
 		"add_cancel": "Annuler",
 		"add_confirm": "Ajouter une tuile",
 		"add_saving": "Ajout en cours…",
-		"add_error": "Impossible d'ajouter la tuile."
+		"add_error": "Impossible d'ajouter la tuile.",
+		"health_label": "Santé :",
+		"health_ok": "OK",
+		"health_error": "En échec",
+		"health_last_ok": "dernier succès {when}",
+		"health_failures": "{count, plural, one {# échec consécutif} other {# échecs consécutifs}}",
+		"duplicates": {
+			"summary": "Doublons",
+			"summary_hint": "Groupes de tuiles qui semblent être des doublons — cliquez pour n'afficher que celles-ci",
+			"group_toggle": "Regrouper les doublons",
+			"group_aria": "Tuiles {type} en double",
+			"exact_badge": "Doublons exacts · {count}",
+			"likely_badge": "Doublons possibles · {count}",
+			"exact_hint": "Même type, mêmes réglages, même onglet.",
+			"likely_hint": "Même nom ou mêmes réglages sur un autre onglet — à vérifier avant suppression.",
+			"remove_action": "Supprimer les doublons",
+			"modal_title": "Supprimer les tuiles en double",
+			"modal_hint": "Ces tuiles affichent exactement la même chose. Choisissez celle à garder ; les autres sont supprimées.",
+			"keep_legend": "Tuile à garder",
+			"suggested": "suggérée",
+			"outcome_keep": "Garder",
+			"outcome_delete": "Supprimer",
+			"outcome_hide": "Masquer",
+			"hide_note": "Les tuiles intégrées et partagées ne peuvent pas être supprimées — elles sont masquées de votre tableau de bord.",
+			"confirm": "Supprimer {count}",
+			"some_forbidden": "{count} tuile(s) n'ont pas pu être supprimées faute d'autorisation."
+		}
 	},
 	"pwa": {
 		"update_available": "Une nouvelle version de Tilora est disponible.",
@@ -1281,5 +1347,61 @@
 		"ios_install_hint": "Pour installer sur iOS / iPadOS : appuyez sur le bouton Partager dans Safari et choisissez 'Sur l'écran d'accueil'.",
 		"desktop_install_hint": "Pour installer sur le bureau : cliquez sur l'icône d'installation dans la barre d'adresse de votre navigateur.",
 		"offline_status": "Vous êtes actuellement hors ligne. Affichage du tableau de bord mis en cache."
+	},
+	"space_watch": {
+		"tile": {
+			"title": "Veille spatiale",
+			"asteroids_heading": "Astéroïdes les plus proches · {count} cette semaine",
+			"hazardous_count": "{count} potentiellement dangereux",
+			"no_asteroids": "Aucun astéroïde ne passe cette semaine",
+			"asteroids_unavailable": "Données sur les astéroïdes indisponibles",
+			"weather_unavailable": "Météo spatiale indisponible",
+			"strongest_flare": "Éruption max.",
+			"cmes": "EMC",
+			"max_kp": "Kp max.",
+			"storm": "Tempête {scale}",
+			"quiet": "Calme",
+			"active": "Actif",
+			"kp_hint": "Activité géomagnétique cette semaine (indice Kp, échelle G de la NOAA)"
+		},
+		"radar": {
+			"moon": "Lune",
+			"label": "{count} astéroïdes selon leur distance à la Terre",
+			"caption": "Distance à l'échelle (log) · direction non représentée"
+		},
+		"detail": {
+			"asteroids_heading": "Astéroïdes passant près de la Terre dans les 7 prochains jours",
+			"name": "Nom",
+			"closest_approach": "Approche maximale",
+			"distance_ld": "Distance (DL)",
+			"distance_km": "Distance (km)",
+			"speed": "Vitesse",
+			"size": "Taille",
+			"hazardous": "Dangereux",
+			"hazardous_hint": "1 DL (distance lunaire) correspond à la distance de la Lune, environ 384 400 km. « Potentiellement dangereux » est l'étiquette de la NASA pour les gros astéroïdes dont l'orbite s'approche de celle de la Terre ; cela ne signifie pas qu'un impact est attendu.",
+			"weather_heading": "Météo spatiale, {days} derniers jours",
+			"quiet_week": "Une semaine calme : aucune forte éruption ni tempête géomagnétique.",
+			"active_week": "Une semaine active : de fortes éruptions ou des tempêtes géomagnétiques ont été enregistrées.",
+			"flares": "Éruptions solaires",
+			"cmes": "Éjections de masse coronale",
+			"storms": "Tempêtes géomagnétiques",
+			"none": "Aucune enregistrée.",
+			"notifications": "Bulletins de météo spatiale de la NASA"
+		}
+	},
+	"epic_earth": {
+		"tile": {
+			"title": "Terre EPIC",
+			"alt": "La face éclairée de la Terre, photographiée par la caméra EPIC de la NASA",
+			"centered_on": "centre {lat}°, {lon}°",
+			"no_images": "Aucune image EPIC disponible pour l'instant"
+		},
+		"detail": {
+			"play": "Lecture",
+			"pause": "Pause",
+			"scrub": "Choisir une image",
+			"about": "Prise par la caméra EPIC de la NASA à bord de la sonde DSCOVR, à environ 1,5 million de km de la Terre.",
+			"full_image": "Ouvrir l'image complète"
+		}
 	}
 }

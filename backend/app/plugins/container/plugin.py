@@ -93,7 +93,9 @@ class ContainerPlugin(Plugin):
         running = sum(1 for c in containers if c["state"] == "running")
         result: dict[str, Any] = {
             "connected": connected,
-            "containers": [{"name": c["name"], "state": c["state"], "status": c["status"]} for c in containers],
+            "containers": [
+                {"name": c["name"], "state": c["state"], "status": c["status"], "image": c["image"]} for c in containers
+            ],
             "running_count": running,
             "stopped_count": len(containers) - running,
             "total_count": len(containers),

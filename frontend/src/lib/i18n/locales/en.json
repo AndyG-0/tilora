@@ -207,11 +207,20 @@
 		"edit_settings": "Edit settings",
 		"saved": "Saved.",
 		"back": "← Back",
-		"dismiss": "Dismiss"
+		"dismiss": "Dismiss",
+		"tile_error": {
+			"unreachable": "Can't reach the service",
+			"auth": "Sign-in or API key rejected",
+			"rate_limited": "Rate limited by the service, retrying soon",
+			"upstream_error": "The service returned an error",
+			"misconfigured": "Connection settings are incomplete",
+			"load_failed": "Couldn't load this tile"
+		}
 	},
 	"weather": {
 		"tile": {
-			"loading": "Loading weather…"
+			"loading": "Loading weather…",
+			"high_low": "H {high}° · L {low}°"
 		},
 		"detail": {
 			"change_city": "Change city",
@@ -272,6 +281,7 @@
 		}
 	},
 	"flights": {
+		"credit": "Data: {source} ({license})",
 		"tile": {
 			"loading": "Loading flights…",
 			"count": "{count} nearby",
@@ -402,7 +412,8 @@
 	"speedtest": {
 		"tile": {
 			"loading": "Loading speedtest…",
-			"no_results": "No results yet"
+			"no_results": "No results yet",
+			"trend": "Download trend"
 		},
 		"detail": {
 			"run_now": "Run now",
@@ -428,7 +439,9 @@
 		"detail": {
 			"default_title": "Astronomy Picture of the Day",
 			"unavailable": "Picture of the day is unavailable right now.",
-			"stale_notice": "Couldn't fetch today's picture — showing the one from {date}."
+			"stale_notice": "Couldn't fetch today's picture — showing the one from {date}.",
+			"watch_video": "Watch the video on science.nasa.gov",
+			"read_more": "Read more on science.nasa.gov"
 		}
 	},
 	"artificial_analysis": {
@@ -507,7 +520,10 @@
 			"loading": "Loading Pi-hole…",
 			"enabled": "● Enabled",
 			"paused": "⏸ Paused",
-			"blocked_summary": "{blocked} / {queries} blocked"
+			"blocked_summary": "{blocked} / {queries} blocked",
+			"paused_for": "⏸ Paused · {time}",
+			"clients": "{count} active clients",
+			"blocklist": "{count} domains on blocklist"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -542,7 +558,11 @@
 			"loading": "Loading system stats…",
 			"cpu": "CPU",
 			"ram": "RAM",
-			"disk": "Disk"
+			"disk": "Disk",
+			"used_of": "{used} / {total} GB",
+			"cores": "{count} cores",
+			"load": "Load {load}",
+			"uptime": "Up {uptime}"
 		},
 		"detail": {
 			"cpu_label": "CPU ({count} cores)",
@@ -579,7 +599,13 @@
 	},
 	"synology": {
 		"tile": {
-			"no_volumes": "No volumes found"
+			"no_volumes": "No volumes found",
+			"disks": "Disks {ok}/{count} OK",
+			"disk_temp": "{temp}°C max",
+			"cpu": "CPU",
+			"ram": "RAM",
+			"net": "Network",
+			"uptime": "Up {uptime}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -600,7 +626,12 @@
 		"tile": {
 			"wan_up": "WAN up",
 			"wan_down": "WAN down",
-			"clients": "{count} connected"
+			"clients": "{count} connected",
+			"wired": "Wired",
+			"other_band": "Other",
+			"load": "Load {load}",
+			"ram": "RAM {percent}%",
+			"uptime": "Up {uptime}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -763,13 +794,17 @@
 			"unknown_release_date": "Unknown release date",
 			"streaming_in": "Streaming in {region} on:",
 			"not_streaming_in": "Not currently streaming in {region}"
+		},
+		"tile": {
+			"rating": "TMDB rating"
 		}
 	},
 	"bf6": {
 		"tile": {
 			"players_label": "players",
 			"mode_on_map": "{mode} on {map}",
-			"win_percent": "{percent} win"
+			"win_percent": "{percent} win",
+			"kpm": "KPM"
 		},
 		"detail": {
 			"server_name_label": "Server name",
@@ -801,7 +836,11 @@
 		"tile": {
 			"loading": "Loading qBittorrent…",
 			"torrent_count": "{count} torrents",
-			"status": "{downloading} downloading · {seeding} seeding"
+			"status": "{downloading} downloading · {seeding} seeding",
+			"free_space": "{size} free",
+			"firewalled": "Firewalled",
+			"disconnected": "Disconnected",
+			"eta": "ETA {eta}"
 		},
 		"detail": {
 			"host_label": "Host",
@@ -973,7 +1012,8 @@
 		"tile": {
 			"recording_badge": "● Recording",
 			"channel_count": "{count} channels",
-			"guide_unavailable": "Guide unavailable — showing channel lineup only"
+			"guide_unavailable": "Guide unavailable — showing channel lineup only",
+			"tuners_in_use": "{used}/{total} tuners in use"
 		},
 		"detail": {
 			"tuner_heading": "Tuner",
@@ -1289,7 +1329,33 @@
 		"add_cancel": "Cancel",
 		"add_confirm": "Add Tile",
 		"add_saving": "Adding…",
-		"add_error": "Could not add tile."
+		"add_error": "Could not add tile.",
+		"health_label": "Health:",
+		"health_ok": "OK",
+		"health_error": "Failing",
+		"health_last_ok": "last success {when}",
+		"health_failures": "{count, plural, one {# failure in a row} other {# failures in a row}}",
+		"duplicates": {
+			"summary": "Duplicates",
+			"summary_hint": "Groups of tiles that look like duplicates — click to show only those",
+			"group_toggle": "Group duplicates",
+			"group_aria": "Duplicate {type} tiles",
+			"exact_badge": "Exact duplicates · {count}",
+			"likely_badge": "Possible duplicates · {count}",
+			"exact_hint": "Same type, same settings, same tab.",
+			"likely_hint": "Same name or same settings on another tab — review before removing.",
+			"remove_action": "Remove duplicates",
+			"modal_title": "Remove duplicate tiles",
+			"modal_hint": "These tiles show exactly the same thing. Pick the one to keep; the others are removed.",
+			"keep_legend": "Tile to keep",
+			"suggested": "suggested",
+			"outcome_keep": "Keep",
+			"outcome_delete": "Delete",
+			"outcome_hide": "Hide",
+			"hide_note": "Built-in and shared tiles can't be deleted — they're hidden from your dashboard instead.",
+			"confirm": "Remove {count}",
+			"some_forbidden": "{count} tile(s) could not be removed because you don't have permission."
+		}
 	},
 	"pwa": {
 		"update_available": "A new version of Tilora is available.",
@@ -1302,5 +1368,61 @@
 		"ios_install_hint": "To install on iOS / iPadOS: tap the Share button in Safari and choose 'Add to Home Screen'.",
 		"desktop_install_hint": "To install on Desktop: click the install icon in your browser's address bar.",
 		"offline_status": "You are currently offline. Displaying cached dashboard shell."
+	},
+	"space_watch": {
+		"tile": {
+			"title": "Space Watch",
+			"asteroids_heading": "Closest asteroids · {count} this week",
+			"hazardous_count": "{count} potentially hazardous",
+			"no_asteroids": "No asteroids passing this week",
+			"asteroids_unavailable": "Asteroid data unavailable",
+			"weather_unavailable": "Space weather unavailable",
+			"strongest_flare": "Top flare",
+			"cmes": "CMEs",
+			"max_kp": "Max Kp",
+			"storm": "{scale} storm",
+			"quiet": "Quiet",
+			"active": "Active",
+			"kp_hint": "Geomagnetic activity this week (Kp index, NOAA G-scale)"
+		},
+		"radar": {
+			"moon": "Moon",
+			"label": "{count} asteroids by distance from Earth",
+			"caption": "Distance to scale (log) · direction not shown"
+		},
+		"detail": {
+			"asteroids_heading": "Asteroids passing Earth in the next 7 days",
+			"name": "Name",
+			"closest_approach": "Closest approach",
+			"distance_ld": "Distance (LD)",
+			"distance_km": "Distance (km)",
+			"speed": "Speed",
+			"size": "Size",
+			"hazardous": "Hazardous",
+			"hazardous_hint": "1 LD (lunar distance) is the Moon's distance, about 384,400 km. \"Potentially hazardous\" is NASA's label for larger asteroids whose orbits come near Earth's; it doesn't mean an impact is expected.",
+			"weather_heading": "Space weather, last {days} days",
+			"quiet_week": "A quiet week: no strong flares or geomagnetic storms.",
+			"active_week": "An active week: strong flares or geomagnetic storms were recorded.",
+			"flares": "Solar flares",
+			"cmes": "Coronal mass ejections",
+			"storms": "Geomagnetic storms",
+			"none": "None recorded.",
+			"notifications": "NASA space weather notices"
+		}
+	},
+	"epic_earth": {
+		"tile": {
+			"title": "EPIC Earth",
+			"alt": "The sunlit side of Earth, photographed by NASA's EPIC camera",
+			"centered_on": "centered {lat}°, {lon}°",
+			"no_images": "No EPIC images available yet"
+		},
+		"detail": {
+			"play": "Play",
+			"pause": "Pause",
+			"scrub": "Choose a frame",
+			"about": "Taken by NASA's EPIC camera on the DSCOVR spacecraft, about 1.5 million km from Earth.",
+			"full_image": "Open full image"
+		}
 	}
 }

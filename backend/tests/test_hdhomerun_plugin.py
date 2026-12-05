@@ -23,6 +23,10 @@ def make_plugin(**settings) -> HDHomeRunPlugin:
     return HDHomeRunPlugin({"id": "hdhomerun", "settings": {**HDHomeRunPlugin.default_settings, **settings}})
 
 
+def _mock_tuner_status(tuners: list[dict] | None = None) -> None:
+    respx.get("http://hdhr.local:80/status.json").mock(return_value=httpx.Response(200, json=tuners or []))
+
+
 async def test_get_summary_when_not_configured():
     plugin = make_plugin()
 
@@ -79,6 +83,7 @@ async def test_get_summary_survives_unparseable_custom_ffmpeg_args():
 
 @respx.mock
 async def test_get_summary_connected_reports_channel_count_no_guide():
+    _mock_tuner_status()
     respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=LINEUP_RESPONSE))
     respx.get("http://hdhr.local:80/discover.json").mock(
         return_value=httpx.Response(200, json={"FriendlyName": "HDHomeRun"})
@@ -95,6 +100,7 @@ async def test_get_summary_connected_reports_channel_count_no_guide():
 
 @respx.mock
 async def test_get_summary_includes_now_playing_when_guide_available():
+    _mock_tuner_status()
     now = time.time()
     respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=LINEUP_RESPONSE))
     respx.get("http://hdhr.local:80/discover.json").mock(return_value=httpx.Response(200, json=DISCOVER_RESPONSE))
@@ -121,6 +127,7 @@ async def test_get_summary_includes_now_playing_when_guide_available():
 
 @respx.mock
 async def test_get_summary_degrades_gracefully_on_tuner_connection_error():
+    _mock_tuner_status()
     respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(500))
     plugin = make_plugin(tuner_host="hdhr.local")
 
@@ -266,6 +273,7 @@ async def test_get_detail_separates_in_progress_from_completed_recordings():
 
 @respx.mock
 async def test_get_summary_now_playing_filtered_by_favorites():
+    _mock_tuner_status()
     now = time.time()
     respx.get("http://hdhr.local:80/lineup.json").mock(
         return_value=httpx.Response(
@@ -297,6 +305,7 @@ async def test_get_summary_now_playing_filtered_by_favorites():
 
 @respx.mock
 async def test_get_summary_now_playing_not_capped_when_more_than_three_favorites():
+    _mock_tuner_status()
     now = time.time()
     channel_numbers = ["2.1", "4.1", "7.1", "9.1"]
     respx.get("http://hdhr.local:80/lineup.json").mock(
@@ -370,3 +379,24 @@ async def test_get_active_recordings_tool_reports_not_connected():
 
     assert result["dvr_connected"] is False
     assert result["recordings_in_progress"] == []
+
+
+@respx.mock
+async def test_get_summary_reports_tuners_in_use():
+    respx.get("http://hdhr.local:80/lineup.json").mock(return_value=httpx.Response(200, json=LINEUP_RESPONSE))
+    respx.get("http://hdhr.local:80/discover.json").mock(
+        return_value=httpx.Response(200, json={"FriendlyName": "HDHomeRun"})
+    )
+    _mock_tuner_status(
+        [
+            {"Resource": "tuner0", "VctNumber": "4.1", "TargetIP": "192.168.1.10"},
+            {"Resource": "tuner1"},
+            {"Resource": "tuner2"},
+        ]
+    )
+    plugin = make_plugin(tuner_host="hdhr.local")
+
+    summary = await plugin.get_summary()
+
+    assert summary["tuners_in_use"] == 1
+    assert summary["tuner_count"] == 3

@@ -14,7 +14,7 @@ from app.storage import db
 _URL = "https://artificialanalysis.ai/api/v2/language/models/free"
 
 
-def _raw_model(model_id: str, name: str, *, coding=50.0, intelligence=60.0, output_price=5.0, tok_s=80.0) -> dict:
+def _raw_model(model_id: str, name: str, *, coding=None, intelligence=60.0, output_price=5.0, tok_s=80.0) -> dict:
     return {
         "id": model_id,
         "name": name,
@@ -66,19 +66,19 @@ async def test_get_summary_not_configured_without_a_key(tmp_db):
 
     summary = await plugin.get_summary()
 
-    assert summary == {"configured": False, "category": "coding", "models": []}
+    assert summary == {"configured": False, "category": "intelligence", "models": []}
 
 
 @respx.mock
-async def test_get_summary_fetches_and_ranks_by_coding_index_by_default(monkeypatch, tmp_db):
+async def test_get_summary_fetches_and_ranks_by_intelligence_index_by_default(monkeypatch, tmp_db):
     monkeypatch.setattr(settings, "artificial_analysis_api_key", "test-key")
     respx.get(_URL).mock(
         return_value=httpx.Response(
             200,
             json=_page(
                 [
-                    _raw_model("m1", "Low Coder", coding=10.0),
-                    _raw_model("m2", "High Coder", coding=90.0),
+                    _raw_model("m1", "Low Scorer", intelligence=10.0),
+                    _raw_model("m2", "High Scorer", intelligence=90.0),
                 ]
             ),
         )
@@ -88,7 +88,7 @@ async def test_get_summary_fetches_and_ranks_by_coding_index_by_default(monkeypa
     summary = await plugin.get_summary()
 
     assert summary["configured"] is True
-    assert summary["category"] == "coding"
+    assert summary["category"] == "intelligence"
     assert summary["stale"] is False
     assert [m["id"] for m in summary["models"]] == ["m2", "m1"]
 
@@ -96,7 +96,7 @@ async def test_get_summary_fetches_and_ranks_by_coding_index_by_default(monkeypa
 @respx.mock
 async def test_get_summary_slices_to_the_top_five(monkeypatch, tmp_db):
     monkeypatch.setattr(settings, "artificial_analysis_api_key", "test-key")
-    models = [_raw_model(f"m{i}", f"Model {i}", coding=float(i)) for i in range(10)]
+    models = [_raw_model(f"m{i}", f"Model {i}", intelligence=float(i)) for i in range(10)]
     respx.get(_URL).mock(return_value=httpx.Response(200, json=_page(models)))
     plugin = make_plugin()
 
@@ -109,7 +109,7 @@ async def test_get_summary_slices_to_the_top_five(monkeypatch, tmp_db):
 @respx.mock
 async def test_get_detail_returns_the_full_ranked_list(monkeypatch, tmp_db):
     monkeypatch.setattr(settings, "artificial_analysis_api_key", "test-key")
-    models = [_raw_model(f"m{i}", f"Model {i}", coding=float(i)) for i in range(10)]
+    models = [_raw_model(f"m{i}", f"Model {i}", intelligence=float(i)) for i in range(10)]
     respx.get(_URL).mock(return_value=httpx.Response(200, json=_page(models)))
     plugin = make_plugin()
 
@@ -241,7 +241,39 @@ async def test_returns_empty_when_never_fetched_and_api_is_down(monkeypatch, tmp
 
     summary = await plugin.get_summary()
 
-    assert summary == {"configured": True, "category": "coding", "stale": False, "models": []}
+    assert summary["configured"] is True
+    assert summary["models"] == []
+    assert summary["fetched_at"] is None
+    assert summary["error_code"] == "upstream_error"
+    assert "500" in summary["error_detail"]
+
+
+@respx.mock
+async def test_reports_auth_error_for_a_rejected_key(monkeypatch, tmp_db):
+    monkeypatch.setattr(settings, "artificial_analysis_api_key", "bad-key")
+    respx.get(_URL).mock(return_value=httpx.Response(401, json={"error": {"message": "Invalid API key"}}))
+
+    summary = await make_plugin().get_summary()
+
+    assert summary["models"] == []
+    assert summary["error_code"] == "auth"
+    assert "Invalid API key" in summary["error_detail"]
+
+
+@respx.mock
+async def test_saved_coding_category_falls_back_to_intelligence(monkeypatch, tmp_db):
+    # Upstream now returns null for every coding_index; a widget that saved
+    # "coding" must still show models rather than an empty tile.
+    monkeypatch.setattr(settings, "artificial_analysis_api_key", "test-key")
+    models = [_raw_model(f"m{i}", f"Model {i}", intelligence=float(i)) for i in range(3)]
+    respx.get(_URL).mock(return_value=httpx.Response(200, json=_page(models)))
+    plugin = make_plugin(category="coding")
+
+    summary = await plugin.get_summary()
+
+    assert summary["category"] == "intelligence"
+    assert [m["id"] for m in summary["models"]] == ["m2", "m1", "m0"]
+    plugin.validate_settings({"category": "coding"})  # still accepted from older clients
 
 
 def test_validate_settings_rejects_an_unknown_category(tmp_db):
@@ -274,22 +306,19 @@ async def test_ai_tools_reuse_the_gated_fetch_without_extra_http_calls(monkeypat
     plugin = make_plugin()
     tools = {tool.name: tool for tool in plugin.get_ai_tools()}
     assert set(tools) == {
-        "get_best_coding_ai_models",
         "get_smartest_ai_models",
         "get_cheapest_ai_models",
         "get_fastest_ai_models",
     }
 
-    coding = await tools["get_best_coding_ai_models"].handler()
     smartest = await tools["get_smartest_ai_models"].handler()
     cheapest = await tools["get_cheapest_ai_models"].handler()
     fastest = await tools["get_fastest_ai_models"].handler()
 
-    assert coding["models"][0]["id"] == "m2"
     assert smartest["models"][0]["id"] == "m1"
     assert cheapest["models"][0]["id"] == "m1"
     assert fastest["models"][0]["id"] == "m1"
-    # Four tool calls, but the underlying API is only hit once thanks to the
+    # Three tool calls, but the underlying API is only hit once thanks to the
     # shared 24h-gated _fetch() — this is the direct proof that an AI tool
     # call never burns extra budget beyond the daily gate.
     assert route.call_count == 1
@@ -299,7 +328,7 @@ async def test_ai_tools_report_not_configured_without_a_key(tmp_db):
     plugin = make_plugin()
     tools = {tool.name: tool for tool in plugin.get_ai_tools()}
 
-    result = await tools["get_best_coding_ai_models"].handler()
+    result = await tools["get_smartest_ai_models"].handler()
 
     assert result == {"models": [], "configured": False}
 
@@ -307,11 +336,11 @@ async def test_ai_tools_report_not_configured_without_a_key(tmp_db):
 @respx.mock
 async def test_ai_tools_respect_the_limit_parameter(monkeypatch, tmp_db):
     monkeypatch.setattr(settings, "artificial_analysis_api_key", "test-key")
-    models = [_raw_model(f"m{i}", f"Model {i}", coding=float(i)) for i in range(10)]
+    models = [_raw_model(f"m{i}", f"Model {i}", intelligence=float(i)) for i in range(10)]
     respx.get(_URL).mock(return_value=httpx.Response(200, json=_page(models)))
     plugin = make_plugin()
     tools = {tool.name: tool for tool in plugin.get_ai_tools()}
 
-    result = await tools["get_best_coding_ai_models"].handler(limit=3)
+    result = await tools["get_smartest_ai_models"].handler(limit=3)
 
     assert len(result["models"]) == 3

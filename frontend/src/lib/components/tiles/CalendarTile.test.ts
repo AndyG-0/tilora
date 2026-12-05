@@ -111,4 +111,23 @@ describe('CalendarTile', () => {
 		const standupItems = await screen.findAllByText('Daily Standup');
 		expect(standupItems).toHaveLength(2);
 	});
+
+	it('shows the location and keeps events past the fifth for tall tiles', async () => {
+		widgetSummary.mockResolvedValue({
+			connected: true,
+			events: Array.from({ length: 7 }, (_, i) => ({
+				id: `e${i}`,
+				title: `Event ${i}`,
+				start: `2026-01-0${i + 1}T10:00:00Z`,
+				all_day: false,
+				location: i === 0 ? 'Room 4' : null,
+			})),
+		});
+
+		render(CalendarTile, { props: { widgetId: 'calendar', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('Room 4')).toBeInTheDocument();
+		expect(screen.getByText('Event 4').closest('li')).not.toHaveClass('tile-more-h');
+		expect(screen.getByText('Event 5').closest('li')).toHaveClass('tile-more-h');
+	});
 });

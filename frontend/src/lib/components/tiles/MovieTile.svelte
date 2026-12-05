@@ -9,6 +9,7 @@
 		id: number;
 		title: string;
 		poster_url: string | null;
+		rating?: number | null;
 	}
 
 	interface MoviesSummary {
@@ -67,7 +68,14 @@
 								<div class="posters">
 									{#each items as movie (movie.id)}
 										{#if movie.poster_url}
-											<img class="poster" src={movie.poster_url} alt={movie.title} />
+											<div class="poster-wrap">
+												<img class="poster" src={movie.poster_url} alt={movie.title} />
+												{#if movie.rating}
+													<span class="rating tile-more-w" title={$_('movies.tile.rating')}
+														>★ {movie.rating.toFixed(1)}</span
+													>
+												{/if}
+											</div>
 										{/if}
 									{/each}
 								</div>
@@ -173,7 +181,26 @@
 		border-radius: 2px;
 	}
 
+	.poster-wrap {
+		position: relative;
+		flex-shrink: 0;
+	}
+
+	.rating {
+		position: absolute;
+		left: 0.2rem;
+		bottom: 0.2rem;
+		padding: 0 0.25rem;
+		border-radius: 0.25rem;
+		background: rgb(0 0 0 / 0.7);
+		color: #fff;
+		font-size: 0.65rem;
+		font-weight: 600;
+		line-height: 1.4;
+	}
+
 	.poster {
+		display: block;
 		flex-shrink: 0;
 		height: 4.5rem;
 		border-radius: 0.5rem;

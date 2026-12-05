@@ -19,6 +19,7 @@ from app.plugins.clock.plugin import ClockPlugin
 from app.plugins.container.plugin import ContainerPlugin
 from app.plugins.date.plugin import DatePlugin
 from app.plugins.discord.plugin import DiscordPlugin
+from app.plugins.epic_earth.plugin import EpicEarthPlugin
 from app.plugins.flights.plugin import FlightsPlugin
 from app.plugins.game2048.plugin import Game2048Plugin
 from app.plugins.goodreads.plugin import GoodreadsPlugin
@@ -33,6 +34,7 @@ from app.plugins.pihole.plugin import PiholePlugin
 from app.plugins.qbittorrent.plugin import QBittorrentPlugin
 from app.plugins.rss.plugin import RSSPlugin
 from app.plugins.shopping.plugin import ShoppingPlugin
+from app.plugins.space_watch.plugin import SpaceWatchPlugin
 from app.plugins.speedtest.plugin import SpeedtestPlugin
 from app.plugins.sports.plugin import SportsPlugin
 from app.plugins.steam.plugin import SteamPlugin
@@ -77,4 +79,6 @@ PLUGIN_CLASSES_BY_TYPE = {
     "speedtest": SpeedtestPlugin,
     "nasa_apod": NASAApodPlugin,
     "artificial_analysis": ArtificialAnalysisPlugin,
+    "space_watch": SpaceWatchPlugin,
+    "epic_earth": EpicEarthPlugin,
 }

@@ -181,4 +181,26 @@ describe('RSSTile', () => {
 
 		expect(await screen.findByText('No feeds selected yet — tap "Edit feeds" to choose one.')).toBeInTheDocument();
 	});
+
+	it('shows how long ago each headline was published', async () => {
+		const published = new Date(Date.now() - 3 * 3600_000).toUTCString();
+		widgetSummary.mockResolvedValue({
+			title: 'Tech News',
+			feed_groups: [
+				{
+					feed_id: 1,
+					name: 'Feed One',
+					items: [
+						{ title: 'Fresh', link: 'https://example.com/1', source: 'Feed One', published },
+						{ title: 'Undated', link: 'https://example.com/2', source: 'Feed One', published: 'not a date' },
+					],
+				},
+			],
+		});
+
+		render(RSSTile, { props: { widgetId: 'rss', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('3 hours ago')).toBeInTheDocument();
+		expect(screen.getAllByText(/ago$/)).toHaveLength(1);
+	});
 });

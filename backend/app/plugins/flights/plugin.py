@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
 import httpx
 
+from app.config import effective_settings
 from app.i18n import t
 from app.plugins.base import Plugin, ToolDef
 from app.plugins.flights.aircraft import lookup_aircraft
 from app.plugins.flights.airlines import lookup
 from app.plugins.flights.geo import is_route_plausible
+from app.plugins.health import code_for_status, error_fields
 from app.storage.cache import cache
 
 logger = logging.getLogger(__name__)
@@ -101,6 +104,191 @@ _AIRPORT_CACHE_TTL_NOT_FOUND_SECONDS = 24 * 60 * 60  # 24h — retry unfound air
 # showing meaningfully stale positions.
 _LAST_GOOD_CACHE_TTL_SECONDS = 30 * 60
 
+# One adsb.lol fetch is shared by everything asking about the same
+# (lat, lon, radius) within this window: the tile summary, the detail view,
+# the screensaver, and other household members at the same location. Without
+# it each of those fetched separately, which is what got us rate limited.
+_FRESH_CACHE_TTL_SECONDS = 60
+
+# adsb.lol's published limits (https://www.adsb.lol/docs/open-data/api/):
+# 500 requests/day per IP without a key, 1,000 with a free key from
+# adsb.lol/request, more for feeders and sponsors. Going over earns a 429
+# with Retry-After, and every response carries x-ratelimit-limit /
+# -remaining / -reset, so the budget below follows whatever limit adsb.lol
+# says applies to us instead of hard-coding one.
+#
+# Every adsb.lol request (the point feed and the routeset fallback) spends
+# from one token bucket shared by all widgets, users and locations. It
+# refills at _BUDGET_SHARE of the daily limit spread evenly over the day,
+# leaving headroom for anything else on the same IP and for restarts (which
+# refill the small burst). When the bucket is empty the last good result is
+# served as-is: a tile refresh never turns into a request we can't afford.
+_DEFAULT_DAILY_LIMIT = 500
+_BUDGET_SHARE = 0.9
+_BUDGET_BURST = 5.0
+_BUDGET_KEY = "flights:budget"
+_BUDGET_TTL_SECONDS = 2 * 24 * 60 * 60
+# Stop early when adsb.lol says this few requests are left in its window.
+_LIMIT_RESERVE = 10
+# Results older than this are flagged stale even when the reason is our own
+# pacing rather than a failure.
+_STALE_AFTER_SECONDS = 10 * 60
+
+# Backoff after adsb.lol answers 429/5xx, or reports the daily limit is
+# nearly spent. A 429 waits out Retry-After (or x-ratelimit-reset) in full,
+# up to a day, since the window is daily; a 5xx doubles from the minimum up
+# to the cap. Stored in the shared TTL cache so it expires on its own.
+_BACKOFF_MIN_SECONDS = 60
+_BACKOFF_MAX_SECONDS = 600
+_RATE_LIMIT_MAX_SECONDS = 24 * 60 * 60
+_BACKOFF_UNTIL_KEY = "flights:backoff:until"
+_BACKOFF_LEVEL_KEY = "flights:backoff:level"
+
+_fetch_locks: dict[str, asyncio.Lock] = {}
+
+
+class FlightFeedBackoffError(Exception):
+    """Raised instead of calling adsb.lol while a backoff is in force."""
+
+    def __init__(self, remaining_seconds: float) -> None:
+        super().__init__(f"adsb.lol backoff in force for another {remaining_seconds:.0f}s")
+        self.remaining_seconds = remaining_seconds
+
+
+class FlightFeedBudgetError(Exception):
+    """Raised instead of calling adsb.lol when our request budget is spent."""
+
+    def __init__(self, wait_seconds: float) -> None:
+        super().__init__(f"adsb.lol request budget spent; next request in {wait_seconds:.0f}s")
+        self.wait_seconds = wait_seconds
+
+
+def _budget_state() -> dict[str, float]:
+    now = time.monotonic()
+    state = cache.get(_BUDGET_KEY) or {"tokens": _BUDGET_BURST, "at": now, "limit": _DEFAULT_DAILY_LIMIT}
+    rate = state["limit"] * _BUDGET_SHARE / 86400
+    return {**state, "tokens": min(_BUDGET_BURST, state["tokens"] + (now - state["at"]) * rate), "at": now}
+
+
+def _take_request_token(*, keep: float = 0.0) -> bool:
+    """Spend one request from the shared budget, if at least `keep` more
+    would still be left afterwards."""
+    state = _budget_state()
+    allowed = state["tokens"] >= 1 + keep
+    if allowed:
+        state["tokens"] -= 1
+    cache.set(_BUDGET_KEY, state, _BUDGET_TTL_SECONDS)
+    return allowed
+
+
+def _seconds_until_token() -> float:
+    state = _budget_state()
+    rate = state["limit"] * _BUDGET_SHARE / 86400
+    return max(0.0, (1 - state["tokens"]) / rate)
+
+
+def _header_int(response: httpx.Response, name: str) -> int | None:
+    # x-ratelimit-limit looks like "500, 500;w=86400": the first number is
+    # the one that applies.
+    raw = response.headers.get(name, "").split(",")[0].split(";")[0].strip()
+    try:
+        return int(float(raw))
+    except ValueError:
+        return None
+
+
+def _note_rate_limit_headers(response: httpx.Response) -> None:
+    """Size the budget to adsb.lol's stated limit, and stop until its window
+    resets when it says the limit is nearly spent."""
+    limit = _header_int(response, "x-ratelimit-limit")
+    if limit and limit > 0:
+        state = _budget_state()
+        if state["limit"] != limit:
+            state["limit"] = float(limit)
+            cache.set(_BUDGET_KEY, state, _BUDGET_TTL_SECONDS)
+    remaining = _header_int(response, "x-ratelimit-remaining")
+    reset = _header_int(response, "x-ratelimit-reset")
+    if response.status_code < 400 and remaining is not None and remaining <= _LIMIT_RESERVE and reset:
+        logger.warning("adsb.lol reports %s requests left today; pausing until its limit resets", remaining)
+        _set_backoff(min(float(reset), _RATE_LIMIT_MAX_SECONDS))
+
+
+def _backoff_remaining() -> float:
+    until = cache.get(_BACKOFF_UNTIL_KEY)
+    if until is None:
+        return 0.0
+    return max(0.0, until - time.monotonic())
+
+
+def _set_backoff(delay: float) -> float:
+    delay = max(1.0, delay)
+    cache.set(_BACKOFF_UNTIL_KEY, time.monotonic() + delay, int(delay) + 1)
+    return delay
+
+
+def _start_backoff(response: httpx.Response) -> float:
+    if response.status_code == 429:
+        wait = _header_int(response, "Retry-After") or _header_int(response, "x-ratelimit-reset")
+        if wait is None:
+            level = cache.get(_BACKOFF_LEVEL_KEY) or 0
+            wait = _BACKOFF_MIN_SECONDS * (2**level)
+            cache.set(_BACKOFF_LEVEL_KEY, level + 1, _RATE_LIMIT_MAX_SECONDS)
+        return _set_backoff(min(float(wait), _RATE_LIMIT_MAX_SECONDS))
+    level = cache.get(_BACKOFF_LEVEL_KEY) or 0
+    # Level memory outlives the backoff itself so a feed that keeps failing
+    # right after each backoff ends keeps escalating.
+    cache.set(_BACKOFF_LEVEL_KEY, level + 1, _BACKOFF_MAX_SECONDS * 2)
+    return _set_backoff(min(_BACKOFF_MIN_SECONDS * (2**level), _BACKOFF_MAX_SECONDS))
+
+
+def _clear_backoff() -> None:
+    cache.delete(_BACKOFF_UNTIL_KEY)
+    cache.delete(_BACKOFF_LEVEL_KEY)
+
+
+def _format_wait(seconds: float) -> str:
+    if seconds >= 90 * 60:
+        return f"{round(seconds / 3600)} h"
+    if seconds >= 90:
+        return f"{round(seconds / 60)} min"
+    return f"{max(1, round(seconds))}s"
+
+
+def _feed_error_fields(exc: Exception) -> dict[str, Any]:
+    """Map an adsb.lol fetch failure to the shared summary error keys."""
+    if isinstance(exc, FlightFeedBackoffError):
+        return error_fields(
+            f"adsb.lol's request limit is used up; retrying in {_format_wait(exc.remaining_seconds)}",
+            "rate_limited",
+            str(exc),
+        )
+    if isinstance(exc, FlightFeedBudgetError):
+        return error_fields(
+            f"Pacing requests to stay within adsb.lol's free limit; next update in {_format_wait(exc.wait_seconds)}",
+            "rate_limited",
+            str(exc),
+        )
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        code = code_for_status(status)
+        message = (
+            "adsb.lol is rate limiting requests"
+            if code == "rate_limited"
+            else f"The flight data feed (adsb.lol) returned HTTP {status}"
+        )
+        return error_fields(message, code, f"GET {exc.request.url} -> HTTP {status}")
+    if isinstance(exc, httpx.TransportError):
+        return error_fields(
+            "Could not reach the flight data feed (adsb.lol)",
+            "unreachable",
+            f"{type(exc).__name__}: {exc}",
+        )
+    return error_fields(
+        "The flight data feed (adsb.lol) returned an unexpected response",
+        "upstream_error",
+        f"{type(exc).__name__}: {exc}",
+    )
+
 
 def _altitude_ft(ac: dict[str, Any]) -> int | float | None:
     # adsb.lol reports the literal string "ground" instead of a number for
@@ -172,6 +360,10 @@ def _last_good_cache_key(widget_id: str, requesting_user_id: str | None) -> str:
     # it has to be part of the key or one user's fallback would leak into
     # another's tile.
     return f"flights:last_good:{widget_id}:{requesting_user_id or ''}"
+
+
+def _fresh_cache_key(lat: Any, lon: Any, radius: Any) -> str:
+    return f"flights:fresh:{lat}:{lon}:{radius}"
 
 
 def _airport_summary(airport: Any) -> dict[str, Any]:
@@ -472,9 +664,18 @@ async def _fetch_routes(client: httpx.AsyncClient, flights: list[dict[str, Any]]
     # 2. Fallback to adsb.lol routeset for remaining unresolved planes
     results = []
     try:
-        response = await client.post(
-            ROUTESET_URL, json={"planes": unresolved_planes}, headers=_HEADERS, timeout=_SINGLE_REQUEST_TIMEOUT
-        )
+        if _backoff_remaining() > 0:
+            raise FlightFeedBackoffError(_backoff_remaining())
+        # Routes are a nice-to-have: only spend a request on them when the
+        # budget still has one left over for the next position update.
+        if not _take_request_token(keep=1):
+            logger.debug("Skipping adsb.lol routeset: request budget is low")
+            return routes
+        response = await client.post(ROUTESET_URL, json={"planes": unresolved_planes}, timeout=_SINGLE_REQUEST_TIMEOUT)
+        _note_rate_limit_headers(response)
+        if response.status_code == 429:
+            # Same host and limit as the point feed: back off both together.
+            _start_backoff(response)
         response.raise_for_status()
         data = response.json()
         results = data if isinstance(data, list) else []
@@ -570,7 +771,7 @@ class FlightsPlugin(Plugin):
     name = "Flights"
     # Aircraft move fast (a jet covers ~7nm/minute) so this needs to refresh
     # much more often than weather's 600s to feel "live".
-    refresh_interval_seconds = 90
+    refresh_interval_seconds = 120
     # Each household member cares about aircraft near their own location,
     # not a shared one — see Plugin.settings_scope.
     settings_scope = "personal"
@@ -586,15 +787,35 @@ class FlightsPlugin(Plugin):
         "speed_unit": "mph",
     }
 
-    async def _fetch(self, client: httpx.AsyncClient) -> list[dict[str, Any]]:
+    def _location(self) -> tuple[Any, Any, Any]:
         settings = self.config["settings"]
         lat = settings.get("latitude", self.default_settings.get("latitude", 32.7555))
         lon = settings.get("longitude", self.default_settings.get("longitude", -97.3308))
         radius = settings.get("radius_nm", self.default_settings.get("radius_nm", 15))
+        return lat, lon, radius
+
+    async def _fetch(self, client: httpx.AsyncClient) -> list[dict[str, Any]]:
+        lat, lon, radius = self._location()
         url = ADSB_URL.format(lat=lat, lon=lon, radius_nm=radius)
+        remaining = _backoff_remaining()
+        if remaining > 0:
+            raise FlightFeedBackoffError(remaining)
+        if not _take_request_token():
+            raise FlightFeedBudgetError(_seconds_until_token())
         try:
             response = await client.get(url)
+            if response.status_code == 429 or response.status_code >= 500:
+                _note_rate_limit_headers(response)
+                delay = _start_backoff(response)
+                logger.warning(
+                    "adsb.lol returned HTTP %s for widget '%s'; backing off for %.0fs",
+                    response.status_code,
+                    self.id,
+                    delay,
+                )
             response.raise_for_status()
+            _clear_backoff()
+            _note_rate_limit_headers(response)
             data = response.json()
             if isinstance(data, dict):
                 ac = data.get("ac")
@@ -617,18 +838,51 @@ class FlightsPlugin(Plugin):
         why the fallback itself lives in the in-memory cache here instead of
         their SQLite-backed equivalent.
         """
+        fresh_key = _fresh_cache_key(*self._location())
+        fresh = cache.get(fresh_key)
+        if fresh is not None:
+            return fresh
+        # Serialise fetches per location so a summary and detail request
+        # arriving together share one upstream call instead of racing.
+        lock = _fetch_locks.setdefault(fresh_key, asyncio.Lock())
+        async with lock:
+            fresh = cache.get(fresh_key)
+            if fresh is not None:
+                return fresh
+            result = await self._fetch_nearby_flights()
+            if not result.get("error"):
+                cache.set(fresh_key, result, _FRESH_CACHE_TTL_SECONDS)
+            return result
+
+    async def _fetch_nearby_flights(self) -> dict[str, Any]:
         cache_key = _last_good_cache_key(self.id, self.requesting_user_id)
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(10.0, connect=3.0),
-            headers=_HEADERS,
-        ) as client:
+        headers = dict(_HEADERS)
+        api_key = (await effective_settings()).get("adsb_lol_api_key")
+        if api_key:
+            headers["x-api-key"] = api_key
+        async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=3.0), headers=headers) as client:
             try:
                 aircraft = await self._fetch(client)
-            except Exception:
+            except Exception as exc:
                 last_good = cache.get(cache_key)
+                if isinstance(exc, FlightFeedBudgetError) and last_good is not None:
+                    # Our own pacing, not a failure: the last positions are
+                    # at most a few minutes old, so show them without alarm.
+                    age = time.time() - last_good.get("fetched_ts", 0)
+                    return {
+                        "flights": last_good["flights"],
+                        "stale": age > _STALE_AFTER_SECONDS,
+                        "fetched_at": last_good["fetched_at"],
+                    }
+                errors = _feed_error_fields(exc)
                 if last_good is not None:
-                    return {"flights": last_good["flights"], "stale": True, "fetched_at": last_good["fetched_at"]}
-                return {"flights": [], "stale": False, "fetched_at": None}
+                    return {
+                        "flights": last_good["flights"],
+                        "stale": True,
+                        "fetched_at": last_good["fetched_at"],
+                        **errors,
+                    }
+                return {"flights": [], "stale": False, "fetched_at": None, **errors}
 
             flights = [_normalize(ac) for ac in aircraft if isinstance(ac, dict) and ac.get("alt_baro") != "ground"]
             flights.sort(key=lambda f: f["distance_nm"] if f["distance_nm"] is not None else float("inf"))
@@ -664,7 +918,11 @@ class FlightsPlugin(Plugin):
                 flight["photo_link"] = photo.get("photo_link")
 
         fetched_at = datetime.now(UTC).isoformat()
-        cache.set(cache_key, {"flights": flights, "fetched_at": fetched_at}, _LAST_GOOD_CACHE_TTL_SECONDS)
+        cache.set(
+            cache_key,
+            {"flights": flights, "fetched_at": fetched_at, "fetched_ts": time.time()},
+            _LAST_GOOD_CACHE_TTL_SECONDS,
+        )
         return {"flights": flights, "stale": False, "fetched_at": fetched_at}
 
     async def get_summary(self) -> dict[str, Any]:
@@ -679,6 +937,7 @@ class FlightsPlugin(Plugin):
             "truncated": len(flights) > _FLIGHT_CAP,
             "stale": result["stale"],
             "fetched_at": result["fetched_at"],
+            **{k: result[k] for k in ("error", "error_code", "error_detail") if k in result},
         }
 
     async def get_detail(self) -> dict[str, Any]:
@@ -696,6 +955,7 @@ class FlightsPlugin(Plugin):
             "truncated": len(flights) > _FLIGHT_CAP,
             "stale": result["stale"],
             "fetched_at": result["fetched_at"],
+            **{k: result[k] for k in ("error", "error_code", "error_detail") if k in result},
         }
 
     def get_ai_tools(self) -> list[ToolDef]:

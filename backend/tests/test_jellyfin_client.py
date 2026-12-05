@@ -53,12 +53,30 @@ def test_item_dict_maps_fields():
         "id": "abc",
         "name": "Movie Night",
         "type": "Movie",
+        "series_name": None,
         "overview": "A movie.",
         "year": 2020,
         "is_folder": False,
         "has_poster": True,
+        "poster_item_id": "abc",
         "runtime_minutes": 100,
     }
+
+
+def test_item_dict_episode_without_artwork_uses_series_poster():
+    result = jellyfin_client._item_dict(
+        {
+            "Id": "ep1",
+            "Type": "Episode",
+            "SeriesName": "NFL Football",
+            "SeriesId": "series1",
+            "SeriesPrimaryImageTag": "tag",
+            "ImageTags": {},
+        }
+    )
+    assert result["has_poster"] is True
+    assert result["poster_item_id"] == "series1"
+    assert result["series_name"] == "NFL Football"
 
 
 def test_item_dict_defaults_when_fields_missing():
@@ -71,7 +89,11 @@ def test_item_dict_defaults_when_fields_missing():
 async def test_resolve_connection_api_key_mode_makes_no_request():
     conn = await jellyfin_client.resolve_connection(API_KEY_SETTINGS, "w1")
     assert conn.base_url == "http://jf.local:8096"
-    assert conn.headers == {"X-Emby-Token": "k1"}
+    assert conn.headers["Authorization"].startswith('MediaBrowser Client="Tilora"')
+    assert conn.headers["Authorization"].endswith('Token="k1"')
+    assert 'DeviceId="dashboard-w1"' in conn.headers["Authorization"]
+    # Legacy header deprecated in Jellyfin 10.11, disabled by default in 12.0.
+    assert "X-Emby-Token" not in conn.headers
     assert conn.user_id is None
 
 
@@ -89,7 +111,8 @@ async def test_resolve_connection_password_mode_authenticates_and_caches():
     conn = await jellyfin_client.resolve_connection(PASSWORD_SETTINGS, "w2")
 
     assert route.called
-    assert conn.headers == {"X-Emby-Token": "tok1"}
+    assert conn.headers["Authorization"].endswith('Token="tok1"')
+    assert "X-Emby-Token" not in conn.headers
     assert conn.user_id == "u1"
     assert cache.get("jellyfin_token:w2") == {"access_token": "tok1", "user_id": "u1"}
 
@@ -179,10 +202,12 @@ async def test_list_children_uses_media_folders_for_api_key_mode():
             "id": "lib1",
             "name": "Movies",
             "type": "",
+            "series_name": None,
             "overview": None,
             "year": None,
             "is_folder": True,
             "has_poster": False,
+            "poster_item_id": None,
             "runtime_minutes": None,
         }
     ]
@@ -361,7 +386,7 @@ async def test_open_hls_resource_streams_bytes_with_auth_header():
     await client.aclose()
 
     assert route.called
-    assert route.calls.last.request.headers.get("x-emby-token") == "k1"
+    assert route.calls.last.request.headers.get("authorization").endswith('Token="k1"')
     assert content == b"segment-bytes"
 
 
@@ -510,3 +535,66 @@ async def test_fetch_subtitle_vtt_returns_content():
 
     assert route.called
     assert content.startswith(b"WEBVTT")
+
+
+@respx.mock
+async def test_request_401_with_api_key_is_an_auth_error():
+    respx.get("http://jf.local:8096/System/Info").mock(return_value=httpx.Response(401))
+
+    with pytest.raises(jellyfin_client.JellyfinError) as exc_info:
+        await jellyfin_client.test_connection(API_KEY_SETTINGS, "w1")
+    assert exc_info.value.code == "auth"
+    assert "401" in str(exc_info.value)
+
+
+@respx.mock
+async def test_unreachable_server_is_an_unreachable_error():
+    respx.get("http://jf.local:8096/System/Info").mock(side_effect=httpx.ConnectError("refused"))
+
+    with pytest.raises(jellyfin_client.JellyfinError) as exc_info:
+        await jellyfin_client.test_connection(API_KEY_SETTINGS, "w1")
+    assert exc_info.value.code == "unreachable"
+
+
+@respx.mock
+async def test_non_json_reply_is_a_jellyfin_error_not_a_crash():
+    respx.get("http://jf.local:8096/Items").mock(
+        return_value=httpx.Response(200, text="<html>proxy login</html>", headers={"content-type": "text/html"})
+    )
+
+    with pytest.raises(jellyfin_client.JellyfinError, match="unexpected response"):
+        await jellyfin_client.list_recent_items(API_KEY_SETTINGS, "w1")
+
+
+@respx.mock
+async def test_login_with_unexpected_body_is_a_jellyfin_error():
+    respx.post("http://jf.local:8096/Users/AuthenticateByName").mock(return_value=httpx.Response(200, json={}))
+
+    with pytest.raises(jellyfin_client.JellyfinError, match="unexpected"):
+        await jellyfin_client.resolve_connection(PASSWORD_SETTINGS, "w9")
+
+
+@respx.mock
+async def test_test_connection_reports_server_name_and_version():
+    respx.get("http://jf.local:8096/System/Info").mock(
+        return_value=httpx.Response(200, json={"ServerName": "Den", "Version": "10.11.11"})
+    )
+
+    assert await jellyfin_client.test_connection(API_KEY_SETTINGS, "w1") == "Den (10.11.11)"
+
+
+@respx.mock
+async def test_recent_items_show_one_episode_per_series():
+    episodes = [
+        {"Id": f"ep{n}", "Type": "Episode", "SeriesId": "series1", "SeriesPrimaryImageTag": "t"} for n in range(5)
+    ]
+    movie = {"Id": "m1", "Type": "Movie", "ImageTags": {"Primary": "t"}}
+    other = {"Id": "ep9", "Type": "Episode", "SeriesId": "series2", "SeriesPrimaryImageTag": "t"}
+    route = respx.get("http://jf.local:8096/Items").mock(
+        return_value=httpx.Response(200, json={"Items": [*episodes, movie, other]})
+    )
+
+    items = await jellyfin_client.list_recent_items(API_KEY_SETTINGS, "w1", limit=8)
+
+    assert [item["id"] for item in items] == ["ep0", "m1", "ep9"]
+    assert route.calls.last.request.url.params["Limit"] == "32"

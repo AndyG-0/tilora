@@ -124,6 +124,22 @@ describe('Screensaver', () => {
 		expect(widgetDetail).not.toHaveBeenCalledWith('w-jf');
 	});
 
+	it('skips a slide whose feed failed and has nothing to show', async () => {
+		widgets.set([{ ...dateWidget('w-fl'), type: 'flights' }, dateWidget('w1')]);
+		widgetDetail.mockImplementation(async (id: string) =>
+			id === 'w-fl'
+				? { location_name: 'Home', flights: [], error: 'Rate limited', error_code: 'rate_limited' }
+				: { timezone: 'America/New_York' },
+		);
+
+		render(Screensaver, {
+			props: { settings: settings({ widget_ids: ['w-fl', 'w1'] }), ondismiss: vi.fn() },
+		});
+
+		await vi.waitFor(() => expect(screen.getByText(/America\/New_York/)).toBeInTheDocument());
+		expect(widgetDetail).toHaveBeenCalledWith('w-fl');
+	});
+
 	it('forwards the configured text animation style to the dispatcher', async () => {
 		widgetDetail.mockResolvedValue({ timezone: 'UTC' });
 

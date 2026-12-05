@@ -2,6 +2,8 @@
 	import { pollWidget } from '$lib/polling';
 	import { api, type ContainerSummary } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
@@ -24,6 +26,10 @@
 	}
 
 	pollWidget(refresh, refreshIntervalSeconds * 1000);
+
+	// A 1-row tile fits about five rows; taller tiles reveal the rest.
+	const COMPACT_COUNT = 5;
+	const TALL_COUNT = 12;
 </script>
 
 <TileCard {widgetId}>
@@ -33,7 +39,7 @@
 	{:else if !summary.connected}
 		<div class="hint">{$_('common.not_connected')}</div>
 	{:else if summary.error}
-		<div class="hint error">{summary.error}</div>
+		<TileError error={summaryError(summary)!} />
 	{:else}
 		<div class="counts">
 			<span class="running">{$_('container.tile.running', { values: { count: summary.running_count } })}</span>
@@ -42,10 +48,14 @@
 			{/if}
 		</div>
 		<ul class="containers">
-			{#each summary.containers.slice(0, 5) as container (container.name)}
-				<li>
+			{#each summary.containers.slice(0, TALL_COUNT) as container, index (container.name)}
+				<li class:tile-more-h={index >= COMPACT_COUNT}>
 					<span class="dot" class:on={container.state === 'running'}></span>
-					{container.name}
+					<span class="name">{container.name}</span>
+					{#if container.image}
+						<span class="image tile-more-wh">{container.image}</span>
+					{/if}
+					<span class="detail tile-more-w">{container.status}</span>
 				</li>
 			{/each}
 		</ul>
@@ -62,10 +72,6 @@
 
 	.hint {
 		color: var(--color-text-muted);
-	}
-
-	.hint.error {
-		color: var(--color-error);
 	}
 
 	.counts {
@@ -101,6 +107,31 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.image,
+	.detail {
+		color: var(--color-text-muted);
+		font-size: 0.75rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.image {
+		flex: 0 1 auto;
+	}
+
+	.detail {
+		margin-left: auto;
+		flex-shrink: 0;
+		max-width: 50%;
 	}
 
 	.dot {

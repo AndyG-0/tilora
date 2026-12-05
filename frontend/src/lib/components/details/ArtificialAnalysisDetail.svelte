@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import TileError from '$lib/components/tiles/TileError.svelte';
+	import { summaryError } from '$lib/tileErrors';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
-	type Category = 'coding' | 'intelligence' | 'cost' | 'speed';
+	type Category = 'intelligence' | 'cost' | 'speed';
 
 	interface ModelRow {
 		id: string;
@@ -27,10 +29,11 @@
 		stale?: boolean;
 		fetched_at?: string;
 		models: ModelRow[];
+		error?: string;
+		error_code?: string;
 	}
 
 	const CATEGORY_TABS: { key: Category; labelKey: string }[] = [
-		{ key: 'coding', labelKey: 'artificial_analysis.category.coding' },
 		{ key: 'intelligence', labelKey: 'artificial_analysis.category.intelligence' },
 		{ key: 'cost', labelKey: 'artificial_analysis.category.cost' },
 		{ key: 'speed', labelKey: 'artificial_analysis.category.speed' },
@@ -38,7 +41,6 @@
 
 	// [sort field, true = ascending]
 	const SORT_KEY: Record<Category, [keyof ModelRow, boolean]> = {
-		coding: ['coding_index', false],
 		intelligence: ['intelligence_index', false],
 		cost: ['blended_price_per_1m', true],
 		speed: ['output_tokens_per_second', false],
@@ -61,6 +63,7 @@
 	let error = $state<string | null>(null);
 
 	const widgetId = $derived(page.params.id!);
+	const sourceError = $derived(summaryError(data));
 
 	const rankedModels = $derived.by(() => {
 		const [sortField, ascending] = SORT_KEY[activeCategory];
@@ -75,7 +78,6 @@
 	});
 
 	function metricLabel(model: ModelRow): string {
-		if (activeCategory === 'coding') return model.coding_index != null ? model.coding_index.toFixed(1) : '—';
 		if (activeCategory === 'intelligence')
 			return model.intelligence_index != null ? model.intelligence_index.toFixed(1) : '—';
 		if (activeCategory === 'cost')
@@ -141,6 +143,9 @@
 				values: { fetched_at: new Date(data.fetched_at).toLocaleString() },
 			})}
 		</p>
+		{#if sourceError}
+			<TileError error={sourceError} compact />
+		{/if}
 	{/if}
 
 	<div class="tabs">
@@ -163,7 +168,9 @@
 		bind:value={searchInput}
 	/>
 
-	{#if rankedModels.length === 0}
+	{#if data.models.length === 0 && sourceError}
+		<TileError error={sourceError} />
+	{:else if rankedModels.length === 0}
 		<p class="hint">{$_('common.no_data')}</p>
 	{:else}
 		<div class="list">

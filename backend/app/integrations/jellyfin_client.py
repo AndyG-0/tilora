@@ -1,11 +1,16 @@
 """Jellyfin HTTP client for the Jellyfin plugin.
 
-Two auth modes: a server-issued API key (Dashboard -> API Keys), sent as
-`X-Emby-Token` with no live login step, or a real user's username/password,
+Two auth modes: a server-issued API key (Dashboard -> API Keys), used as
+the token directly with no live login step, or a real user's username/password,
 exchanged once for an access token via `/Users/AuthenticateByName` and
 cached in-memory (see `storage/cache.py`) until a 401 forces re-auth. The
 API-key path has no user context, so it falls back to the server-wide
 library/item endpoints instead of the personalized `/Users/{id}/...` ones.
+
+Either way the token is sent in the `Authorization: MediaBrowser ...,
+Token="..."` header. Jellyfin 10.11 deprecated the legacy `X-Emby-Token`
+header and `api_key` query parameter (servers can switch them off) and 12.0
+disables them by default.
 """
 
 from __future__ import annotations
@@ -33,7 +38,15 @@ _STREAM_READ_TIMEOUT_SECONDS = 60
 
 
 class JellyfinError(Exception):
-    """Raised when a Jellyfin server can't be reached or rejects a request."""
+    """Raised when a Jellyfin server can't be reached or rejects a request.
+
+    The message is short and safe to show users. ``code`` is one of the
+    shared error codes in app.plugins.health.
+    """
+
+    def __init__(self, message: str, code: str = "upstream_error") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass
@@ -56,13 +69,29 @@ def _base_url(settings: dict[str, Any]) -> str:
     return f"{scheme}://{settings['host']}:{settings.get('port', 8096)}"
 
 
-def _auth_header(widget_id: str) -> dict[str, str]:
-    return {
-        "Authorization": (
-            f'MediaBrowser Client="{_DEVICE_NAME}", Device="{_DEVICE_NAME}", '
-            f'DeviceId="dashboard-{widget_id}", Version="{CURRENT_VERSION}"'
+def _auth_header(widget_id: str, token: str | None = None) -> dict[str, str]:
+    value = (
+        f'MediaBrowser Client="{_DEVICE_NAME}", Device="{_DEVICE_NAME}", '
+        f'DeviceId="dashboard-{widget_id}", Version="{CURRENT_VERSION}"'
+    )
+    if token:
+        value += f', Token="{token}"'
+    return {"Authorization": value}
+
+
+def _json(response: httpx.Response) -> Any:
+    """Parse a Jellyfin JSON body, turning a non-JSON reply (e.g. a reverse
+    proxy's HTML error page) into a JellyfinError instead of a 500."""
+    try:
+        return response.json()
+    except ValueError as exc:
+        content_type = response.headers.get("content-type", "unknown")
+        logger.warning(
+            "Jellyfin returned non-JSON from %s (HTTP %s, %s)", response.request.url, response.status_code, content_type
         )
-    }
+        raise JellyfinError(
+            f"Jellyfin returned an unexpected response (HTTP {response.status_code}, {content_type})"
+        ) from exc
 
 
 async def _authenticate_by_name(base_url: str, widget_id: str, username: str, password: str) -> dict[str, str]:
@@ -75,14 +104,17 @@ async def _authenticate_by_name(base_url: str, widget_id: str, username: str, pa
             )
         except httpx.HTTPError as exc:
             logger.warning("Jellyfin login request failed: %s", exc)
-            raise JellyfinError("Could not reach the Jellyfin server") from exc
+            raise JellyfinError(f"Could not reach the Jellyfin server at {base_url}", "unreachable") from exc
     if response.status_code == 401:
-        raise JellyfinError("Jellyfin rejected that username/password.")
+        raise JellyfinError("Jellyfin rejected that username/password.", "auth")
     if response.status_code >= 400:
         raise JellyfinError(f"Jellyfin login failed (HTTP {response.status_code}).")
 
-    data = response.json()
-    token = {"access_token": data["AccessToken"], "user_id": data["User"]["Id"]}
+    data = _json(response)
+    try:
+        token = {"access_token": data["AccessToken"], "user_id": data["User"]["Id"]}
+    except (KeyError, TypeError) as exc:
+        raise JellyfinError("Jellyfin login returned an unexpected response") from exc
     cache.set(f"jellyfin_token:{widget_id}", token, _TOKEN_TTL_SECONDS)
     return token
 
@@ -98,18 +130,18 @@ async def resolve_connection(
         if token is None:
             username, password = settings.get("username"), settings.get("password")
             if not username or not password:
-                raise JellyfinError("A Jellyfin username and password are required.")
+                raise JellyfinError("A Jellyfin username and password are required.", "misconfigured")
             token = await _authenticate_by_name(base_url, widget_id, username, password)
         return JellyfinConnection(
             base_url=base_url,
-            headers={"X-Emby-Token": token["access_token"]},
+            headers=_auth_header(widget_id, token["access_token"]),
             user_id=token["user_id"],
         )
 
     api_key = settings.get("api_key")
     if not api_key:
-        raise JellyfinError("A Jellyfin API key is required.")
-    return JellyfinConnection(base_url=base_url, headers={"X-Emby-Token": api_key}, user_id=None)
+        raise JellyfinError("A Jellyfin API key is required.", "misconfigured")
+    return JellyfinConnection(base_url=base_url, headers=_auth_header(widget_id, api_key), user_id=None)
 
 
 async def _request(
@@ -126,7 +158,7 @@ async def _request(
             response = await client.request(method, f"{conn.base_url}{path}", headers=conn.headers, params=params)
     except httpx.HTTPError as exc:
         logger.warning("Jellyfin request failed: %s", exc)
-        raise JellyfinError("Could not reach the Jellyfin server") from exc
+        raise JellyfinError(f"Could not reach the Jellyfin server at {conn.base_url}", "unreachable") from exc
 
     if response.status_code == 401 and settings.get("auth_mode") == "password":
         # The cached access token expired/was revoked server-side — re-auth
@@ -137,30 +169,75 @@ async def _request(
                 response = await client.request(method, f"{conn.base_url}{path}", headers=conn.headers, params=params)
         except httpx.HTTPError as exc:
             logger.warning("Jellyfin request failed after re-auth: %s", exc)
-            raise JellyfinError("Could not reach the Jellyfin server") from exc
+            raise JellyfinError(f"Could not reach the Jellyfin server at {conn.base_url}", "unreachable") from exc
 
+    if response.status_code in (401, 403):
+        hint = "API key" if settings.get("auth_mode") != "password" else "login"
+        raise JellyfinError(f"Jellyfin rejected the {hint} (HTTP {response.status_code}) for {path}", "auth")
     if response.status_code >= 400:
-        raise JellyfinError(f"Jellyfin request failed (HTTP {response.status_code}).")
+        raise JellyfinError(f"Jellyfin request failed (HTTP {response.status_code}) for {path}")
     return response
 
 
 async def test_connection(settings: dict[str, Any], widget_id: str) -> str:
     response = await _request("GET", "/System/Info", settings=settings, widget_id=widget_id)
-    return response.json().get("ServerName", "Jellyfin")
+    info = _json(response)
+    name = info.get("ServerName", "Jellyfin") if isinstance(info, dict) else "Jellyfin"
+    version = info.get("Version") if isinstance(info, dict) else None
+    return f"{name} ({version})" if version else name
+
+
+def _poster_item_id(item: dict[str, Any]) -> str | None:
+    """The item whose Primary image to show for `item`: its own, or for an
+    episode with no artwork of its own (common for recordings and sports),
+    its series' poster, the same fallback Jellyfin's own web client uses."""
+    if (item.get("ImageTags") or {}).get("Primary"):
+        return item["Id"]
+    if item.get("SeriesId") and item.get("SeriesPrimaryImageTag"):
+        return item["SeriesId"]
+    return None
 
 
 def _item_dict(item: dict[str, Any]) -> dict[str, Any]:
     runtime_ticks = item.get("RunTimeTicks")
+    poster_item_id = _poster_item_id(item)
     return {
         "id": item["Id"],
         "name": item.get("Name", ""),
         "type": item.get("Type", ""),
+        "series_name": item.get("SeriesName"),
         "overview": item.get("Overview"),
         "year": item.get("ProductionYear"),
         "is_folder": bool(item.get("IsFolder")),
-        "has_poster": bool((item.get("ImageTags") or {}).get("Primary")),
+        "has_poster": poster_item_id is not None,
+        "poster_item_id": poster_item_id,
         "runtime_minutes": round(runtime_ticks / 600_000_000) if runtime_ticks else None,
     }
+
+
+def _one_per_series(items: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    """Keep the newest episode of each series, so eight new episodes of one
+    show don't fill the whole "recently added" row with the same poster."""
+    seen: set[str] = set()
+    kept: list[dict[str, Any]] = []
+    for item in items:
+        series_id = item.get("SeriesId") if item.get("Type") == "Episode" else None
+        if series_id:
+            if series_id in seen:
+                continue
+            seen.add(series_id)
+        kept.append(item)
+        if len(kept) >= limit:
+            break
+    return kept
+
+
+def _items(response: httpx.Response) -> list[dict[str, Any]]:
+    body = _json(response)
+    items = body.get("Items", []) if isinstance(body, dict) else None
+    if not isinstance(items, list):
+        raise JellyfinError("Jellyfin returned an unexpected item list")
+    return [item for item in items if isinstance(item, dict) and "Id" in item]
 
 
 async def list_children(settings: dict[str, Any], widget_id: str, parent_id: str | None) -> list[dict[str, Any]]:
@@ -169,7 +246,7 @@ async def list_children(settings: dict[str, Any], widget_id: str, parent_id: str
     if parent_id is None:
         path = f"/Users/{conn.user_id}/Views" if conn.user_id else "/Library/MediaFolders"
         response = await _request("GET", path, settings=settings, widget_id=widget_id)
-        items = response.json().get("Items", [])
+        items = _items(response)
         return [_item_dict(item) for item in items]
 
     path = f"/Users/{conn.user_id}/Items" if conn.user_id else "/Items"
@@ -180,7 +257,7 @@ async def list_children(settings: dict[str, Any], widget_id: str, parent_id: str
         widget_id=widget_id,
         params={"ParentId": parent_id, "Fields": "Overview", "SortBy": "IsFolder,SortName", "SortOrder": "Ascending"},
     )
-    items = response.json().get("Items", [])
+    items = _items(response)
     return [_item_dict(item) for item in items]
 
 
@@ -197,10 +274,12 @@ async def list_recent_items(settings: dict[str, Any], widget_id: str, limit: int
             "SortBy": "DateCreated",
             "SortOrder": "Descending",
             "IncludeItemTypes": "Movie,Episode",
-            "Limit": limit,
+            # Over-fetch so there are still `limit` items after collapsing
+            # episodes of the same series.
+            "Limit": limit * 4,
         },
     )
-    items = response.json().get("Items", [])
+    items = _one_per_series(_items(response), limit)
     return [_item_dict(item) for item in items]
 
 
@@ -218,7 +297,7 @@ async def list_resume_items(settings: dict[str, Any], widget_id: str, limit: int
         widget_id=widget_id,
         params={"Limit": limit, "Fields": "Overview"},
     )
-    items = response.json().get("Items", [])
+    items = _items(response)
     return [_item_dict(item) for item in items]
 
 

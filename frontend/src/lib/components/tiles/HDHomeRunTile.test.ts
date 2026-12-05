@@ -66,4 +66,21 @@ describe('HDHomeRunTile', () => {
 
 		expect(goto).toHaveBeenCalledWith('/widget/hdhr?watch=4.1');
 	});
+
+	it('shows how many tuners are in use', async () => {
+		widgetSummary.mockResolvedValue({
+			tuner_connected: true,
+			dvr_connected: false,
+			channel_count: 42,
+			tuners_in_use: 1,
+			tuner_count: 3,
+			guide_available: false,
+			now_playing: [],
+			active_recordings_count: 0,
+		});
+
+		render(HDHomeRunTile, { props: { widgetId: 'hdhr', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText(/1\/3 tuners in use/)).toBeInTheDocument();
+	});
 });

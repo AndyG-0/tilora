@@ -34,7 +34,7 @@
 		<div class="title">{summary?.title ?? $_('bookmarks.tile.default_title')}</div>
 		{#if summary?.bookmarks.length}
 			<ul class="items">
-				{#each summary.bookmarks as bookmark (bookmark.url)}
+				{#each summary.bookmarks as bookmark, i (`${i}:${bookmark.url}`)}
 					<li>
 						<a
 							href={isSafeUrl(bookmark.url) ? bookmark.url : undefined}
