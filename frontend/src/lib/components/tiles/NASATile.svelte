@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import type { NASAApodSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { summaryError } from '$lib/tileErrors';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import type { NASAApodSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { SCREENSAVER_COMPONENTS } from '$lib/widgetComponents';
-	import { loadComponent } from '$lib/lazyWidgetComponent';
-	import { isScreensaverWordyType, type TextAnimationStyle, type FlipboardPattern } from '$lib/screensaverTypes';
+	import { SCREENSAVER_COMPONENTS } from '#lib/widgetComponents.js';
+	import { loadComponent } from '#lib/lazyWidgetComponent.js';
+	import { isScreensaverWordyType, type TextAnimationStyle, type FlipboardPattern } from '#lib/screensaverTypes.js';
 	import WordyScreensaver from './WordyScreensaver.svelte';
 	import PhotoScreensaver from './PhotoScreensaver.svelte';
 	import FlightsScreensaver from './FlightsScreensaver.svelte';

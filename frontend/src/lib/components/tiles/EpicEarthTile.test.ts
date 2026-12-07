@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 
 const { widgetSummary } = vi.hoisted(() => ({ widgetSummary: vi.fn() }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
 
 import EpicEarthTile from './EpicEarthTile.svelte';
 

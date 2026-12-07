@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { api, type ScreensaverSettings } from '$lib/api';
+import { api, type ScreensaverSettings } from '#lib/api.js';
 
 // null until loaded for the current user — +layout.svelte's idle timer
 // treats a null value the same as "disabled" so nothing can arm before a

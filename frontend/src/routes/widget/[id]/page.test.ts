@@ -5,12 +5,12 @@ const { renameWidget, goto } = vi.hoisted(() => ({
 	renameWidget: vi.fn(),
 	goto: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { renameWidget } }));
+vi.mock('#lib/api.js', () => ({ api: { renameWidget } }));
 vi.mock('$app/navigation', () => ({ goto }));
 
 import Page from './+page.svelte';
 
-vi.mock('$lib/widgetComponents', () => ({
+vi.mock('#lib/widgetComponents.js', () => ({
 	DETAIL_COMPONENTS: { stub: () => import('./widget-detail.test-stub.svelte') },
 }));
 

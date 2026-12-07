@@ -1,7 +1,7 @@
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
 	import type { Map as LeafletMap, TileLayer } from 'leaflet';
-	import { theme } from '$lib/stores/theme';
+	import { theme } from '#lib/stores/theme.js';
 	import { _ } from 'svelte-i18n';
 
 	const RAINVIEWER_URL = 'https://api.rainviewer.com/public/weather-maps.json';

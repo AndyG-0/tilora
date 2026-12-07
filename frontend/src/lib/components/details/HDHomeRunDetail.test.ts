@@ -45,7 +45,7 @@ vi.mock('mpegts.js', () => ({
 		ErrorTypes: { NETWORK_ERROR: 'NetworkError', MEDIA_ERROR: 'MediaError' },
 	},
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		widgetDetail,
 		updateWidgetSettings,
@@ -70,7 +70,7 @@ vi.mock('$app/state', () => ({
 	},
 }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import HDHomeRunDetail from './HDHomeRunDetail.svelte';
 
 const notConnected = {
@@ -213,7 +213,7 @@ describe('HDHomeRunDetail', () => {
 		render(HDHomeRunDetail, { props: { data: connected } });
 
 		expect(screen.getByRole('dialog', { name: '4.1 KDFW' })).toBeInTheDocument();
-		expect(goto).toHaveBeenCalledWith(expect.any(URL), { replaceState: true, noScroll: true, keepFocus: true });
+		expect(goto).toHaveBeenCalledWith(expect.any(URL), { replace: true, reset: false });
 		const calledUrl = goto.mock.calls[0][0] as URL;
 		expect(calledUrl.searchParams.get('watch')).toBeNull();
 	});

@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import { renderMarkdown } from '$lib/markdown';
-	import { scrollFade } from '$lib/scrollFade';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import { renderMarkdown } from '#lib/markdown.js';
+	import { scrollFade } from '#lib/scrollFade.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
 
 	interface AISummary {

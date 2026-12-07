@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type BF6Detail } from '$lib/api';
+	import { api, type BF6Detail } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -135,62 +135,64 @@
 			</div>
 			<ul class="stats-grid">
 				<li>
-					<span class="stat-label">{$_('bf6.detail.stat_kills')}</span><span class="stat-value">{bf6.player.kills}</span
-					>
+					<span class="stat-label">{$_('bf6.detail.stat_kills')}</span><span class="stat-value">
+						{bf6.player.kills}
+					</span>
 				</li>
 				<li>
-					<span class="stat-label">{$_('bf6.detail.stat_deaths')}</span><span class="stat-value"
-						>{bf6.player.deaths}</span
-					>
+					<span class="stat-label">{$_('bf6.detail.stat_deaths')}</span><span class="stat-value">
+						{bf6.player.deaths}
+					</span>
 				</li>
 				<li>
-					<span class="stat-label">{$_('bf6.detail.stat_kd')}</span><span class="stat-value"
-						>{bf6.player.kill_death.toFixed(2)}</span
-					>
+					<span class="stat-label">{$_('bf6.detail.stat_kd')}</span><span class="stat-value">
+						{bf6.player.kill_death.toFixed(2)}
+					</span>
 				</li>
 				<li>
 					<span class="stat-label">{$_('bf6.detail.stat_wins')}</span><span class="stat-value">{bf6.player.wins}</span>
 				</li>
 				<li>
-					<span class="stat-label">{$_('bf6.detail.stat_losses')}</span><span class="stat-value"
-						>{bf6.player.loses}</span
-					>
+					<span class="stat-label">{$_('bf6.detail.stat_losses')}</span><span class="stat-value">
+						{bf6.player.loses}
+					</span>
 				</li>
 				{#if bf6.player.win_percent}
 					<li>
-						<span class="stat-label">{$_('bf6.detail.stat_win_percent')}</span><span class="stat-value"
-							>{bf6.player.win_percent}</span
-						>
+						<span class="stat-label">{$_('bf6.detail.stat_win_percent')}</span><span class="stat-value">
+							{bf6.player.win_percent}
+						</span>
 					</li>
 				{/if}
 				{#if bf6.player.accuracy}
 					<li>
-						<span class="stat-label">{$_('bf6.detail.stat_accuracy')}</span><span class="stat-value"
-							>{bf6.player.accuracy}</span
-						>
+						<span class="stat-label">{$_('bf6.detail.stat_accuracy')}</span><span class="stat-value">
+							{bf6.player.accuracy}
+						</span>
 					</li>
 				{/if}
 				{#if bf6.player.headshots}
 					<li>
-						<span class="stat-label">{$_('bf6.detail.stat_headshots')}</span><span class="stat-value"
-							>{bf6.player.headshots}</span
-						>
+						<span class="stat-label">{$_('bf6.detail.stat_headshots')}</span><span class="stat-value">
+							{bf6.player.headshots}
+						</span>
 					</li>
 				{/if}
 				<li>
-					<span class="stat-label">{$_('bf6.detail.stat_score')}</span><span class="stat-value">{bf6.player.score}</span
-					>
+					<span class="stat-label">{$_('bf6.detail.stat_score')}</span><span class="stat-value">
+						{bf6.player.score}
+					</span>
 				</li>
 				<li>
-					<span class="stat-label">{$_('bf6.detail.stat_matches')}</span><span class="stat-value"
-						>{bf6.player.matches_played}</span
-					>
+					<span class="stat-label">{$_('bf6.detail.stat_matches')}</span><span class="stat-value">
+						{bf6.player.matches_played}
+					</span>
 				</li>
 				{#if bf6.player.time_played}
 					<li>
-						<span class="stat-label">{$_('bf6.detail.stat_time_played')}</span><span class="stat-value"
-							>{bf6.player.time_played}</span
-						>
+						<span class="stat-label">{$_('bf6.detail.stat_time_played')}</span><span class="stat-value">
+							{bf6.player.time_played}
+						</span>
 					</li>
 				{/if}
 			</ul>

@@ -1,15 +1,15 @@
 <script lang="ts">
-	import FlightDataCredit from '$lib/components/FlightDataCredit.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { summaryError } from '$lib/tileErrors';
+	import FlightDataCredit from '#lib/components/FlightDataCredit.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
 	import { page } from '$app/state';
-	import { api, type CityResult } from '$lib/api';
-	import { airlineLogoSrc } from '$lib/airlineLogos';
-	import { formatAircraftTooltip, formatAirlineTooltip, formatSpeedTooltip } from '$lib/aircraftTypes';
-	import BoardText from '$lib/components/BoardText.svelte';
-	import AircraftIcon from '$lib/components/AircraftIcon.svelte';
-	import AircraftPhoto from '$lib/components/AircraftPhoto.svelte';
-	import FlightsMap from '$lib/components/FlightsMap.svelte';
+	import { api, type CityResult } from '#lib/api.js';
+	import { airlineLogoSrc } from '#lib/airlineLogos.js';
+	import { formatAircraftTooltip, formatAirlineTooltip, formatSpeedTooltip } from '#lib/aircraftTypes.js';
+	import BoardText from '#lib/components/BoardText.svelte';
+	import AircraftIcon from '#lib/components/AircraftIcon.svelte';
+	import AircraftPhoto from '#lib/components/AircraftPhoto.svelte';
+	import FlightsMap from '#lib/components/FlightsMap.svelte';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

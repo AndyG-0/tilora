@@ -4,9 +4,9 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 // widgetComponents.ts pulls in every real Detail/Screensaver component, including
 // PhotoDetail/PhotoScreensaver, which read PUBLIC_API_BASE_URL from this module
 // at import time.
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
-// widgetComponents.ts imports every real Detail component, and $lib/stores/widgets
+// widgetComponents.ts imports every real Detail component, and #lib/stores/widgets
 // calls api.listWidgets() eagerly at module-load time (mirrors +layout.svelte's
 // test) — only widgetDetail is actually exercised by Screensaver itself, but
 // listWidgets must resolve to something so the store's eager reload doesn't throw.
@@ -14,7 +14,7 @@ const { widgetDetail, listWidgets } = vi.hoisted(() => ({
 	widgetDetail: vi.fn(),
 	listWidgets: vi.fn().mockResolvedValue([]),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { widgetDetail, listWidgets },
 	describeFetchError: (error: unknown) => (error instanceof TypeError ? 'network' : 'server'),
 }));
@@ -23,14 +23,14 @@ vi.mock('$lib/api', () => ({
 // stays focused on Screensaver.svelte's own orchestration (id/type selection,
 // rotation timing, stale-id skip, empty fallback) rather than any
 // visual/wordy component's internal markup.
-vi.mock('$lib/components/screensaver/ScreensaverContent.svelte', async () => {
+vi.mock('#lib/components/screensaver/ScreensaverContent.svelte', async () => {
 	const stub = await import('./ScreensaverContent.test-stub.svelte');
 	return { default: stub.default };
 });
 
 import Screensaver from './Screensaver.svelte';
-import { widgets } from '$lib/stores/widgets';
-import type { ScreensaverSettings } from '$lib/api';
+import { widgets } from '#lib/stores/widgets.js';
+import type { ScreensaverSettings } from '#lib/api.js';
 
 function settings(overrides: Partial<ScreensaverSettings> = {}): ScreensaverSettings {
 	return {

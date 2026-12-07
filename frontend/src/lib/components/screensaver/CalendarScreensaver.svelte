@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { locale, _ } from 'svelte-i18n';
-	import { getCursor, setCursor } from '$lib/stores/screensaverProgress';
+	import { getCursor, setCursor } from '#lib/stores/screensaverProgress.js';
 	import ScreenIndicator from './ScreenIndicator.svelte';
 
 	interface CalendarEvent {

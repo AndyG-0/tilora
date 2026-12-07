@@ -12,7 +12,7 @@ vi.mock('$app/state', () => ({
 	page: { params: { id: 'flights-widget-1' } },
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		updateWidgetSettings,
 		widgetDetail,
@@ -20,7 +20,7 @@ vi.mock('$lib/api', () => ({
 	},
 }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import FlightsDetail from './FlightsDetail.svelte';
 
 const SAMPLE_DATA = {

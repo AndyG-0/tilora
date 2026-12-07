@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule } from '$lib/api';
+	import type { HDHomeRunGuideEntry, HDHomeRunRecordingRule } from '#lib/api.js';
 
 	interface Props {
 		airing: HDHomeRunGuideEntry;

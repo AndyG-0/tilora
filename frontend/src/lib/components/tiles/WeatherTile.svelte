@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import WeatherIcon from '$lib/components/WeatherIcon.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import WeatherIcon from '#lib/components/WeatherIcon.svelte';
 	import { _ } from 'svelte-i18n';
 
 	interface WeatherSummary {
@@ -52,11 +52,11 @@
 		<div class="condition">
 			{summary.condition}
 			{#if summary.high != null && summary.low != null}
-				<span class="high-low"
-					>· {$_('weather.tile.high_low', {
+				<span class="high-low">
+					· {$_('weather.tile.high_low', {
 						values: { high: Math.round(summary.high), low: Math.round(summary.low) },
-					})}</span
-				>
+					})}
+				</span>
 			{/if}
 		</div>
 		{#if summary.hourly?.length}
@@ -64,9 +64,9 @@
 				{#each summary.hourly as hour (hour.time)}
 					<li>
 						<span class="hour-label">{hourLabel(hour.time)}</span>
-						<span class="hour-icon" aria-hidden="true"
-							><WeatherIcon code={hour.weather_code} isDay={isDaytime(hour.time)} label="" /></span
-						>
+						<span class="hour-icon" aria-hidden="true">
+							<WeatherIcon code={hour.weather_code} isDay={isDaytime(hour.time)} label="" />
+						</span>
 						<span class="hour-temp">{Math.round(hour.temperature)}°</span>
 					</li>
 				{/each}

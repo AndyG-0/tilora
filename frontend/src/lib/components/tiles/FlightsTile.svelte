@@ -1,13 +1,13 @@
 <script lang="ts">
-	import FlightDataCredit from '$lib/components/FlightDataCredit.svelte';
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import { formatAircraftTooltip, formatAirlineTooltip } from '$lib/aircraftTypes';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import BoardText from '$lib/components/BoardText.svelte';
-	import AircraftIcon from '$lib/components/AircraftIcon.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
+	import FlightDataCredit from '#lib/components/FlightDataCredit.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import { formatAircraftTooltip, formatAirlineTooltip } from '#lib/aircraftTypes.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import BoardText from '#lib/components/BoardText.svelte';
+	import AircraftIcon from '#lib/components/AircraftIcon.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { fetchFailure, summaryError, type TileErrorInfo } from '#lib/tileErrors.js';
 	import { _ } from 'svelte-i18n';
 
 	interface AirportRef {

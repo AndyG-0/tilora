@@ -1,7 +1,7 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
 const { goto, updateWidgetSettings, widgetDetail, startIcloudAuth, verifyIcloudAuth } = vi.hoisted(() => ({
 	goto: vi.fn(),
@@ -11,7 +11,7 @@ const { goto, updateWidgetSettings, widgetDetail, startIcloudAuth, verifyIcloudA
 	verifyIcloudAuth: vi.fn(),
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { updateWidgetSettings, widgetDetail, startIcloudAuth, verifyIcloudAuth },
 }));
 
@@ -26,7 +26,7 @@ vi.mock('$app/state', () => ({
 }));
 
 import PhotoDetail from './PhotoDetail.svelte';
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 
 describe('PhotoDetail', () => {
 	beforeEach(() => {
@@ -482,7 +482,7 @@ describe('PhotoDetail', () => {
 
 		expect(await screen.findByAltText('b.jpg')).toBeInTheDocument();
 		expect(screen.getByText('2 / 3')).toBeInTheDocument();
-		expect(goto).toHaveBeenCalledWith(expect.any(URL), { replaceState: true, noScroll: true, keepFocus: true });
+		expect(goto).toHaveBeenCalledWith(expect.any(URL), { replace: true, reset: false });
 		const calledUrl = goto.mock.calls[0][0] as URL;
 		expect(calledUrl.searchParams.get('photo')).toBeNull();
 	});
@@ -495,7 +495,7 @@ describe('PhotoDetail', () => {
 		});
 
 		expect(await screen.findByAltText('a.jpg')).toBeInTheDocument();
-		expect(goto).toHaveBeenCalledWith(expect.any(URL), { replaceState: true, noScroll: true, keepFocus: true });
+		expect(goto).toHaveBeenCalledWith(expect.any(URL), { replace: true, reset: false });
 	});
 
 	it('swiping left on the slideshow advances to the next photo', async () => {

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import type { RSSSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import type { RSSSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _, locale } from 'svelte-i18n';
-	import { formatRelativeTime } from '$lib/format';
-	import { isSafeUrl } from '$lib/url';
+	import { formatRelativeTime } from '#lib/format.js';
+	import { isSafeUrl } from '#lib/url.js';
 
 	// Clicking a headline opens the article itself; clicking anywhere else on
 	// the tile still bubbles to TileCard and opens the detail list.
@@ -73,8 +73,10 @@
 												target="_blank"
 												rel="noreferrer"
 												onclick={openArticle}
-												onkeydown={(event) => event.stopPropagation()}>{item.title}</a
+												onkeydown={(event) => event.stopPropagation()}
 											>
+												{item.title}
+											</a>
 										{:else}
 											<span class="item-title">{item.title}</span>
 										{/if}

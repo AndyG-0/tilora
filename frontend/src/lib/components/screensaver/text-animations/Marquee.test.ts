@@ -2,7 +2,7 @@ import { render } from '@testing-library/svelte';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 
 import Marquee from './Marquee.svelte';
-import type { FormattedSegment } from '$lib/discordMarkdown';
+import type { FormattedSegment } from '#lib/discordMarkdown.js';
 
 const PX_PER_SECOND = 90;
 

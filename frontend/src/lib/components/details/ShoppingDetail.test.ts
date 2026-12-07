@@ -7,7 +7,7 @@ const { widgetDetail, createShoppingItem, checkShoppingItem, removeShoppingItem 
 	checkShoppingItem: vi.fn(),
 	removeShoppingItem: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { widgetDetail, createShoppingItem, checkShoppingItem, removeShoppingItem },
 }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'shopping' } } }));

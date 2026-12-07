@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import { scrollFade } from '$lib/scrollFade';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import JellyfinPlayer from '$lib/components/JellyfinPlayer.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
-	import type { JellyfinItem, JellyfinSection } from '$lib/api';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import { scrollFade } from '#lib/scrollFade.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import JellyfinPlayer from '#lib/components/JellyfinPlayer.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { fetchFailure, summaryError, type TileErrorInfo } from '#lib/tileErrors.js';
+	import type { JellyfinItem, JellyfinSection } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 
 	interface JellyfinSummary {

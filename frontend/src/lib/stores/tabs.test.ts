@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { tabs: tabsApi } = vi.hoisted(() => ({ tabs: vi.fn() }));
-vi.mock('$lib/api', () => ({ api: { tabs: tabsApi } }));
+vi.mock('#lib/api.js', () => ({ api: { tabs: tabsApi } }));
 
 beforeEach(() => {
 	vi.resetModules();

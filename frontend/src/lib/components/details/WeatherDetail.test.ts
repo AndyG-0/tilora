@@ -6,10 +6,10 @@ const { searchCities, updateWidgetSettings, widgetDetail } = vi.hoisted(() => ({
 	updateWidgetSettings: vi.fn(),
 	widgetDetail: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { searchCities, updateWidgetSettings, widgetDetail } }));
+vi.mock('#lib/api.js', () => ({ api: { searchCities, updateWidgetSettings, widgetDetail } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'weather' } } }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import WeatherDetail from './WeatherDetail.svelte';
 
 const baseData = {

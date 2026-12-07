@@ -7,8 +7,8 @@ const { goto, widgetSummary, playChime } = vi.hoisted(() => ({
 	playChime: vi.fn(),
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
-vi.mock('$lib/speech', () => ({ playChime }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/speech.js', () => ({ playChime }));
 
 import AlertTile from './AlertTile.svelte';
 

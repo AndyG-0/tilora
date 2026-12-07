@@ -6,7 +6,7 @@ beforeEach(() => {
 
 describe('renderMarkdown (browser)', () => {
 	beforeEach(() => {
-		vi.doMock('$app/environment', () => ({ browser: true }));
+		vi.doMock('$app/env', () => ({ browser: true }));
 	});
 
 	async function render(content: string) {
@@ -70,7 +70,7 @@ describe('renderMarkdown (browser)', () => {
 
 describe('renderMarkdown (server)', () => {
 	beforeEach(() => {
-		vi.doMock('$app/environment', () => ({ browser: false }));
+		vi.doMock('$app/env', () => ({ browser: false }));
 	});
 
 	it('falls back to escaped plain text instead of parsing markdown', async () => {

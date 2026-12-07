@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type PiholeSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { summaryError } from '$lib/tileErrors';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type PiholeSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
 	import { _ } from 'svelte-i18n';
-	import { formatDuration } from '$lib/format';
+	import { formatDuration } from '#lib/format.js';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 

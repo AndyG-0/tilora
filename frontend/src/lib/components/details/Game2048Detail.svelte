@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.js';
 	import {
 		addRandomTile,
 		hasMoves,
@@ -10,7 +10,7 @@
 		newGame,
 		type Board,
 		type Direction,
-	} from '$lib/game2048';
+	} from '#lib/game2048.js';
 	import { _ } from 'svelte-i18n';
 
 	interface Game2048DetailData {

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type SpeedtestSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type SpeedtestSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _, locale } from 'svelte-i18n';
-	import Sparkline from '$lib/components/charts/Sparkline.svelte';
-	import { formatRelativeTime } from '$lib/format';
+	import Sparkline from '#lib/components/charts/Sparkline.svelte';
+	import { formatRelativeTime } from '#lib/format.js';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 

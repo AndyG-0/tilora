@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import { scrollFade } from '$lib/scrollFade';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import { scrollFade } from '#lib/scrollFade.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
-	import { orderSections } from '$lib/movieSections';
+	import { orderSections } from '#lib/movieSections.js';
 
 	interface Movie {
 		id: number;
@@ -74,9 +74,9 @@
 											<div class="poster-wrap">
 												<img class="poster" src={movie.poster_url} alt={movie.title} />
 												{#if movie.rating}
-													<span class="rating tile-more-w" title={$_('movies.tile.rating')}
-														>★ {movie.rating.toFixed(1)}</span
-													>
+													<span class="rating tile-more-w" title={$_('movies.tile.rating')}>
+														★ {movie.rating.toFixed(1)}
+													</span>
 												{/if}
 											</div>
 										{/if}

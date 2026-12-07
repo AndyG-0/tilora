@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { widgets, applyLayoutUpdates, addWidgetLocal, removeWidgetLocal } from '$lib/stores/widgets';
-	import { tabs } from '$lib/stores/tabs';
-	import { activeTabIndex } from '$lib/stores/activeTab';
-	import { theme, persistTheme } from '$lib/stores/theme';
-	import { user, logout } from '$lib/stores/user';
-	import { api, type WidgetLayout, type WidgetSummaryMeta } from '$lib/api';
-	import { groupWidgetsByTab, resolveSwipe } from '$lib/tabNavigation';
-	import { computeResizedLayout, MAX_ROW_SPAN } from '$lib/resize';
+	import { widgets, applyLayoutUpdates, addWidgetLocal, removeWidgetLocal } from '#lib/stores/widgets.js';
+	import { tabs } from '#lib/stores/tabs.js';
+	import { activeTabIndex } from '#lib/stores/activeTab.js';
+	import { theme, persistTheme } from '#lib/stores/theme.js';
+	import { user, logout } from '#lib/stores/user.js';
+	import { api, type WidgetLayout, type WidgetSummaryMeta } from '#lib/api.js';
+	import { groupWidgetsByTab, resolveSwipe } from '#lib/tabNavigation.js';
+	import { computeResizedLayout, MAX_ROW_SPAN } from '#lib/resize.js';
 	import {
 		computeEmptyCells,
 		isRectFree,
@@ -16,8 +16,8 @@
 		reorderNarrow,
 		resolveResizePush,
 		sortForNarrow,
-	} from '$lib/layout';
-	import { breakpoint } from '$lib/stores/breakpoint';
+	} from '#lib/layout.js';
+	import { breakpoint } from '#lib/stores/breakpoint.js';
 	import {
 		ensureMicrophonePermission,
 		isSpeechRecognitionSupported,
@@ -28,13 +28,13 @@
 		startContinuousListening,
 		stopSpeaking,
 		type ContinuousListenHandle,
-	} from '$lib/speech';
-	import { voiceSelection } from '$lib/stores/voice';
-	import { agentName, alwaysOnMic, sttAvailable } from '$lib/stores/assistant';
-	import { TILE_COMPONENTS } from '$lib/widgetComponents';
-	import { loadComponent, getResolvedComponent } from '$lib/lazyWidgetComponent';
-	import TileSkeleton from '$lib/components/TileSkeleton.svelte';
-	import { tooltip } from '$lib/tooltip';
+	} from '#lib/speech.js';
+	import { voiceSelection } from '#lib/stores/voice.js';
+	import { agentName, alwaysOnMic, sttAvailable } from '#lib/stores/assistant.js';
+	import { TILE_COMPONENTS } from '#lib/widgetComponents.js';
+	import { loadComponent, getResolvedComponent } from '#lib/lazyWidgetComponent.js';
+	import TileSkeleton from '#lib/components/TileSkeleton.svelte';
+	import { tooltip } from '#lib/tooltip.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -996,9 +996,9 @@
 				<div class="profile-menu">
 					<p class="profile-menu-name">{$user.name}</p>
 					<button class="profile-menu-action" onclick={switchProfile}>{$_('dashboard.switch_profile')}</button>
-					<button class="profile-menu-action profile-menu-logout" onclick={switchProfile}
-						>{$_('dashboard.log_out')}</button
-					>
+					<button class="profile-menu-action profile-menu-logout" onclick={switchProfile}>
+						{$_('dashboard.log_out')}
+					</button>
 				</div>
 			{/if}
 		</div>
@@ -1131,9 +1131,9 @@
 					{/if}
 					{#if editMode && tabIndex === clampedIndex && $breakpoint === 'narrow'}
 						<div class="cell add-widget-cell" style="grid-column: auto; grid-row: auto;">
-							<button class="add-widget-button" onclick={() => openAddWidgetAt(tab.id, null)}
-								>{$_('dashboard.add_tile')}</button
-							>
+							<button class="add-widget-button" onclick={() => openAddWidgetAt(tab.id, null)}>
+								{$_('dashboard.add_tile')}
+							</button>
 							{#if addAtCell?.tabId === tab.id && addAtCell.cell === null}
 								{@render widgetPicker()}
 							{/if}

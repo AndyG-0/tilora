@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.js';
 	import {
 		MAX_ATTEMPTS,
 		WORD_LENGTH,
@@ -11,7 +11,7 @@
 		pickAnswer,
 		scoreGuess,
 		type GuessResult,
-	} from '$lib/wordle';
+	} from '#lib/wordle.js';
 	import { _ } from 'svelte-i18n';
 
 	interface WordleStats {

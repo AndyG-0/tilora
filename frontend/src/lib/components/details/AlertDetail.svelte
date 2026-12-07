@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type Alert, type AlertSeverity } from '$lib/api';
+	import { api, type Alert, type AlertSeverity } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

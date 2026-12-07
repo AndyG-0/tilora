@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { airlineLogoSrc } from '$lib/airlineLogos';
-	import LedText from '$lib/components/LedText.svelte';
-	import FlightsMap from '$lib/components/FlightsMap.svelte';
-	import FlightDataCredit from '$lib/components/FlightDataCredit.svelte';
-	import { getCursor, setCursor } from '$lib/stores/screensaverProgress';
+	import { airlineLogoSrc } from '#lib/airlineLogos.js';
+	import LedText from '#lib/components/LedText.svelte';
+	import FlightsMap from '#lib/components/FlightsMap.svelte';
+	import FlightDataCredit from '#lib/components/FlightDataCredit.svelte';
+	import { getCursor, setCursor } from '#lib/stores/screensaverProgress.js';
 	import ScreenIndicator from './ScreenIndicator.svelte';
 	import { _ } from 'svelte-i18n';
 

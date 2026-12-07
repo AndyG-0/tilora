@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 
 const { widgetSummary } = vi.hoisted(() => ({ widgetSummary: vi.fn() }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
+vi.mock('$app/env', () => ({ browser: true }));
 
 import DiscordTile from './DiscordTile.svelte';
 

@@ -1,5 +1,5 @@
 import { readable } from 'svelte/store';
-import { api, type TabMeta } from '$lib/api';
+import { api, type TabMeta } from '#lib/api.js';
 
 const DEFAULT_TABS: TabMeta[] = [{ id: 'default', name: 'Dashboard' }];
 

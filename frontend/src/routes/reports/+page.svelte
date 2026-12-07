@@ -9,8 +9,8 @@
 		type HouseholdUser,
 		type TabMeta,
 		type WidgetLayout,
-	} from '$lib/api';
-	import { user } from '$lib/stores/user';
+	} from '#lib/api.js';
+	import { user } from '#lib/stores/user.js';
 	import { _, locale } from 'svelte-i18n';
 
 	const TYPE_ICONS: Record<string, string> = {

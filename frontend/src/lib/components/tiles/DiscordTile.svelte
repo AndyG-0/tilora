@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
+	import { pollWidget } from '#lib/polling.js';
 	import { fade } from 'svelte/transition';
-	import { api } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import { renderDiscordMarkdown, toggleSpoiler, toggleSpoilerKey } from '$lib/discordMarkdown';
+	import { api } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import { renderDiscordMarkdown, toggleSpoiler, toggleSpoilerKey } from '#lib/discordMarkdown.js';
 	import { _ } from 'svelte-i18n';
 
 	interface DiscordMessage {

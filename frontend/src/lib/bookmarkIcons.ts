@@ -1,5 +1,5 @@
-import type { BookmarkItem } from '$lib/api';
-import { apiUrl } from '$lib/api';
+import type { BookmarkItem } from '#lib/api.js';
+import { apiUrl } from '#lib/api.js';
 
 // Icon URLs to try for a bookmark, best first: a manually-set override, then
 // the site's favicon as found by the backend (it reads the page's

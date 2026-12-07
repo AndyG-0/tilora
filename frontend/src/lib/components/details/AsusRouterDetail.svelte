@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type AsusRouterClient, type AsusRouterDetail } from '$lib/api';
-	import { user } from '$lib/stores/user';
+	import { api, type AsusRouterClient, type AsusRouterDetail } from '#lib/api.js';
+	import { user } from '#lib/stores/user.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 	import AsusRouterClientModal from './AsusRouterClientModal.svelte';

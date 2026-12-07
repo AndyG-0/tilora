@@ -4,7 +4,7 @@ import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 
 import Plain from './Plain.svelte';
 import plainSource from './Plain.svelte?raw';
-import type { FormattedSegment } from '$lib/discordMarkdown';
+import type { FormattedSegment } from '#lib/discordMarkdown.js';
 
 const ROW_HEIGHT_PX = 64;
 

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { api, type NASAApodDetail } from '$lib/api';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { summaryError } from '$lib/tileErrors';
+	import { api, type NASAApodDetail } from '#lib/api.js';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

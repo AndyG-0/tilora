@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type AsusRouterClient, type AsusRouterPingResult, type AsusRouterPortScanResult } from '$lib/api';
+	import { api, type AsusRouterClient, type AsusRouterPingResult, type AsusRouterPortScanResult } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 
 	let {

@@ -4,7 +4,7 @@ import { locale, waitLocale } from 'svelte-i18n';
 
 const { goto, widgetSummary } = vi.hoisted(() => ({ goto: vi.fn(), widgetSummary: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
 
 import FlightsTile from './FlightsTile.svelte';
 

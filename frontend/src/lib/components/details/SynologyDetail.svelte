@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type SynologyDetail } from '$lib/api';
+	import { type SynologyDetail } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 
 	let { data: synology }: { data: SynologyDetail } = $props();

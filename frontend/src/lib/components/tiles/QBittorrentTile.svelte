@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type QBittorrentSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type QBittorrentSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { summaryError } from '$lib/tileErrors';
-	import { formatBytes, formatDuration } from '$lib/format';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
+	import { formatBytes, formatDuration } from '#lib/format.js';
 
 	// qBittorrent reports 8640000 (100 days) for "no ETA".
 	const NO_ETA_SECONDS = 8_640_000;

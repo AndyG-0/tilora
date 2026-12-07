@@ -56,8 +56,8 @@ const {
 }));
 
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/network', () => ({ getInsecureOriginInfo }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/network.js', () => ({ getInsecureOriginInfo }));
+vi.mock('#lib/api.js', () => ({
 	api: {
 		settings,
 		updateSettings,
@@ -81,17 +81,17 @@ vi.mock('$lib/api', () => ({
 		triggerUpdate,
 	},
 }));
-vi.mock('$lib/speech', () => ({
+vi.mock('#lib/speech.js', () => ({
 	listBrowserVoices,
 	speak,
 	ensureMicrophonePermission: vi.fn().mockResolvedValue(true),
 }));
 
 import Page from './+page.svelte';
-import { user } from '$lib/stores/user';
-import { device } from '$lib/stores/device';
-import { widgets } from '$lib/stores/widgets';
-import { screensaverSettings, forceScreensaverPreview } from '$lib/stores/screensaver';
+import { user } from '#lib/stores/user.js';
+import { device } from '#lib/stores/device.js';
+import { widgets } from '#lib/stores/widgets.js';
+import { screensaverSettings, forceScreensaverPreview } from '#lib/stores/screensaver.js';
 
 const BASE_SETTINGS = {
 	ai_model: 'anthropic/claude-sonnet-5',

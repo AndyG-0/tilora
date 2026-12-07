@@ -5,9 +5,9 @@ const { widgetDetail, updateWidgetSettings } = vi.hoisted(() => ({
 	widgetDetail: vi.fn(),
 	updateWidgetSettings: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { widgetDetail, updateWidgetSettings } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetDetail, updateWidgetSettings } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'discord' } } }));
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$app/env', () => ({ browser: true }));
 
 import DiscordDetail from './DiscordDetail.svelte';
 

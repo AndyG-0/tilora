@@ -5,7 +5,7 @@ const { updateWidgetSettings, widgetDetail } = vi.hoisted(() => ({
 	updateWidgetSettings: vi.fn(),
 	widgetDetail: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { updateWidgetSettings, widgetDetail } }));
+vi.mock('#lib/api.js', () => ({ api: { updateWidgetSettings, widgetDetail } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'message' } } }));
 
 import MessageDetail from './MessageDetail.svelte';

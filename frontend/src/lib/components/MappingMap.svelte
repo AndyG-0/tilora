@@ -1,8 +1,8 @@
 <script lang="ts">
 	import 'leaflet/dist/leaflet.css';
 	import type { Map as LeafletMap, LayerGroup } from 'leaflet';
-	import { theme } from '$lib/stores/theme';
-	import type { DirectionsResult, NearbyPlace } from '$lib/api';
+	import { theme } from '#lib/stores/theme.js';
+	import type { DirectionsResult, NearbyPlace } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

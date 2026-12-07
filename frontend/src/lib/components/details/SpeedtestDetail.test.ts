@@ -6,12 +6,12 @@ const { widgetDetail, updateWidgetSettings, runAiWidget } = vi.hoisted(() => ({
 	updateWidgetSettings: vi.fn(),
 	runAiWidget: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { widgetDetail, updateWidgetSettings, runAiWidget },
 }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'speedtest' } } }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import SpeedtestDetail from './SpeedtestDetail.svelte';
 
 const noResults = {

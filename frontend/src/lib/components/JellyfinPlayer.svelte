@@ -3,8 +3,8 @@
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { api, type JellyfinMediaDetail } from '$lib/api';
-	import { markDirectPlayFailed, shouldForceTranscode } from '$lib/jellyfinPlaybackCache';
+	import { api, type JellyfinMediaDetail } from '#lib/api.js';
+	import { markDirectPlayFailed, shouldForceTranscode } from '#lib/jellyfinPlaybackCache.js';
 
 	interface Props {
 		widgetId: string;
@@ -620,10 +620,10 @@
 				<div class="info-body">
 					<div class="info-row">
 						<span class="label">Media:</span>
-						<span class="value"
-							>{mediaDetail.name}
-							{#if mediaDetail.year}({mediaDetail.year}){/if}</span
-						>
+						<span class="value">
+							{mediaDetail.name}
+							{#if mediaDetail.year}({mediaDetail.year}){/if}
+						</span>
 					</div>
 					{#if mediaDetail.container}
 						<div class="info-row">
@@ -635,11 +635,9 @@
 					<div class="info-section-heading">{$_('player.playback_mode')}</div>
 					<div class="info-row">
 						<span class="label">{$_('player.playback_mode')}:</span>
-						<span class="value"
-							>{playbackMethod === 'direct'
-								? $_('player.playback_method_direct')
-								: $_('player.playback_method_hls')}</span
-						>
+						<span class="value">
+							{playbackMethod === 'direct' ? $_('player.playback_method_direct') : $_('player.playback_method_hls')}
+						</span>
 					</div>
 					{#if usedCachedFallback}
 						<div class="info-row">
@@ -688,9 +686,9 @@
 					<div class="info-section-heading">{$_('player.subtitle')}</div>
 					<div class="info-row">
 						<span class="label">Track:</span>
-						<span class="value"
-							>{activeSubtitleTrack ? activeSubtitleTrack.display_title : $_('player.subtitles_off')}</span
-						>
+						<span class="value">
+							{activeSubtitleTrack ? activeSubtitleTrack.display_title : $_('player.subtitles_off')}
+						</span>
 					</div>
 
 					{#if currentChapter}

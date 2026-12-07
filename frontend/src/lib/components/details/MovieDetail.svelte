@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type MovieProvider } from '$lib/api';
+	import { api, type MovieProvider } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { orderSections } from '$lib/movieSections';
+	import { orderSections } from '#lib/movieSections.js';
 
 	interface Movie {
 		id: number;

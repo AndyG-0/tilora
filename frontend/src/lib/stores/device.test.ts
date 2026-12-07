@@ -5,7 +5,7 @@ const { registerDevice, renameDevice: renameDeviceApi } = vi.hoisted(() => ({
 	registerDevice: vi.fn(),
 	renameDevice: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { registerDevice, renameDevice: renameDeviceApi } }));
+vi.mock('#lib/api.js', () => ({ api: { registerDevice, renameDevice: renameDeviceApi } }));
 
 beforeEach(() => {
 	vi.resetModules();

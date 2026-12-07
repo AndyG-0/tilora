@@ -26,7 +26,7 @@ const {
 	updatePreferences: vi.fn().mockResolvedValue({}),
 	getPreferences: vi.fn().mockResolvedValue({}),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		widgetSummary,
 		jellyfinImageUrl,

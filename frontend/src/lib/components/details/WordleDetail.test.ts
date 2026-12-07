@@ -2,7 +2,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
 const { updateWidgetSettings } = vi.hoisted(() => ({ updateWidgetSettings: vi.fn() }));
-vi.mock('$lib/api', () => ({ api: { updateWidgetSettings } }));
+vi.mock('#lib/api.js', () => ({ api: { updateWidgetSettings } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'wordle' } } }));
 
 import WordleDetail from './WordleDetail.svelte';

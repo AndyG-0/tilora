@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type JellyfinItem } from '$lib/api';
-	import JellyfinPlayer from '$lib/components/JellyfinPlayer.svelte';
-	import { user } from '$lib/stores/user';
+	import { api, type JellyfinItem } from '#lib/api.js';
+	import JellyfinPlayer from '#lib/components/JellyfinPlayer.svelte';
+	import { user } from '#lib/stores/user.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

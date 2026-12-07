@@ -6,10 +6,10 @@ const { widgetDetail, updateWidgetSettings, listContainerIntegrations } = vi.hoi
 	updateWidgetSettings: vi.fn(),
 	listContainerIntegrations: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { widgetDetail, updateWidgetSettings, listContainerIntegrations } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetDetail, updateWidgetSettings, listContainerIntegrations } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'container' } } }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import ContainerDetail from './ContainerDetail.svelte';
 
 const dockerNotConnected = {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type PiholeDetail } from '$lib/api';
-	import { user } from '$lib/stores/user';
+	import { api, type PiholeDetail } from '#lib/api.js';
+	import { user } from '#lib/stores/user.js';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -63,10 +63,12 @@
 		<div class="blocking-actions">
 			{#if isAdmin}
 				{#if pihole.blocking_enabled}
-					<button disabled={blockingBusy} onclick={() => setBlocking(false, 30)}>{$_('pihole.detail.pause_30s')}</button
-					>
-					<button disabled={blockingBusy} onclick={() => setBlocking(false, 300)}>{$_('pihole.detail.pause_5m')}</button
-					>
+					<button disabled={blockingBusy} onclick={() => setBlocking(false, 30)}>
+						{$_('pihole.detail.pause_30s')}
+					</button>
+					<button disabled={blockingBusy} onclick={() => setBlocking(false, 300)}>
+						{$_('pihole.detail.pause_5m')}
+					</button>
 					<button disabled={blockingBusy} onclick={() => setBlocking(false)}>{$_('pihole.detail.disable')}</button>
 				{:else}
 					<button disabled={blockingBusy} onclick={() => setBlocking(true)}>{$_('pihole.detail.enable')}</button>

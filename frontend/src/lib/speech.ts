@@ -10,7 +10,7 @@
 // falls back to cloud STT (OpenAI Whisper, see app/api/assistant.py) where
 // it isn't — Chromium, Firefox, Brave.
 
-import { api } from '$lib/api';
+import { api } from '#lib/api.js';
 
 interface SpeechRecognitionResultLike {
 	transcript: string;
@@ -67,7 +67,7 @@ export interface VoiceSelection {
 	voiceName: string;
 }
 
-import { logger } from '$lib/logger';
+import { logger } from '#lib/logger.js';
 
 export interface WakeWordMatch {
 	matched: boolean;
@@ -277,7 +277,7 @@ export async function speak(text: string, selection?: VoiceSelection): Promise<v
 	}
 }
 
-import { isNativeSpeechReliable } from '$lib/network';
+import { isNativeSpeechReliable } from '#lib/network.js';
 
 export const STT_UNAVAILABLE_MESSAGE =
 	'Speech recognition is unavailable in this browser. Enable OpenAI Whisper in Settings or use Google Chrome / Edge.';

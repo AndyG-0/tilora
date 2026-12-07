@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { segmentsToHtml, type FormattedSegment } from '$lib/discordMarkdown';
+	import { segmentsToHtml, type FormattedSegment } from '#lib/discordMarkdown.js';
 
 	let {
 		lines,

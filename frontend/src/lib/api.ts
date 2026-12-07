@@ -2,8 +2,8 @@
 // environment variable against the built Node server, rather than baked
 // into the client bundle at Docker build time — lets frontend and backend
 // run on different hosts without a rebuild.
-import { env } from '$env/dynamic/public';
-import { logger } from '$lib/logger';
+import { PUBLIC_API_BASE_URL } from '$app/env/public';
+import { logger } from '#lib/logger.js';
 
 export interface WidgetLayout {
 	col: number;
@@ -1297,7 +1297,7 @@ export class ApiError extends Error {
 }
 
 export function apiUrl(path: string): string {
-	const base = env.PUBLIC_API_BASE_URL ?? '';
+	const base = PUBLIC_API_BASE_URL ?? '';
 	return `${base}${path}`;
 }
 

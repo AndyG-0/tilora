@@ -3,7 +3,7 @@ import { tick } from 'svelte';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 
 import Matrix from './Matrix.svelte';
-import type { FormattedSegment } from '$lib/discordMarkdown';
+import type { FormattedSegment } from '#lib/discordMarkdown.js';
 
 const ROW_HEIGHT_PX = 90;
 const CHAR_DELAY_MS = 30;

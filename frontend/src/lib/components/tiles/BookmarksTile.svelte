@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import type { BookmarksData } from '$lib/api';
-	import BookmarkIcon from '$lib/components/BookmarkIcon.svelte';
-	import { isSafeUrl } from '$lib/url';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import type { BookmarksData } from '#lib/api.js';
+	import BookmarkIcon from '#lib/components/BookmarkIcon.svelte';
+	import { isSafeUrl } from '#lib/url.js';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();

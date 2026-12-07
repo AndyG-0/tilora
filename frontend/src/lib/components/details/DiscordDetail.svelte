@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import { renderDiscordMarkdown, toggleSpoiler, toggleSpoilerKey } from '$lib/discordMarkdown';
+	import { api } from '#lib/api.js';
+	import { renderDiscordMarkdown, toggleSpoiler, toggleSpoilerKey } from '#lib/discordMarkdown.js';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

@@ -6,7 +6,7 @@ const { widgetDetail, createAlert, dismissAlert } = vi.hoisted(() => ({
 	createAlert: vi.fn(),
 	dismissAlert: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { widgetDetail, createAlert, dismissAlert } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetDetail, createAlert, dismissAlert } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'alert' } } }));
 
 import AlertDetail from './AlertDetail.svelte';

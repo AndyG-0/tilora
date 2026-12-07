@@ -1,7 +1,7 @@
 // Pure Wordle game engine — no DOM/Svelte dependencies, so it's directly
 // unit-testable and reusable between the tile preview and the full board.
 
-import { ANSWER_WORDS, VALID_GUESSES } from '$lib/wordleWords';
+import { ANSWER_WORDS, VALID_GUESSES } from '#lib/wordleWords.js';
 
 export type LetterStatus = 'correct' | 'present' | 'absent';
 export type GuessResult = { letter: string; status: LetterStatus }[];

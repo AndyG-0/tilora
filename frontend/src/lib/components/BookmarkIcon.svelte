@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { BookmarkItem } from '$lib/api';
-	import { iconSources } from '$lib/bookmarkIcons';
+	import type { BookmarkItem } from '#lib/api.js';
+	import { iconSources } from '#lib/bookmarkIcons.js';
 
 	let { bookmark }: { bookmark: BookmarkItem } = $props();
 

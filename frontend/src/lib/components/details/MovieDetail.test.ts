@@ -6,7 +6,7 @@ const { updateWidgetSettings, widgetDetail, movieProviders } = vi.hoisted(() => 
 	widgetDetail: vi.fn(),
 	movieProviders: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { updateWidgetSettings, widgetDetail, movieProviders } }));
+vi.mock('#lib/api.js', () => ({ api: { updateWidgetSettings, widgetDetail, movieProviders } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'movies' } } }));
 
 import MovieDetail from './MovieDetail.svelte';

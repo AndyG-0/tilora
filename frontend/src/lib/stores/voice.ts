@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { api, type UserPreferences } from '$lib/api';
+import { api, type UserPreferences } from '#lib/api.js';
 
 export type VoiceProvider = 'browser' | 'openai' | 'piper';
 

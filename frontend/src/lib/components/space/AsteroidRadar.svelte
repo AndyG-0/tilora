@@ -26,7 +26,7 @@
 </script>
 
 <script lang="ts">
-	import type { Asteroid } from '$lib/api';
+	import type { Asteroid } from '#lib/api.js';
 	import { _, locale } from 'svelte-i18n';
 
 	let {

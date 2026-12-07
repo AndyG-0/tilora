@@ -16,12 +16,13 @@
 <span class="credit">
 	{#each parts as part, i (i)}
 		{#if part === SOURCE}
-			{#if linked}<a href="https://www.adsb.lol/" target="_blank" rel="noopener noreferrer">adsb.lol</a
-				>{:else}adsb.lol{/if}
+			{#if linked}<a href="https://www.adsb.lol/" target="_blank" rel="noopener noreferrer">
+					adsb.lol
+				</a>{:else}adsb.lol{/if}
 		{:else if part === LICENSE}
-			{#if linked}<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer"
-					>ODbL 1.0</a
-				>{:else}ODbL 1.0{/if}
+			{#if linked}<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">
+					ODbL 1.0
+				</a>{:else}ODbL 1.0{/if}
 		{:else}{part}{/if}
 	{/each}
 </span>

@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { locale, waitLocale } from 'svelte-i18n';
-import type { SportsSummaryGame, SportsTrendingGame } from '$lib/api';
+import type { SportsSummaryGame, SportsTrendingGame } from '#lib/api.js';
 
 const { goto, widgetSummary } = vi.hoisted(() => ({ goto: vi.fn(), widgetSummary: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
 
 import SportsTile from './SportsTile.svelte';
 

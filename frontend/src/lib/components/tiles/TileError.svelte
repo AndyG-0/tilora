@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import type { TileErrorInfo } from '$lib/tileErrors';
+	import type { TileErrorInfo } from '#lib/tileErrors.js';
 
 	// A tile/detail view's "why is this empty?" message: a translated headline
 	// for the error code plus the backend's specific reason underneath.

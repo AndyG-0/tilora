@@ -7,7 +7,7 @@ const { updateWidgetSettings, widgetDetail, runAiWidget, assistantTopics } = vi.
 	runAiWidget: vi.fn(),
 	assistantTopics: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { updateWidgetSettings, widgetDetail, runAiWidget, assistantTopics } }));
+vi.mock('#lib/api.js', () => ({ api: { updateWidgetSettings, widgetDetail, runAiWidget, assistantTopics } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'ai-insights' } } }));
 
 import AIDetail from './AIDetail.svelte';

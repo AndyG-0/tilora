@@ -12,43 +12,43 @@
 		type IcloudCredentials,
 		type CityResult,
 		type LocationPreference,
-	} from '$lib/api';
-	import ContainerHostRow from '$lib/components/settings/ContainerHostRow.svelte';
-	import { user, logout } from '$lib/stores/user';
-	import { device as currentDevice, renameDevice as renameCurrentDevice } from '$lib/stores/device';
-	import { pwaState, promptInstall } from '$lib/stores/pwa';
-	import { widgets } from '$lib/stores/widgets';
+	} from '#lib/api.js';
+	import ContainerHostRow from '#lib/components/settings/ContainerHostRow.svelte';
+	import { user, logout } from '#lib/stores/user.js';
+	import { device as currentDevice, renameDevice as renameCurrentDevice } from '#lib/stores/device.js';
+	import { pwaState, promptInstall } from '#lib/stores/pwa.js';
+	import { widgets } from '#lib/stores/widgets.js';
 
-	import { screensaverSettings, persistScreensaverSettings, forceScreensaverPreview } from '$lib/stores/screensaver';
+	import { screensaverSettings, persistScreensaverSettings, forceScreensaverPreview } from '#lib/stores/screensaver.js';
 	import {
 		isScreensaverAllowedType,
 		TEXT_ANIMATION_STYLES,
 		type TextAnimationStyle,
 		FLIPBOARD_PATTERNS,
 		type FlipboardPattern,
-	} from '$lib/screensaverTypes';
-	import { SCREENSAVER_FONT_FAMILIES, type ScreensaverFontFamily } from '$lib/screensaverFonts';
+	} from '#lib/screensaverTypes.js';
+	import { SCREENSAVER_FONT_FAMILIES, type ScreensaverFontFamily } from '#lib/screensaverFonts.js';
 	import {
 		voiceSelection,
 		loadVoiceSelectionFromServer,
 		persistVoiceSelection,
 		type VoiceProvider,
-	} from '$lib/stores/voice';
+	} from '#lib/stores/voice.js';
 	import {
 		agentName,
 		alwaysOnMic,
 		loadAlwaysOnMicFromServer,
 		persistAlwaysOnMic,
 		loadAssistantConfigFromServer,
-	} from '$lib/stores/assistant';
-	import { userLocation, loadLocationFromServer, persistLocation } from '$lib/stores/location';
-	import { listBrowserVoices, speak, ensureMicrophonePermission } from '$lib/speech';
-	import { getInsecureOriginInfo, type InsecureOriginInfo } from '$lib/network';
-	import TestConnectionRow from '$lib/components/settings/TestConnectionRow.svelte';
+	} from '#lib/stores/assistant.js';
+	import { userLocation, loadLocationFromServer, persistLocation } from '#lib/stores/location.js';
+	import { listBrowserVoices, speak, ensureMicrophonePermission } from '#lib/speech.js';
+	import { getInsecureOriginInfo, type InsecureOriginInfo } from '#lib/network.js';
+	import TestConnectionRow from '#lib/components/settings/TestConnectionRow.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { locale, persistLocale } from '$lib/i18n';
-	import { theme, persistTheme } from '$lib/stores/theme';
+	import { locale, persistLocale } from '#lib/i18n/index.js';
+	import { theme, persistTheme } from '#lib/stores/theme.js';
 
 	let settings = $state<AppSettings | null>(null);
 	let version = $state<VersionInfo | null>(null);
@@ -606,7 +606,7 @@
 	let ssInitialized = false;
 
 	// Only the widget types the screensaver actually knows how to render
-	// full-screen (see $lib/screensaverTypes) show up in the picker below —
+	// full-screen (see #lib/screensaverTypes) show up in the picker below —
 	// dashboard-utility types like Pi-hole or container stats are hidden
 	// entirely rather than shown disabled.
 	const screensaverEligibleWidgets = $derived($widgets.filter((w) => isScreensaverAllowedType(w.type)));
@@ -739,7 +739,7 @@
 	let voiceInitialized = false;
 
 	// Language and theme both apply live to the DOM the instant the store is
-	// set (see stores/theme.ts and $lib/i18n) — that live-preview stays, but
+	// set (see stores/theme.ts and #lib/i18n) — that live-preview stays, but
 	// the server write (persistLocale/persistTheme) waits for Save like every
 	// other section on this page, rather than firing on every selection.
 	let localeSaving = $state(false);
@@ -1498,9 +1498,9 @@
 							/>
 						</label>
 						{#if settings.has_anthropic_api_key}
-							<button class="clear" onclick={() => clearKey('anthropic_api_key', (m) => (aiProviderError = m))}
-								>Clear key</button
-							>
+							<button class="clear" onclick={() => clearKey('anthropic_api_key', (m) => (aiProviderError = m))}>
+								Clear key
+							</button>
 						{/if}
 						<TestConnectionRow
 							label="Test Anthropic key"
@@ -1516,9 +1516,9 @@
 							/>
 						</label>
 						{#if settings.has_openai_api_key}
-							<button class="clear" onclick={() => clearKey('openai_api_key', (m) => (aiProviderError = m))}
-								>Clear key</button
-							>
+							<button class="clear" onclick={() => clearKey('openai_api_key', (m) => (aiProviderError = m))}>
+								Clear key
+							</button>
 						{/if}
 						<TestConnectionRow
 							label="Test OpenAI key"
@@ -1534,9 +1534,9 @@
 							/>
 						</label>
 						{#if settings.has_gemini_api_key}
-							<button class="clear" onclick={() => clearKey('gemini_api_key', (m) => (aiProviderError = m))}
-								>Clear key</button
-							>
+							<button class="clear" onclick={() => clearKey('gemini_api_key', (m) => (aiProviderError = m))}>
+								Clear key
+							</button>
 						{/if}
 						<TestConnectionRow
 							label="Test Gemini key"
@@ -1570,8 +1570,9 @@
 							<button
 								class="clear"
 								onclick={() => clearKey('google_calendar_client_id', (m) => (googleCalendarError = m))}
-								>Clear client ID</button
 							>
+								Clear client ID
+							</button>
 						{/if}
 
 						<label>
@@ -1594,9 +1595,9 @@
 						{/if}
 						<p class="hint">
 							{$_('settings.google_calendar.hint')}
-							<a href="https://andyg-0.github.io/tilora/admin-guide/calendar-oauth/" target="_blank" rel="noreferrer"
-								>{$_('settings.docs_guide_link')}</a
-							>.
+							<a href="https://andyg-0.github.io/tilora/admin-guide/calendar-oauth/" target="_blank" rel="noreferrer">
+								{$_('settings.docs_guide_link')}
+							</a>.
 						</p>
 
 						{#if googleCalendarError}
@@ -1651,9 +1652,9 @@
 						{/if}
 						<p class="hint">
 							{$_('settings.microsoft_calendar.hint')}
-							<a href="https://andyg-0.github.io/tilora/admin-guide/calendar-oauth/" target="_blank" rel="noreferrer"
-								>{$_('settings.docs_guide_link')}</a
-							>.
+							<a href="https://andyg-0.github.io/tilora/admin-guide/calendar-oauth/" target="_blank" rel="noreferrer">
+								{$_('settings.docs_guide_link')}
+							</a>.
 						</p>
 
 						{#if microsoftCalendarError}
@@ -1913,9 +1914,9 @@
 							/>
 						</label>
 						{#if settings.has_caldav_password}
-							<button class="clear" onclick={() => clearKey('caldav_password', (m) => (caldavError = m))}
-								>Clear password</button
-							>
+							<button class="clear" onclick={() => clearKey('caldav_password', (m) => (caldavError = m))}>
+								Clear password
+							</button>
 						{/if}
 						<TestConnectionRow
 							run={() =>
@@ -2538,9 +2539,9 @@
 							</button>
 						</div>
 					{:else}
-						<button class="danger-link" onclick={() => (confirmingDeleteProfile = true)}
-							>{$_('settings.profile.delete_link')}</button
-						>
+						<button class="danger-link" onclick={() => (confirmingDeleteProfile = true)}>
+							{$_('settings.profile.delete_link')}
+						</button>
 					{/if}
 				</div>
 			</section>
@@ -2829,9 +2830,9 @@
 						</p>
 						<p class="hint">
 							{$_('settings.microphone.open_prefix')}
-							<a href="chrome://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer"
-								>chrome://flags/#unsafely-treat-insecure-origin-as-secure</a
-							>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
+							<a href="chrome://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer">
+								chrome://flags/#unsafely-treat-insecure-origin-as-secure
+							</a>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
 							{$_('settings.microphone.chrome_list_suffix')}
 						</p>
 					{:else if insecureOriginInfo.browser === 'chromium'}
@@ -2840,9 +2841,9 @@
 						</p>
 						<p class="hint">
 							{$_('settings.microphone.open_prefix')}
-							<a href="chrome://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer"
-								>chrome://flags/#unsafely-treat-insecure-origin-as-secure</a
-							>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
+							<a href="chrome://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer">
+								chrome://flags/#unsafely-treat-insecure-origin-as-secure
+							</a>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
 							{$_('settings.microphone.chrome_list_suffix')}
 						</p>
 					{:else if insecureOriginInfo.browser === 'edge'}
@@ -2851,9 +2852,9 @@
 						</p>
 						<p class="hint">
 							{$_('settings.microphone.open_prefix')}
-							<a href="edge://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer"
-								>edge://flags/#unsafely-treat-insecure-origin-as-secure</a
-							>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
+							<a href="edge://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer">
+								edge://flags/#unsafely-treat-insecure-origin-as-secure
+							</a>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
 							{$_('settings.microphone.edge_list_suffix')}
 						</p>
 					{:else if insecureOriginInfo.browser === 'brave'}
@@ -2862,9 +2863,9 @@
 						</p>
 						<p class="hint">
 							{$_('settings.microphone.open_prefix')}
-							<a href="brave://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer"
-								>brave://flags/#unsafely-treat-insecure-origin-as-secure</a
-							>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
+							<a href="brave://flags/#unsafely-treat-insecure-origin-as-secure" target="_blank" rel="noreferrer">
+								brave://flags/#unsafely-treat-insecure-origin-as-secure
+							</a>{$_('settings.microphone.after_link')} <code>{insecureOriginInfo.origin}</code>
 							{$_('settings.microphone.brave_list_suffix')}
 						</p>
 					{:else if insecureOriginInfo.browser === 'firefox'}
@@ -2913,9 +2914,9 @@
 							{checkingUpdates ? $_('settings.update.checking') : $_('settings.update.check_now')}
 						</button>
 						{#if version.update_available}
-							<span class="update-badge-inline"
-								>{$_('settings.update.available', { values: { version: version.latest_version } })}</span
-							>
+							<span class="update-badge-inline">
+								{$_('settings.update.available', { values: { version: version.latest_version } })}
+							</span>
 						{:else if updateCheckedOnce && !checkingUpdates}
 							<span class="hint">{$_('settings.update.up_to_date')}</span>
 						{/if}

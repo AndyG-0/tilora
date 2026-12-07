@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { EpicFrame } from '$lib/api';
+	import type { EpicFrame } from '#lib/api.js';
 
 	// Shows one EPIC frame at a time and, while `playing`, steps through the
 	// day's frames so Earth appears to turn. Two stacked <img> layers make the

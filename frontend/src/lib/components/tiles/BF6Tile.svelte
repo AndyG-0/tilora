@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type BF6Summary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type BF6Summary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();

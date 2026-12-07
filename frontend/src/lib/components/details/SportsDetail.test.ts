@@ -1,13 +1,13 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { SportsSummaryGame, SportsTrendingGame } from '$lib/api';
+import type { SportsSummaryGame, SportsTrendingGame } from '#lib/api.js';
 
 const { updateWidgetSettings, widgetDetail, sportsTeams } = vi.hoisted(() => ({
 	updateWidgetSettings: vi.fn(),
 	widgetDetail: vi.fn(),
 	sportsTeams: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { updateWidgetSettings, widgetDetail, sportsTeams } }));
+vi.mock('#lib/api.js', () => ({ api: { updateWidgetSettings, widgetDetail, sportsTeams } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'sports' } } }));
 
 import SportsDetail from './SportsDetail.svelte';

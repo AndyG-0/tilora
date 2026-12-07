@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { api, describeFetchError, type UserProfile } from '$lib/api';
-	import { user } from '$lib/stores/user';
+	import { api, describeFetchError, type UserProfile } from '#lib/api.js';
+	import { user } from '#lib/stores/user.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -147,9 +147,9 @@
 				{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as digit (digit)}
 					<button class="pad-key" onclick={() => tapDigit(digit)} disabled={loggingIn}>{digit}</button>
 				{/each}
-				<button class="pad-key" onclick={backspace} disabled={loggingIn} aria-label={$_('login.backspace_aria')}
-					>⌫</button
-				>
+				<button class="pad-key" onclick={backspace} disabled={loggingIn} aria-label={$_('login.backspace_aria')}>
+					⌫
+				</button>
 				<button class="pad-key" onclick={() => tapDigit('0')} disabled={loggingIn}>0</button>
 				<button
 					class="pad-key confirm"

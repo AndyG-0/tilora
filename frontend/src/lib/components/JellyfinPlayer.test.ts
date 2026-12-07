@@ -52,7 +52,7 @@ const {
 	getPreferences: vi.fn().mockResolvedValue({}),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		jellyfinItemDetail,
 		jellyfinSubtitleUrl,
@@ -70,7 +70,7 @@ const { shouldForceTranscode, markDirectPlayFailed } = vi.hoisted(() => ({
 	shouldForceTranscode: vi.fn(() => false),
 	markDirectPlayFailed: vi.fn(),
 }));
-vi.mock('$lib/jellyfinPlaybackCache', () => ({ shouldForceTranscode, markDirectPlayFailed }));
+vi.mock('#lib/jellyfinPlaybackCache.js', () => ({ shouldForceTranscode, markDirectPlayFailed }));
 
 import JellyfinPlayer from './JellyfinPlayer.svelte';
 

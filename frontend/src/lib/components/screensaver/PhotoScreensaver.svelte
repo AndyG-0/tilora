@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import { env } from '$env/dynamic/public';
-	import { getCursor, setCursor } from '$lib/stores/screensaverProgress';
+	import { PUBLIC_API_BASE_URL } from '$app/env/public';
+	import { getCursor, setCursor } from '#lib/stores/screensaverProgress.js';
 	import { _ } from 'svelte-i18n';
 
 	interface Photo {
@@ -80,7 +80,7 @@
 		{#key index}
 			<img
 				class="photo"
-				src={`${env.PUBLIC_API_BASE_URL ?? ''}${data.photos[index].url}`}
+				src={`${PUBLIC_API_BASE_URL ?? ''}${data.photos[index].url}`}
 				alt={data.photos[index].filename}
 				transition:fade={{ duration: 800 }}
 			/>

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type CityResult } from '$lib/api';
-	import WeatherIcon from '$lib/components/WeatherIcon.svelte';
-	import WeatherMap from '$lib/components/WeatherMap.svelte';
-	import { user } from '$lib/stores/user';
+	import { api, type CityResult } from '#lib/api.js';
+	import WeatherIcon from '#lib/components/WeatherIcon.svelte';
+	import WeatherMap from '#lib/components/WeatherMap.svelte';
+	import { user } from '#lib/stores/user.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

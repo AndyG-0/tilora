@@ -1,5 +1,5 @@
 <script lang="ts">
-	import WeatherIcon from '$lib/components/WeatherIcon.svelte';
+	import WeatherIcon from '#lib/components/WeatherIcon.svelte';
 
 	interface DailyForecast {
 		date: string;

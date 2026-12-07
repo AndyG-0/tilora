@@ -6,12 +6,12 @@ const { widgetDetail, updateWidgetSettings, qbittorrentTestConnection } = vi.hoi
 	updateWidgetSettings: vi.fn(),
 	qbittorrentTestConnection: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { widgetDetail, updateWidgetSettings, qbittorrentTestConnection },
 }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'qbittorrent' } } }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import QBittorrentDetail from './QBittorrentDetail.svelte';
 
 const notConnected = {

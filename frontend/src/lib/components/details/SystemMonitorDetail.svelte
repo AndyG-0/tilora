@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type SystemMonitorDetail } from '$lib/api';
-	import { pollWidget } from '$lib/polling';
+	import { api, type SystemMonitorDetail } from '#lib/api.js';
+	import { pollWidget } from '#lib/polling.js';
 	import { _ } from 'svelte-i18n';
 
 	let { data: initialData }: { data: SystemMonitorDetail } = $props();

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { EpicEarthSummary } from '$lib/api';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import EpicGlobe from '$lib/components/space/EpicGlobe.svelte';
-	import { summaryError } from '$lib/tileErrors';
+	import type { EpicEarthSummary } from '#lib/api.js';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import EpicGlobe from '#lib/components/space/EpicGlobe.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
 	import { _, locale } from 'svelte-i18n';
 
 	let { data }: { data: EpicEarthSummary } = $props();

@@ -1,4 +1,4 @@
-import type { WidgetLayout, WidgetSummaryMeta } from '$lib/api';
+import type { WidgetLayout, WidgetSummaryMeta } from '#lib/api.js';
 
 // Returns every unoccupied single-cell {col, row} coordinate for a tab's
 // widgets, from row 1 through one row past the current bottom (so there's

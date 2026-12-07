@@ -4,7 +4,7 @@ const { synthesizeSpeech, transcribeAudio } = vi.hoisted(() => ({
 	synthesizeSpeech: vi.fn(),
 	transcribeAudio: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { synthesizeSpeech, transcribeAudio } }));
+vi.mock('#lib/api.js', () => ({ api: { synthesizeSpeech, transcribeAudio } }));
 
 import {
 	computeRms,

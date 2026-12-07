@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import { renderMarkdown } from '$lib/markdown';
-	import { isSpeechSynthesisSupported, speak } from '$lib/speech';
-	import { voiceSelection } from '$lib/stores/voice';
+	import { api } from '#lib/api.js';
+	import { renderMarkdown } from '#lib/markdown.js';
+	import { isSpeechSynthesisSupported, speak } from '#lib/speech.js';
+	import { voiceSelection } from '#lib/stores/voice.js';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

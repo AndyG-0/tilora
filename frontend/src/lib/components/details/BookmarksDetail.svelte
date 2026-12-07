@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import type { BookmarkItem, BookmarksData } from '$lib/api';
-	import BookmarkIcon from '$lib/components/BookmarkIcon.svelte';
-	import { importBookmarksFromFile } from '$lib/bookmarkImport';
-	import { isSafeUrl } from '$lib/url';
+	import { api } from '#lib/api.js';
+	import type { BookmarkItem, BookmarksData } from '#lib/api.js';
+	import BookmarkIcon from '#lib/components/BookmarkIcon.svelte';
+	import { importBookmarksFromFile } from '#lib/bookmarkImport.js';
+	import { isSafeUrl } from '#lib/url.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

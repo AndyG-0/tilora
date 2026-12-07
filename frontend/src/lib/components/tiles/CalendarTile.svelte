@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
 	import { _, locale } from 'svelte-i18n';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import TileCard from '#lib/components/TileCard.svelte';
 
 	interface CalendarEvent {
 		id: string;

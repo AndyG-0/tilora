@@ -5,12 +5,12 @@ const { widgetDetail, piholeSetBlocking } = vi.hoisted(() => ({
 	widgetDetail: vi.fn(),
 	piholeSetBlocking: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { widgetDetail, piholeSetBlocking },
 }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'pihole' } } }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import PiholeDetail from './PiholeDetail.svelte';
 
 const notConnected = {
