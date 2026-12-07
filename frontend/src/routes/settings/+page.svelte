@@ -935,7 +935,7 @@
 			const supported = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.(
 				'timeZone',
 			);
-			if (supported?.length) timezoneOptions = supported;
+			if (supported?.length) timezoneOptions = [...new Set(supported)];
 		} catch {
 			// keep the UTC-only fallback
 		}
