@@ -128,7 +128,9 @@ async def _get_icloud_private_photo(user_id: str, settings: dict, photo_id: str)
         raise HTTPException(status_code=404, detail="Photo not found")
 
     content, content_type = result
-    return Response(content=content, media_type=content_type)
+    # Photo ids are stable, so the browser can keep the bytes -- the tile
+    # cycling back to a photo then costs no backend or iCloud round-trip.
+    return Response(content=content, media_type=content_type, headers={"Cache-Control": "private, max-age=86400"})
 
 
 async def _get_immich_photo(settings: dict, asset_id: str) -> Response:
@@ -147,4 +149,6 @@ async def _get_immich_photo(settings: dict, asset_id: str) -> Response:
         raise HTTPException(status_code=404, detail="Photo not found")
 
     content, content_type = result
-    return Response(content=content, media_type=content_type)
+    # Photo ids are stable, so the browser can keep the bytes -- the tile
+    # cycling back to a photo then costs no backend or iCloud round-trip.
+    return Response(content=content, media_type=content_type, headers={"Cache-Control": "private, max-age=86400"})

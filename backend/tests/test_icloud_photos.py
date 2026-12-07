@@ -561,3 +561,131 @@ async def test_fetch_photo_bytes_aborts_a_download_that_exceeds_the_total_deadli
 
     assert result is None
     assert slow_response.closed is True
+
+
+async def test_fetch_photo_bytes_looks_up_one_record_instead_of_listing_the_album(monkeypatch):
+    class ListingForbiddenAlbum(FakeAlbum):
+        @property
+        def photos(self):
+            raise AssertionError("the full album must not be listed when a single-record lookup works")
+
+        @photos.setter
+        def photos(self, value):
+            pass
+
+    service = FakeService(albums={"All Photos": ListingForbiddenAlbum([])})
+    monkeypatch.setattr(icloud_photos, "_build_service", lambda user_id, u, p: service)
+    looked_up = []
+
+    def _lookup(svc, photo_id):
+        looked_up.append(photo_id)
+        return FakeAsset(photo_id, "photo.jpg", content=b"looked-up")
+
+    monkeypatch.setattr(icloud_photos, "_lookup_asset", _lookup)
+
+    first = await icloud_photos.fetch_photo_bytes(USER_ID, "user@example.com", "hunter2", "id-9")
+    second = await icloud_photos.fetch_photo_bytes(USER_ID, "user@example.com", "hunter2", "id-9")
+
+    assert first == second == (b"looked-up", "image/jpeg")
+    # The second call is served from the in-process bytes cache.
+    assert looked_up == ["id-9"]
+
+
+async def test_fetch_photo_bytes_falls_back_to_listing_when_lookup_fails(monkeypatch):
+    asset = FakeAsset("id-1", "photo.jpg", content=b"listed")
+    service = FakeService(albums={"All Photos": FakeAlbum([asset])})
+    monkeypatch.setattr(icloud_photos, "_build_service", lambda user_id, u, p: service)
+
+    def _lookup(svc, photo_id):
+        raise RuntimeError("lookup endpoint unavailable")
+
+    monkeypatch.setattr(icloud_photos, "_lookup_asset", _lookup)
+
+    result = await icloud_photos.fetch_photo_bytes(USER_ID, "user@example.com", "hunter2", "id-1")
+
+    assert result == (b"listed", "image/jpeg")
+
+
+async def test_concurrent_list_photos_cache_misses_list_the_album_once(monkeypatch):
+    calls = 0
+
+    class CountingAlbum(FakeAlbum):
+        @property
+        def photos(self):
+            nonlocal calls
+            calls += 1
+            time.sleep(0.05)
+            return [FakeAsset("id-1", "a.jpg")]
+
+        @photos.setter
+        def photos(self, value):
+            pass
+
+    service = FakeService(albums={"All Photos": CountingAlbum([])})
+    monkeypatch.setattr(icloud_photos, "_build_service", lambda user_id, u, p: service)
+
+    results = await asyncio.gather(
+        *(icloud_photos.list_photos(USER_ID, "user@example.com", "hunter2") for _ in range(5))
+    )
+
+    assert calls == 1
+    assert all(r == [{"id": "id-1", "filename": "a.jpg"}] for r in results)
+
+
+def test_lookup_asset_wraps_the_master_record_in_a_photo_asset():
+    record = {
+        "recordName": "AfR/abc",
+        "fields": {
+            "resJPEGMedRes": {"value": {"size": 3, "downloadURL": "https://example.invalid/med"}},
+            "resJPEGMedFileType": {"value": "public.jpeg"},
+        },
+    }
+
+    class Resp:
+        def json(self):
+            return {"records": [record]}
+
+    class Session:
+        def __init__(self):
+            self.posted = []
+
+        def post(self, url, data, headers):
+            self.posted.append((url, data))
+            return Resp()
+
+    class Photos:
+        _service_endpoint = "https://photos.example.invalid/private"
+        params = {"dsid": "1"}
+        zone_id = {"zoneName": "PrimarySync"}
+
+        def __init__(self):
+            self.session = Session()
+
+    class Svc:
+        photos = Photos()
+
+    asset = icloud_photos._lookup_asset(Svc(), "AfR/abc")
+
+    assert asset is not None
+    assert asset.id == "AfR/abc"
+    assert asset.versions["medium"]["url"] == "https://example.invalid/med"
+    url, body = Svc.photos.session.posted[0]
+    assert url.startswith("https://photos.example.invalid/private/records/lookup?")
+    assert '"recordName": "AfR/abc"' in body
+
+
+def test_lookup_asset_returns_none_for_a_missing_record():
+    class Resp:
+        def json(self):
+            return {"records": [{"recordName": "x", "serverErrorCode": "NOT_FOUND"}]}
+
+    class Photos:
+        _service_endpoint = "https://photos.example.invalid/private"
+        params = {}
+        zone_id = {"zoneName": "PrimarySync"}
+        session = type("S", (), {"post": lambda self, url, data, headers: Resp()})()
+
+    class Svc:
+        photos = Photos()
+
+    assert icloud_photos._lookup_asset(Svc(), "x") is None
