@@ -73,6 +73,7 @@ async def ask(
             system_prompt=_SPEECH_SYSTEM_PROMPT,
             user=user,
             allowed_widget_ids=allowed_widget_ids,
+            markdown=False,
         )
     except Exception as exc:
         logger.exception("Assistant request failed")

@@ -8,14 +8,36 @@ instances without changing how `AIProvider` consumes them.
 
 from __future__ import annotations
 
+import dataclasses
+import logging
 from typing import Any
 
 from app.plugins.base import ToolDef
 
+logger = logging.getLogger(__name__)
+
+
+def _dedupe(tools: list[ToolDef]) -> dict[str, ToolDef]:
+    # Several plugins expose fixed tool names (e.g. get_pihole_summary), so two
+    # widgets of one type would otherwise silently overwrite each other and
+    # only the last stays reachable. Keep both: later ones get a _2, _3 suffix.
+    by_name: dict[str, ToolDef] = {}
+    for tool in tools:
+        name = tool.name
+        suffix = 2
+        while name in by_name:
+            name = f"{tool.name}_{suffix}"
+            suffix += 1
+        if name != tool.name:
+            logger.info("AI tool name '%s' is used more than once; exposing a duplicate as '%s'", tool.name, name)
+            tool = dataclasses.replace(tool, name=name)
+        by_name[name] = tool
+    return by_name
+
 
 class ToolBridge:
     def __init__(self, tools: list[ToolDef]):
-        self._tools = {tool.name: tool for tool in tools}
+        self._tools = _dedupe(tools)
         # Set by the most recent successful call to an is_navigation tool.
         # Read once by AIProvider.run_prompt after the loop ends. A later
         # *failed* navigation call (or one returning a malformed payload)

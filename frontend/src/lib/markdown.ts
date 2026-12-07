@@ -29,8 +29,16 @@ export const ALLOWED_TAGS = [
 	'h1',
 	'h2',
 	'h3',
+	'h4',
+	'hr',
+	'table',
+	'thead',
+	'tbody',
+	'tr',
+	'th',
+	'td',
 ];
-export const ALLOWED_ATTR = ['href', 'title', 'target', 'rel', 'class', 'role', 'tabindex'];
+export const ALLOWED_ATTR = ['href', 'title', 'target', 'rel', 'class', 'role', 'tabindex', 'align'];
 
 export interface MarkdownRenderer {
 	marked: Marked;

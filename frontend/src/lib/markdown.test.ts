@@ -25,6 +25,14 @@ describe('renderMarkdown (browser)', () => {
 		expect(html).not.toContain('<u>');
 	});
 
+	it('renders GFM tables and horizontal rules', async () => {
+		const html = await render('| Tile | Status |\n| --- | --- |\n| Pi-hole | OK |\n\n---');
+		expect(html).toContain('<table>');
+		expect(html).toContain('<th>Tile</th>');
+		expect(html).toContain('<td>Pi-hole</td>');
+		expect(html).toContain('<hr>');
+	});
+
 	it('renders GFM lists, headings, and blockquotes', async () => {
 		expect(await render('- one\n- two')).toContain('<li>one</li>');
 		expect(await render('# Heading')).toContain('<h1>Heading</h1>');

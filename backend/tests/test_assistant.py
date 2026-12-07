@@ -224,3 +224,34 @@ async def test_ask_includes_admin_only_tools_for_the_scheduled_job_with_no_user(
     await assistant.ask("wake my computer")
 
     assert "asus_router_wake_on_lan" in captured["tool_names"]
+
+
+async def test_ask_offers_tile_tools_and_markdown_by_default(monkeypatch, tmp_db, dashboard_yaml):
+    captured = {}
+
+    async def fake_run_prompt(self, prompt, max_tool_rounds=4, system_prompt=None):
+        captured["system_prompt"] = system_prompt
+        captured["tools"] = [schema["function"]["name"] for schema in self._tools.schemas()]
+        return "ok"
+
+    monkeypatch.setattr("app.ai.provider.AIProvider.run_prompt", fake_run_prompt)
+
+    await assistant.ask("hi")
+
+    assert "list_tiles" in captured["tools"]
+    assert "get_tile_data" in captured["tools"]
+    assert "Markdown" in captured["system_prompt"]
+
+
+async def test_ask_without_markdown_omits_markdown_instruction(monkeypatch, tmp_db, dashboard_yaml):
+    captured = {}
+
+    async def fake_run_prompt(self, prompt, max_tool_rounds=4, system_prompt=None):
+        captured["system_prompt"] = system_prompt
+        return "ok"
+
+    monkeypatch.setattr("app.ai.provider.AIProvider.run_prompt", fake_run_prompt)
+
+    await assistant.ask("hi", markdown=False)
+
+    assert "Markdown" not in captured["system_prompt"]
