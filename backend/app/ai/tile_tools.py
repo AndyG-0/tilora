@@ -50,7 +50,7 @@ def _visible_widget_ids(user: dict[str, Any] | None) -> set[str]:
 
 
 async def _fetch(kind: str, plugin: Plugin, user: dict[str, Any] | None) -> Any:
-    from app.api.widgets import _cache_key, _timed_call, _user_locale
+    from app.api.widgets import _cache_key, _timed_call, _user_locale, cache_ttl
     from app.plugins.scoping import scoped_plugin
     from app.storage.cache import cache
 
@@ -66,7 +66,7 @@ async def _fetch(kind: str, plugin: Plugin, user: dict[str, Any] | None) -> Any:
     scoped = await scoped_plugin(plugin, user, locale)
     call = scoped.get_summary() if kind == "summary" else scoped.get_detail()
     data = await _timed_call(kind, plugin, call)
-    cache.set(cache_key, data, plugin.refresh_interval_seconds)
+    cache.set(cache_key, data, cache_ttl(plugin, data))
     return data
 
 

@@ -199,3 +199,46 @@ async def test_request_raises_pihole_error_on_server_error():
 
     with pytest.raises(pihole_client.PiholeError):
         await pihole_client.get_summary_stats(SETTINGS, "w12")
+
+
+@respx.mock
+async def test_concurrent_requests_log_in_once():
+    import asyncio
+
+    auth = respx.post("http://pi.local:80/api/auth").mock(return_value=httpx.Response(200, json=AUTH_OK))
+    respx.get("http://pi.local:80/api/stats/summary").mock(return_value=httpx.Response(200, json={"queries": {}}))
+
+    await asyncio.gather(*(pihole_client.get_summary_stats(SETTINGS, "w20") for _ in range(5)))
+
+    assert auth.call_count == 1
+
+
+@respx.mock
+async def test_request_retries_once_on_a_dropped_pooled_connection():
+    respx.post("http://pi.local:80/api/auth").mock(return_value=httpx.Response(200, json=AUTH_OK))
+    route = respx.get("http://pi.local:80/api/stats/summary").mock(
+        side_effect=[httpx.RemoteProtocolError("Server disconnected"), httpx.Response(200, json={"ok": 1})]
+    )
+
+    stats = await pihole_client.get_summary_stats(SETTINGS, "w21")
+
+    assert stats == {"ok": 1}
+    assert route.call_count == 2
+
+
+@respx.mock
+async def test_timeouts_are_reported_separately_from_unreachable():
+    respx.post("http://pi.local:80/api/auth").mock(side_effect=httpx.ReadTimeout("timed out"))
+
+    with pytest.raises(pihole_client.PiholeError, match="did not respond in time"):
+        await pihole_client._resolve_session(SETTINGS, "w22")
+
+
+@respx.mock
+async def test_login_rejected_for_too_many_sessions_has_its_own_message():
+    respx.post("http://pi.local:80/api/auth").mock(
+        return_value=httpx.Response(429, json={"error": {"key": "api_seats_exceeded", "message": "API seats exceeded"}})
+    )
+
+    with pytest.raises(pihole_client.PiholeError, match="too many API sessions"):
+        await pihole_client._resolve_session(SETTINGS, "w23")

@@ -10,6 +10,7 @@ cache-until-401 shape `jellyfin_client` uses for its password auth mode.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from typing import Any
@@ -30,7 +31,18 @@ _MIN_SESSION_TTL_SECONDS = 60
 # stateless auth (sid query param / CSRF header), so one pooled client
 # avoids paying a fresh TCP/TLS handshake on every poll (this plugin's
 # default refresh_interval_seconds is 60s).
-_client = httpx.AsyncClient(timeout=10)
+#
+# keepalive_expiry is kept short on purpose: in a container, Docker's NAT can
+# silently drop a pooled connection that sat idle between 60s polls, and
+# reusing it then stalls until the read timeout -- the tile reported "could
+# not reach" while the (freshly opened) detail page worked. _send() below
+# also retries once on a transport error for the same reason.
+_client = httpx.AsyncClient(timeout=httpx.Timeout(10, connect=5), limits=httpx.Limits(keepalive_expiry=5))
+
+# One login per widget at a time: the tile, detail page, AI tools and
+# several devices polling at once used to each POST /api/auth on a cache
+# miss, and every login takes one of Pi-hole v6's limited API seats.
+_auth_locks: dict[str, asyncio.Lock] = {}
 
 
 class PiholeError(Exception):
@@ -52,13 +64,47 @@ def _base_url(settings: dict[str, Any]) -> str:
     return f"{scheme}://{settings['host']}:{settings.get('port', 80)}"
 
 
-async def _authenticate(base_url: str, widget_id: str, password: str) -> PiholeSession:
-    try:
-        response = await _client.post(f"{base_url}/api/auth", json={"password": password})
-    except httpx.HTTPError as exc:
-        logger.warning("Pi-hole login request failed: %s", exc)
-        raise PiholeError("Could not reach the Pi-hole server") from exc
+def _transport_error(exc: httpx.HTTPError) -> PiholeError:
+    """A user-facing error for a failed HTTP exchange, without the raw
+    exception text (which can carry internal addresses)."""
+    if isinstance(exc, httpx.TimeoutException):
+        return PiholeError("The Pi-hole server did not respond in time.")
+    if isinstance(exc, httpx.ConnectError):
+        return PiholeError("Could not reach the Pi-hole server")
+    return PiholeError("Lost the connection to the Pi-hole server.")
 
+
+async def _send(method: str, url: str, **kwargs: Any) -> httpx.Response:
+    """One request, retried once on a transport error (a stale pooled
+    connection fails the first attempt; a fresh one then succeeds)."""
+    try:
+        return await _client.request(method, url, **kwargs)
+    except httpx.TransportError as exc:
+        logger.info("Pi-hole %s %s failed (%s: %s); retrying once", method, url, type(exc).__name__, exc)
+    try:
+        return await _client.request(method, url, **kwargs)
+    except httpx.HTTPError as exc:
+        logger.warning("Pi-hole %s %s failed: %s: %s", method, url, type(exc).__name__, exc)
+        raise _transport_error(exc) from exc
+
+
+def _too_many_sessions(response: httpx.Response) -> bool:
+    if response.status_code == 429:
+        return True
+    try:
+        error = (response.json() or {}).get("error") or {}
+    except ValueError:
+        return False
+    return isinstance(error, dict) and error.get("key") == "api_seats_exceeded"
+
+
+async def _authenticate(base_url: str, widget_id: str, password: str) -> PiholeSession:
+    response = await _send("POST", f"{base_url}/api/auth", json={"password": password})
+
+    if _too_many_sessions(response):
+        raise PiholeError(
+            "Pi-hole refused the login: too many API sessions or login attempts. It should recover on its own shortly."
+        )
     if response.status_code == 401:
         raise PiholeError("Pi-hole rejected that password.")
     if response.status_code >= 400:
@@ -74,13 +120,26 @@ async def _authenticate(base_url: str, widget_id: str, password: str) -> PiholeS
     return result
 
 
-async def _resolve_session(settings: dict[str, Any], widget_id: str, *, force_reauth: bool = False) -> PiholeSession:
+async def _resolve_session(
+    settings: dict[str, Any], widget_id: str, *, stale: PiholeSession | None = None
+) -> PiholeSession:
+    """The cached session for this widget, logging in if there is none.
+
+    `stale` is a session the server just rejected with a 401: it's never
+    returned, but if another request already replaced it while this one
+    waited for the lock, that newer session is reused instead of logging in
+    again.
+    """
     cache_key = f"pihole_sid:{widget_id}"
-    session = None if force_reauth else cache.get(cache_key)
-    if session is None:
-        base_url = _base_url(settings)
-        session = await _authenticate(base_url, widget_id, settings.get("password") or "")
-    return session
+    session = cache.get(cache_key)
+    if session is not None and session != stale:
+        return session
+    lock = _auth_locks.setdefault(widget_id, asyncio.Lock())
+    async with lock:
+        session = cache.get(cache_key)
+        if session is not None and session != stale:
+            return session
+        return await _authenticate(_base_url(settings), widget_id, settings.get("password") or "")
 
 
 async def _request(
@@ -103,24 +162,18 @@ async def _request(
         }
         if session.csrf:
             headers["X-FTL-CSRF"] = session.csrf
-        return await _client.request(method, f"{base_url}{path}", params=query, headers=headers, json=json)
+        return await _send(method, f"{base_url}{path}", params=query, headers=headers, json=json)
 
-    try:
-        response = await send(session)
-    except httpx.HTTPError as exc:
-        logger.warning("Pi-hole request failed: %s", exc)
-        raise PiholeError("Could not reach the Pi-hole server") from exc
+    response = await send(session)
 
     if response.status_code == 401:
         # The cached session expired/was revoked server-side — re-auth once
         # and retry, rather than surfacing a stale-session error.
-        session = await _resolve_session(settings, widget_id, force_reauth=True)
-        try:
-            response = await send(session)
-        except httpx.HTTPError as exc:
-            logger.warning("Pi-hole request failed after re-auth: %s", exc)
-            raise PiholeError("Could not reach the Pi-hole server") from exc
+        session = await _resolve_session(settings, widget_id, stale=session)
+        response = await send(session)
 
+    if _too_many_sessions(response):
+        raise PiholeError("Pi-hole is rate-limiting requests right now. It should recover on its own shortly.")
     if response.status_code >= 400:
         raise PiholeError(f"Pi-hole request failed (HTTP {response.status_code}).")
     return response
