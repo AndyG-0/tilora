@@ -166,24 +166,117 @@ def test_validate_settings_rejects_empty_shelf():
         plugin.validate_settings({"shelf": "  "})
 
 
+PROFILE_HTML = """<html><body>
+<div class="bigBoxContent containerWithHeaderContent" id="currentlyReadingReviews">
+  <div class="Updates no_border">
+    <div class="firstcol"><a href="/book/show/1-hail-mary">
+      <img alt="" src="https://images.gr.example/hail-mary.jpg" /></a></div>
+    <div class="secondcol"><div><a class="bookTitle" href="/book/show/1-hail-mary">Project Hail Mary</a></div>
+      <div><span class="by">by</span> <a class="authorName" href="/author/show/1">Andy  Weir</a></div></div>
+  </div>
+  <div class="Updates">
+    <div class="firstcol"><img src="https://images.gr.example/dune.jpg" /></div>
+    <div><a class="bookTitle" href="/book/show/2-dune">Dune &amp; More</a></div>
+    <div><a class="authorName" href="/author/show/2">Frank Herbert</a></div>
+  </div>
+</div>
+<div><a class="bookTitle" href="/book/show/3-other">Not currently reading</a></div>
+</body></html>"""
+
+
+@respx.mock
+async def test_currently_reading_falls_back_to_profile_page_when_rss_is_gone():
+    respx.get("https://www.goodreads.com/review/list_rss/12345").mock(return_value=httpx.Response(404))
+    respx.get("https://www.goodreads.com/user/show/12345").mock(
+        return_value=httpx.Response(301, headers={"location": "https://www.goodreads.com/user/show/12345-reader"})
+    )
+    respx.get("https://www.goodreads.com/user/show/12345-reader").mock(
+        return_value=httpx.Response(200, html=PROFILE_HTML)
+    )
+    plugin = make_plugin(user_id="12345", shelf="currently-reading")
+
+    summary = await plugin.get_summary()
+
+    assert "error" not in summary
+    assert summary["books"] == [
+        {
+            "title": "Project Hail Mary",
+            "link": "https://www.goodreads.com/book/show/1-hail-mary",
+            "book_image_url": "https://images.gr.example/hail-mary.jpg",
+            "author_name": "Andy Weir",
+        },
+        {
+            "title": "Dune & More",
+            "link": "https://www.goodreads.com/book/show/2-dune",
+            "book_image_url": "https://images.gr.example/dune.jpg",
+            "author_name": "Frank Herbert",
+        },
+    ]
+
+
+@respx.mock
+async def test_currently_reading_reports_error_when_profile_is_private():
+    respx.get("https://www.goodreads.com/review/list_rss/12345").mock(return_value=httpx.Response(404))
+    respx.get("https://www.goodreads.com/user/show/12345").mock(
+        return_value=httpx.Response(302, headers={"location": "https://www.goodreads.com/user/sign_in"})
+    )
+    respx.get("https://www.goodreads.com/user/sign_in").mock(return_value=httpx.Response(200, html="<html></html>"))
+    plugin = make_plugin(user_id="12345", shelf="currently-reading")
+
+    summary = await plugin.get_summary()
+
+    assert summary["books"] == []
+    assert summary["error_code"] == "upstream_error"
+    assert "public" in summary["error"]
+
+
+@respx.mock
+async def test_other_shelves_report_that_goodreads_no_longer_serves_them():
+    respx.get("https://www.goodreads.com/review/list_rss/12345").mock(return_value=httpx.Response(404))
+    profile = respx.get("https://www.goodreads.com/user/show/12345")
+    plugin = make_plugin(user_id="12345", shelf="read")
+
+    detail = await plugin.get_detail()
+
+    assert detail["books"] == []
+    assert "'read' shelf" in detail["error"]
+    assert not profile.called
+
+
+@respx.mock
+async def test_network_failure_is_reported_not_raised():
+    respx.get("https://www.goodreads.com/review/list_rss/12345").mock(side_effect=httpx.ConnectError("boom"))
+    respx.get("https://www.goodreads.com/user/show/12345").mock(side_effect=httpx.ConnectError("boom"))
+    plugin = make_plugin(user_id="12345", shelf="currently-reading")
+
+    summary = await plugin.get_summary()
+
+    assert summary["books"] == []
+    assert summary["error"].startswith("Could not reach Goodreads")
+
+
 @respx.mock
 async def test_get_detail_degrades_to_empty_when_goodreads_returns_error():
     respx.get("https://www.goodreads.com/review/list_rss/12345").mock(return_value=httpx.Response(404))
+    respx.get("https://www.goodreads.com/user/show/12345").mock(return_value=httpx.Response(404))
     plugin = make_plugin(user_id="12345", shelf="currently-reading")
 
     detail = await plugin.get_detail()
 
     assert detail["configured"] is True
     assert detail["books"] == []
+    assert detail["error_code"] == "upstream_error"
     assert detail["user_id"] == "12345"
 
 
 @respx.mock
 async def test_get_summary_degrades_to_empty_when_goodreads_returns_error():
     respx.get("https://www.goodreads.com/review/list_rss/12345").mock(return_value=httpx.Response(404))
+    respx.get("https://www.goodreads.com/user/show/12345").mock(return_value=httpx.Response(404))
     plugin = make_plugin(user_id="12345", shelf="currently-reading")
 
     summary = await plugin.get_summary()
 
     assert summary["configured"] is True
     assert summary["books"] == []
+    assert summary["error_code"] == "upstream_error"

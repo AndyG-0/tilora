@@ -648,6 +648,8 @@ export interface GoodreadsSummary {
 	configured?: boolean;
 	shelf: string;
 	books: GoodreadsBookSummary[];
+	error?: string;
+	error_code?: string;
 }
 
 export interface GoodreadsDetail {
@@ -655,6 +657,8 @@ export interface GoodreadsDetail {
 	shelf: string;
 	user_id: string;
 	books: GoodreadsBookDetail[];
+	error?: string;
+	error_code?: string;
 }
 
 export interface BookmarkItem {
