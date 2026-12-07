@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type SportsDetail, type SportsTeamEntry, type SportsTeamOption } from '$lib/api';
+	import { api, type SportsDetail, type SportsTeamEntry, type SportsTeamOption } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -130,11 +130,9 @@
 						{/each}
 					</select>
 					<select bind:value={team.team} disabled={loadingLeagues.has(team.league)}>
-						<option value=""
-							>{loadingLeagues.has(team.league)
-								? $_('sports.detail.loading_teams')
-								: $_('sports.detail.select_team')}</option
-						>
+						<option value="">
+							{loadingLeagues.has(team.league) ? $_('sports.detail.loading_teams') : $_('sports.detail.select_team')}
+						</option>
 						{#each teamOptionsByLeague[team.league] ?? [] as option (option.abbreviation)}
 							<option value={option.abbreviation}>{option.display_name}</option>
 						{/each}
@@ -260,17 +258,17 @@
 							<span class="teams-line">
 								<span class="league-badge">{game.league_label}</span>
 								{#if game.away_espn_url}
-									<a href={game.away_espn_url} target="_blank" rel="noopener noreferrer"
-										>{game.away_rank ? `#${game.away_rank} ` : ''}{game.away_team}</a
-									>
+									<a href={game.away_espn_url} target="_blank" rel="noopener noreferrer">
+										{game.away_rank ? `#${game.away_rank} ` : ''}{game.away_team}
+									</a>
 								{:else}
 									{game.away_rank ? `#${game.away_rank} ` : ''}{game.away_team}
 								{/if}
 								@
 								{#if game.home_espn_url}
-									<a href={game.home_espn_url} target="_blank" rel="noopener noreferrer"
-										>{game.home_rank ? `#${game.home_rank} ` : ''}{game.home_team}</a
-									>
+									<a href={game.home_espn_url} target="_blank" rel="noopener noreferrer">
+										{game.home_rank ? `#${game.home_rank} ` : ''}{game.home_team}
+									</a>
 								{:else}
 									{game.home_rank ? `#${game.home_rank} ` : ''}{game.home_team}
 								{/if}

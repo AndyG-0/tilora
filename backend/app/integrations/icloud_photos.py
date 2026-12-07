@@ -29,18 +29,22 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import functools
+import json
 import logging
 import os.path
 import re
 import shutil
 import time
+from collections import OrderedDict
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from icloudpy import ICloudPyService
 from icloudpy.base import ICloudPySession
 from icloudpy.exceptions import ICloudPyAPIResponseException, ICloudPyException, ICloudPyFailedLoginException
+from icloudpy.services.photos import PhotoAsset
 
 from app.config import ICLOUD_SESSION_DIR
 from app.storage.cache import cache
@@ -117,8 +121,10 @@ _QUEUE_PUT_TIMEOUT_SECONDS = 30
 # manually walking response.iter_content() below rather than relying on
 # `requests`' timeout= (a per-recv()/poll() stall bound, not a total-duration
 # one — see the module-level comment above). Comfortably above what a
-# healthy connection needs for a single "medium"-size asset.
-_DOWNLOAD_TOTAL_TIMEOUT_SECONDS = 60
+# healthy connection needs for a single "medium"-size asset, and below the
+# photo route's own 45s request timeout (app.api.photos) so a slow download
+# fails as a download error rather than a 504.
+_DOWNLOAD_TOTAL_TIMEOUT_SECONDS = 40
 
 
 def _service_cache_key(user_id: str) -> str:
@@ -131,6 +137,63 @@ def _pending_service_cache_key(user_id: str) -> str:
 
 def _photo_list_cache_key(user_id: str) -> str:
     return f"icloud_photos:list:{user_id}"
+
+
+def _asset_cache_key(user_id: str, photo_id: str) -> str:
+    return f"icloud_photos:asset:{user_id}:{photo_id}"
+
+
+# A looked-up asset carries signed download URLs, which Apple expires after a
+# while -- keep it well under that so a cached one never serves a dead URL.
+_ASSET_CACHE_TTL_SECONDS = 10 * 60
+
+# Recently downloaded photo bytes, so the tile cycling back to a photo (or
+# several devices showing the same one) doesn't re-download it from iCloud.
+# Bounded by total size, oldest evicted first.
+_BYTES_CACHE_MAX_BYTES = 64 * 1024 * 1024
+_bytes_cache: OrderedDict[tuple[str, str], tuple[bytes, str]] = OrderedDict()
+_bytes_cache_size = 0
+
+# One full album listing per user at a time: concurrent cache misses used to
+# each start their own (slow, paginated) listing and fill the 4-thread pool.
+_list_locks: dict[str, asyncio.Lock] = {}
+
+
+def _bytes_cache_get(user_id: str, photo_id: str) -> tuple[bytes, str] | None:
+    key = (user_id, photo_id)
+    hit = _bytes_cache.get(key)
+    if hit is not None:
+        _bytes_cache.move_to_end(key)
+    return hit
+
+
+def _bytes_cache_put(user_id: str, photo_id: str, value: tuple[bytes, str]) -> None:
+    global _bytes_cache_size
+    size = len(value[0])
+    if size > _BYTES_CACHE_MAX_BYTES // 4:
+        return
+    key = (user_id, photo_id)
+    if key in _bytes_cache:
+        _bytes_cache_size -= len(_bytes_cache.pop(key)[0])
+    _bytes_cache[key] = value
+    _bytes_cache_size += size
+    while _bytes_cache_size > _BYTES_CACHE_MAX_BYTES and _bytes_cache:
+        _, (evicted, _) = _bytes_cache.popitem(last=False)
+        _bytes_cache_size -= len(evicted)
+
+
+def reset_process_state() -> None:
+    """Drop the in-process bytes cache and list locks (tests run each case on a fresh event loop)."""
+    global _bytes_cache_size
+    _bytes_cache.clear()
+    _bytes_cache_size = 0
+    _list_locks.clear()
+
+
+def _clear_bytes_cache(user_id: str) -> None:
+    global _bytes_cache_size
+    for key in [key for key in _bytes_cache if key[0] == user_id]:
+        _bytes_cache_size -= len(_bytes_cache.pop(key)[0])
 
 
 # Every caller passes `user["id"]` straight from `get_current_user` — always
@@ -296,6 +359,8 @@ def invalidate_service_cache(user_id: str, clear_disk: bool = False) -> None:
     cache.delete(_service_cache_key(user_id))
     cache.delete(_pending_service_cache_key(user_id))
     cache.delete(_photo_list_cache_key(user_id))
+    cache.delete_prefix(f"icloud_photos:asset:{user_id}:")
+    _clear_bytes_cache(user_id)
     if clear_disk:
         clear_session_dir(user_id)
 
@@ -321,6 +386,18 @@ async def list_photos(
     cached = cache.get(cache_key)
     if cached is not None:
         return [_photo_dict(asset) for asset in cached]
+
+    lock = _list_locks.setdefault(user_id, asyncio.Lock())
+    async with lock:
+        # Another request may have finished the listing while we waited.
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return [_photo_dict(asset) for asset in cached]
+        return await _list_photos_uncached(user_id, username, password, album_name)
+
+
+async def _list_photos_uncached(user_id: str, username: str, password: str, album_name: str) -> list[dict[str, Any]]:
+    cache_key = _photo_list_cache_key(user_id)
 
     service, _ = await _get_or_build_service(user_id, username, password)
     if service is None or service.requires_2fa:
@@ -437,19 +514,86 @@ async def iter_photo_chunks(
 async def fetch_photo_bytes(
     user_id: str, username: str, password: str, photo_id: str, album_name: str = _DEFAULT_ALBUM
 ) -> tuple[bytes, str] | None:
-    """The raw bytes + content-type for one photo, by id from `list_photos`."""
-    cache_key = _photo_list_cache_key(user_id)
-    cached = cache.get(cache_key)
-    if cached is None:
+    """The raw bytes + content-type for one photo, by id from `list_photos`.
+
+    Resolves the asset from (in order) the recently-listed album, a cached
+    single-record lookup, or a fresh CloudKit lookup of just that record --
+    never a full album listing unless the lookup itself fails. Listing a
+    large library pages through every photo and used to outlast the photo
+    route's timeout (a 504) every time the 5-minute list cache expired.
+    """
+    hit = _bytes_cache_get(user_id, photo_id)
+    if hit is not None:
+        return hit
+
+    asset = await _resolve_asset(user_id, username, password, photo_id, album_name)
+    if asset is None:
+        return None
+    result = await _download_asset(user_id, asset, photo_id)
+    if result is not None:
+        _bytes_cache_put(user_id, photo_id, result)
+    return result
+
+
+async def _resolve_asset(
+    user_id: str, username: str, password: str, photo_id: str, album_name: str
+) -> PhotoAsset | None:
+    listed = cache.get(_photo_list_cache_key(user_id))
+    if listed is not None:
+        asset = next((a for a in listed if a.id == photo_id), None)
+        if asset is not None:
+            return asset
+
+    asset_key = _asset_cache_key(user_id, photo_id)
+    asset = cache.get(asset_key)
+    if asset is not None:
+        return asset
+
+    service, _ = await _get_or_build_service(user_id, username, password)
+    if service is None or service.requires_2fa:
+        return None
+
+    try:
+        asset = await _run_in_icloud_executor(_lookup_asset, service, photo_id)
+    except ICloudPyAPIResponseException as exc:
+        logger.warning("iCloud API error looking up photo %s for user %s: %s", photo_id, user_id, exc)
+        if _is_auth_error(exc):
+            invalidate_service_cache(user_id)
+            return None
+        asset = None
+    except Exception as exc:
+        logger.warning("iCloud lookup failed for photo %s (user %s): %s", photo_id, user_id, exc, exc_info=True)
+        asset = None
+
+    if asset is None:
+        # Fall back to the (slow, but single-flight) full listing.
         try:
             await list_photos(user_id, username, password, album_name)
         except Exception:
             logger.warning("iCloud failed listing photos during fetch_photo_bytes for user %s", user_id, exc_info=True)
-        cached = cache.get(cache_key) or []
+        listed = cache.get(_photo_list_cache_key(user_id)) or []
+        return next((a for a in listed if a.id == photo_id), None)
 
-    asset = next((a for a in cached if a.id == photo_id), None)
-    if asset is None:
+    cache.set(asset_key, asset, _ASSET_CACHE_TTL_SECONDS)
+    return asset
+
+
+def _lookup_asset(service: Any, photo_id: str) -> PhotoAsset | None:
+    """Fetch one photo's master record by id (a CloudKit records/lookup) and
+    wrap it in icloudpy's PhotoAsset -- whose download versions only need the
+    master record, so the asset record is left empty."""
+    photos = service.photos
+    url = f"{photos._service_endpoint}/records/lookup?{urlencode(photos.params)}"
+    body = json.dumps({"records": [{"recordName": photo_id}], "zoneID": photos.zone_id})
+    response = photos.session.post(url, data=body, headers={"Content-type": "text/plain"})
+    records = response.json().get("records") or []
+    record = next((r for r in records if r.get("recordName") == photo_id and "fields" in r), None)
+    if record is None:
         return None
+    return PhotoAsset(photos, record, {})
+
+
+async def _download_asset(user_id: str, asset: Any, photo_id: str) -> tuple[bytes, str] | None:
 
     def _download() -> tuple[bytes, str] | None:
         response = asset.download("medium")

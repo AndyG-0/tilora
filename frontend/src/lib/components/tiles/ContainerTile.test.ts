@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 const { goto, widgetSummary } = vi.hoisted(() => ({ goto: vi.fn(), widgetSummary: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
 
 import ContainerTile from './ContainerTile.svelte';
 

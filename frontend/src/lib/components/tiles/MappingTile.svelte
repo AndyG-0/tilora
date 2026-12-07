@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
 
 	interface MappingSummary {

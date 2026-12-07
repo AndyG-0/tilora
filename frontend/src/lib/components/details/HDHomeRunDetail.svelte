@@ -7,10 +7,10 @@
 		type HWAccelDiagnostics,
 		type HDHomeRunRecordingRule,
 		type HDHomeRunFullGuideChannel,
-	} from '$lib/api';
-	import HDHomeRunPlayer from '$lib/components/HDHomeRunPlayer.svelte';
+	} from '#lib/api.js';
+	import HDHomeRunPlayer from '#lib/components/HDHomeRunPlayer.svelte';
 	import HDHomeRunGuideGrid from './HDHomeRunGuideGrid.svelte';
-	import { user } from '$lib/stores/user';
+	import { user } from '#lib/stores/user.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -317,9 +317,9 @@
 
 	function selectTab(tab: 'guide' | 'recordings') {
 		activeTab = tab;
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set('tab', tab === 'recordings' ? 'dvr' : tab);
-		goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		goto(url, { replace: true, reset: false });
 		if (tab === 'guide') {
 			loadGuide();
 		}
@@ -465,9 +465,9 @@
 		if (!watchTarget) return;
 		const channel = hdhomerun.channels.find((c) => c.channel_number === watchTarget);
 		if (channel) watchChannel(channel);
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.delete('watch');
-		goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		goto(url, { replace: true, reset: false });
 	});
 
 	async function toggleFavorite(channelNumber: string) {
@@ -768,8 +768,10 @@
 													<span class="tuner-channel">
 														{#if tuner.channel_number}<span class="tuner-ch-num">{tuner.channel_number}</span>{/if}
 														{#if tuner.channel_name}<span class="tuner-ch-name">{tuner.channel_name}</span>{:else}<span
-																class="tuner-in-use-tag">{$_('hdhomerun.detail.tuner_in_use')}</span
-															>{/if}
+																class="tuner-in-use-tag"
+															>
+																{$_('hdhomerun.detail.tuner_in_use')}
+															</span>{/if}
 													</span>
 													{#if tuner.signal_strength_percent != null}
 														<span class="tuner-signal">
@@ -841,11 +843,11 @@
 								<div class="rec-status-line">
 									<span class="rec-badge">{$_('hdhomerun.tile.recording_badge')}</span>
 									{#if recording.record_end}
-										<span class="rec-end"
-											>{$_('hdhomerun.detail.recording_until', {
+										<span class="rec-end">
+											{$_('hdhomerun.detail.recording_until', {
 												values: { time: formatTime(recording.record_end) },
-											})}</span
-										>
+											})}
+										</span>
 									{/if}
 								</div>
 								<span class="rec-title">{recording.title}</span>
@@ -853,10 +855,9 @@
 								{#if recording.synopsis}<p class="rec-synopsis">{recording.synopsis}</p>{/if}
 								<div class="rec-meta">
 									{#if recording.channel_name || recording.channel_number}
-										<span class="rec-channel"
-											>{recording.channel_number ? `${recording.channel_number} ` : ''}{recording.channel_name ||
-												''}</span
-										>
+										<span class="rec-channel">
+											{recording.channel_number ? `${recording.channel_number} ` : ''}{recording.channel_name || ''}
+										</span>
 									{/if}
 									<span class="rec-progress-notice">
 										{$_('hdhomerun.detail.recording_in_progress_hint')}

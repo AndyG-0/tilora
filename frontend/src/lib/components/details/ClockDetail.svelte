@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import ClockFace, { type ClockStyle } from '$lib/components/clock-faces/ClockFace.svelte';
+	import { api } from '#lib/api.js';
+	import ClockFace, { type ClockStyle } from '#lib/components/clock-faces/ClockFace.svelte';
 
 	interface ClockDetailData {
 		timezone: string;

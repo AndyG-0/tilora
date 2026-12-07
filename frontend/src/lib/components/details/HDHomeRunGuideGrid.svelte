@@ -5,7 +5,7 @@
 		HDHomeRunFullGuideChannel,
 		HDHomeRunGuideEntry,
 		HDHomeRunRecordingRule,
-	} from '$lib/api';
+	} from '#lib/api.js';
 	import HDHomeRunGuideCellMenu from './HDHomeRunGuideCellMenu.svelte';
 
 	interface Props {
@@ -404,9 +404,9 @@
 									<span class="result-time">{formatSearchResultTime(item.airing.start, item.airing.end)}</span>
 								{/if}
 								{#if item.isPending}
-									<span class="result-rec-badge result-rec-pending"
-										>{$_('hdhomerun.detail.pending_recording_badge')}</span
-									>
+									<span class="result-rec-badge result-rec-pending">
+										{$_('hdhomerun.detail.pending_recording_badge')}
+									</span>
 								{:else if item.isRecording}
 									<span class="result-rec-badge">{$_('hdhomerun.tile.recording_badge')}</span>
 								{/if}

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { WidgetSummaryMeta, TabMeta, WidgetLayout } from '$lib/api';
+import type { WidgetSummaryMeta, TabMeta, WidgetLayout } from '#lib/api.js';
 
 const {
 	goto,
@@ -48,7 +48,7 @@ const {
 	ensureMicrophonePermission: vi.fn().mockResolvedValue(true),
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		listWidgets,
 		tabs: tabsApi,
@@ -61,7 +61,7 @@ vi.mock('$lib/api', () => ({
 		askAssistant,
 	},
 }));
-vi.mock('$lib/speech', () => {
+vi.mock('#lib/speech.js', () => {
 	class SpeechError extends Error {
 		code: string;
 		constructor(message: string, code = 'unknown') {
@@ -85,13 +85,13 @@ vi.mock('$lib/speech', () => {
 // Tile content isn't under test here — an empty map means `{#if Tile}` never
 // renders anything inside a `.cell`, leaving the grid/drag/resize scaffolding
 // (which is what these tests exercise) intact without needing real tiles.
-vi.mock('$lib/widgetComponents', () => ({ TILE_COMPONENTS: {} }));
+vi.mock('#lib/widgetComponents.js', () => ({ TILE_COMPONENTS: {} }));
 
 import Page from './+page.svelte';
-import { widgets } from '$lib/stores/widgets';
-import { activeTabIndex } from '$lib/stores/activeTab';
-import { agentName, alwaysOnMic } from '$lib/stores/assistant';
-import { breakpoint } from '$lib/stores/breakpoint';
+import { widgets } from '#lib/stores/widgets.js';
+import { activeTabIndex } from '#lib/stores/activeTab.js';
+import { agentName, alwaysOnMic } from '#lib/stores/assistant.js';
+import { breakpoint } from '#lib/stores/breakpoint.js';
 
 function widget(id: string, layout: WidgetLayout, tab = 'default'): WidgetSummaryMeta {
 	return { id, type: 'message', name: 'Message', layout, tab, refresh_interval_seconds: 60 };
@@ -453,7 +453,7 @@ describe('+page.svelte', () => {
 	it('displays permission denied message when SpeechError code is not-allowed', async () => {
 		isSpeechRecognitionSupported.mockReturnValue(true);
 		alwaysOnMic.set(false);
-		const { SpeechError } = await import('$lib/speech');
+		const { SpeechError } = await import('#lib/speech.js');
 		listenOnce.mockRejectedValue(new SpeechError('Permission denied', 'not-allowed'));
 
 		render(Page);
@@ -469,7 +469,7 @@ describe('+page.svelte', () => {
 	it('displays service unavailable message when SpeechError code is service-unavailable', async () => {
 		isSpeechRecognitionSupported.mockReturnValue(true);
 		alwaysOnMic.set(false);
-		const { SpeechError } = await import('$lib/speech');
+		const { SpeechError } = await import('#lib/speech.js');
 		listenOnce.mockRejectedValue(new SpeechError('Service unavailable', 'service-unavailable'));
 
 		render(Page);

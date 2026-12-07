@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type SpaceWatchSummary, type SpaceWeatherSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import AsteroidRadar, { CLOSE_LD } from '$lib/components/space/AsteroidRadar.svelte';
-	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type SpaceWatchSummary, type SpaceWeatherSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import AsteroidRadar, { CLOSE_LD } from '#lib/components/space/AsteroidRadar.svelte';
+	import { fetchFailure, summaryError, type TileErrorInfo } from '#lib/tileErrors.js';
 	import { _, locale } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();

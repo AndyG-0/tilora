@@ -32,6 +32,9 @@ from app.api import (
     asus_router as asus_router_api,
 )
 from app.api import (
+    bookmarks as bookmarks_api,
+)
+from app.api import (
     devices as devices_api,
 )
 from app.api import (
@@ -216,6 +219,7 @@ app.include_router(setup_api.router)
 app.include_router(admin_api.router)
 app.include_router(system_api.router)
 app.include_router(reports_api.router)
+app.include_router(bookmarks_api.router)
 
 
 @app.get("/api/health")

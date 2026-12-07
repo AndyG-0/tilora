@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, type NetworkIntegration } from '$lib/api';
+	import { api, type NetworkIntegration } from '#lib/api.js';
 	import TestConnectionRow from './TestConnectionRow.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';

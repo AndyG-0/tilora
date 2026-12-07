@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { browser, dev } from '$app/environment';
+import { browser, dev } from '$app/env';
 
 export interface PWAState {
 	canInstall: boolean;

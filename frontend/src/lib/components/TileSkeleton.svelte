@@ -1,5 +1,5 @@
 <!-- Placeholder shown while a widget type's tile component is still being
-     lazy-loaded (see $lib/lazyWidgetComponent) — fills the cell so the grid
+     lazy-loaded (see #lib/lazyWidgetComponent) — fills the cell so the grid
      layout doesn't jump once the real component resolves. -->
 <div class="skeleton" aria-hidden="true"></div>
 

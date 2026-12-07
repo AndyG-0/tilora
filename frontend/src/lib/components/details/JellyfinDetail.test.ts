@@ -29,7 +29,7 @@ const {
 	updatePreferences: vi.fn().mockResolvedValue({}),
 	getPreferences: vi.fn().mockResolvedValue({}),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		widgetDetail,
 		updateWidgetSettings,
@@ -46,7 +46,7 @@ vi.mock('$lib/api', () => ({
 }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'jellyfin' } } }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import JellyfinDetail from './JellyfinDetail.svelte';
 
 const notConnected = {

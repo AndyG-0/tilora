@@ -57,7 +57,7 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
       # playwright.config.ts boots a real backend (uv run uvicorn) for the
@@ -74,6 +74,15 @@ jobs:
       - run: npm run test
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:e2e
+      # Traces and videos of failed e2e tests (playwright.config.ts keeps them
+      # on failure), so a CI-only failure can be inspected with
+      # `npx playwright show-trace`.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-test-results
+          path: frontend/test-results/
+          retention-days: 7
 
   docker-build:
     # Builds (does not push) both images on every push/PR, so a broken

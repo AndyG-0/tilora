@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 const { widgetSummary } = vi.hoisted(() => ({
 	widgetSummary: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { widgetSummary, nasaApodImageUrl: (name: string) => `/api/nasa_apod/images/${name}` },
 }));
 

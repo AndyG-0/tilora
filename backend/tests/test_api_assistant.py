@@ -42,7 +42,7 @@ def _stub_router(monkeypatch):
 
 
 def test_ask_returns_answer(client, tmp_db, monkeypatch):
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         assert text == "What's the weather?"
         assert user == {"id": TEST_USER_ID, "role": "member"}
         return PromptResult("Sunny and 75.")
@@ -56,7 +56,7 @@ def test_ask_returns_answer(client, tmp_db, monkeypatch):
 
 
 def test_ask_returns_navigation_action_when_present(client, tmp_db, monkeypatch):
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         return PromptResult("Here's the weather.", {"widget_id": "weather", "panel": None})
 
     monkeypatch.setattr(assistant_api.assistant, "ask", fake_ask)
@@ -74,7 +74,7 @@ def test_ask_forwards_router_selection_as_allowed_widget_ids(client, tmp_db, mon
         assert text == "What's the weather?"
         return ["weather"]
 
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         captured["allowed_widget_ids"] = allowed_widget_ids
         return PromptResult("Sunny and 75.")
 
@@ -90,7 +90,7 @@ def test_ask_forwards_router_selection_as_allowed_widget_ids(client, tmp_db, mon
 def test_ask_leaves_tools_unrestricted_when_router_returns_none(client, tmp_db, monkeypatch):
     captured = {}
 
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         captured["allowed_widget_ids"] = allowed_widget_ids
         return PromptResult("42")
 
@@ -105,7 +105,7 @@ def test_ask_leaves_tools_unrestricted_when_router_returns_none(client, tmp_db, 
 def test_ask_passes_speech_system_prompt(client, tmp_db, monkeypatch):
     captured = {}
 
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         captured["system_prompt"] = system_prompt
         return PromptResult("Sunny and 75.")
 
@@ -117,7 +117,7 @@ def test_ask_passes_speech_system_prompt(client, tmp_db, monkeypatch):
 
 
 def test_ask_returns_502_and_logs_when_assistant_raises(client, tmp_db, monkeypatch, caplog):
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         raise RuntimeError("Request too large for gpt-5.6-luna: tokens per min (TPM) exceeded")
 
     monkeypatch.setattr(assistant_api.assistant, "ask", fake_ask)
@@ -146,7 +146,7 @@ class _FakeResponse:
 
 
 def test_ask_returns_429_with_retry_seconds_from_message(client, tmp_db, monkeypatch, caplog):
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         raise _FakeRateLimitError(
             "litellm.RateLimitError: RateLimitError: OpenAIException - Rate limit reached for gpt-5.6-luna "
             "on tokens per min (TPM): Limit 200000, Used 111254, Requested 122603. Please try again in 10.157s."
@@ -164,7 +164,7 @@ def test_ask_returns_429_with_retry_seconds_from_message(client, tmp_db, monkeyp
 
 
 def test_ask_returns_429_with_retry_seconds_from_retry_after_header(client, tmp_db, monkeypatch):
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         raise _FakeRateLimitError("rate limited", response=_FakeResponse({"retry-after": "3"}))
 
     monkeypatch.setattr(assistant_api.assistant, "ask", fake_ask)
@@ -178,7 +178,7 @@ def test_ask_returns_429_with_retry_seconds_from_retry_after_header(client, tmp_
 
 
 def test_ask_returns_429_without_retry_seconds_when_unknown(client, tmp_db, monkeypatch):
-    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None):
+    async def fake_ask(text, system_prompt=None, user=None, allowed_widget_ids=None, markdown=True):
         raise _FakeRateLimitError("rate limited, no timing info given")
 
     monkeypatch.setattr(assistant_api.assistant, "ask", fake_ask)

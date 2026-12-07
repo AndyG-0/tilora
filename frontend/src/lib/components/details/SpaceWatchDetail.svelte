@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { SpaceWatchDetail } from '$lib/api';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import AsteroidRadar from '$lib/components/space/AsteroidRadar.svelte';
-	import { summaryError } from '$lib/tileErrors';
+	import type { SpaceWatchDetail } from '#lib/api.js';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import AsteroidRadar from '#lib/components/space/AsteroidRadar.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
 	import { _, locale } from 'svelte-i18n';
 
 	let { data }: { data: SpaceWatchDetail } = $props();

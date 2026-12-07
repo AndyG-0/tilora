@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type EpicEarthSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import EpicGlobe from '$lib/components/space/EpicGlobe.svelte';
-	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type EpicEarthSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import EpicGlobe from '#lib/components/space/EpicGlobe.svelte';
+	import { fetchFailure, summaryError, type TileErrorInfo } from '#lib/tileErrors.js';
 	import { _, locale } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
@@ -54,11 +54,11 @@
 				<div class="caption">
 					<span>{taken(frame.time)}</span>
 					{#if frame.lat != null && frame.lon != null}
-						<span class="coords tile-more-w"
-							>{$_('epic_earth.tile.centered_on', {
+						<span class="coords tile-more-w">
+							{$_('epic_earth.tile.centered_on', {
 								values: { lat: frame.lat.toFixed(0), lon: frame.lon.toFixed(0) },
-							})}</span
-						>
+							})}
+						</span>
 					{/if}
 				</div>
 			{/if}

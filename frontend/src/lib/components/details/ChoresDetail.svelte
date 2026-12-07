@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import type { ChoresData } from '$lib/api';
+	import { api } from '#lib/api.js';
+	import type { ChoresData } from '#lib/api.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

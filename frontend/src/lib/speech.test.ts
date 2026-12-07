@@ -4,7 +4,7 @@ const { synthesizeSpeech, transcribeAudio } = vi.hoisted(() => ({
 	synthesizeSpeech: vi.fn(),
 	transcribeAudio: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { synthesizeSpeech, transcribeAudio } }));
+vi.mock('#lib/api.js', () => ({ api: { synthesizeSpeech, transcribeAudio } }));
 
 import {
 	computeRms,
@@ -69,14 +69,25 @@ describe('speech', () => {
 
 	describe('listBrowserVoices', () => {
 		it('resolves immediately when voices are already populated', async () => {
-			const voices = [{ name: 'Voice 1' } as SpeechSynthesisVoice];
+			const voices = [{ name: 'Voice 1', voiceURI: 'v1' } as SpeechSynthesisVoice];
 			vi.stubGlobal('speechSynthesis', { getVoices: () => voices });
 
-			await expect(listBrowserVoices()).resolves.toBe(voices);
+			await expect(listBrowserVoices()).resolves.toEqual(voices);
+		});
+
+		it('drops voices that repeat an earlier voiceURI', async () => {
+			const voices = [
+				{ name: 'English', voiceURI: 'espeak' },
+				{ name: 'English (US)', voiceURI: 'espeak' },
+				{ name: 'German', voiceURI: 'de' },
+			] as SpeechSynthesisVoice[];
+			vi.stubGlobal('speechSynthesis', { getVoices: () => voices });
+
+			await expect(listBrowserVoices()).resolves.toEqual([voices[0], voices[2]]);
 		});
 
 		it('waits for the voiceschanged event when nothing is populated yet', async () => {
-			const voices = [{ name: 'Voice 1' } as SpeechSynthesisVoice];
+			const voices = [{ name: 'Voice 1', voiceURI: 'v1' } as SpeechSynthesisVoice];
 			let callCount = 0;
 			const synth = {
 				getVoices: () => (callCount++ === 0 ? [] : voices),
@@ -87,7 +98,7 @@ describe('speech', () => {
 			const promise = listBrowserVoices();
 			synth.onvoiceschanged?.();
 
-			await expect(promise).resolves.toBe(voices);
+			await expect(promise).resolves.toEqual(voices);
 		});
 
 		it('falls back to an empty list after a timeout if voiceschanged never fires', async () => {

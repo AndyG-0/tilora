@@ -53,7 +53,7 @@ const {
 			`https://example.com/${widgetId}/thumbs/${opts.recordingId}.jpg`,
 	),
 }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		hdhomerunRecordingStreamUrl,
 		hdhomerunRecordingDetail,

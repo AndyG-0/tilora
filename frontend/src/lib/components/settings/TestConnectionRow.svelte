@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import type { NetworkTestConnectionResult } from '$lib/api';
+	import type { NetworkTestConnectionResult } from '#lib/api.js';
 
 	// One "Test connection" button plus its inline ✓/✗ result. `run` gets the
 	// form's current (unsaved) values to the backend; the backend always

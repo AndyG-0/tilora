@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { fetchFailure, summaryError, type TileErrorInfo } from '#lib/tileErrors.js';
 	import { _ } from 'svelte-i18n';
 
 	interface ModelRow {
@@ -69,13 +69,13 @@
 					<div class="row">
 						<span class="rank">{i + 1}</span>
 						<span class="name" title={model.name}>{model.name}</span>
-						<span class="metric"
-							>{metricLabel(summary.category, model[METRIC_FIELD[summary.category]] as number | null)}</span
-						>
+						<span class="metric">
+							{metricLabel(summary.category, model[METRIC_FIELD[summary.category]] as number | null)}
+						</span>
 						{#each CATEGORIES.filter((c) => c !== summary!.category) as other (other)}
-							<span class="metric secondary tile-more-w"
-								>{metricLabel(other, model[METRIC_FIELD[other]] as number | null)}</span
-							>
+							<span class="metric secondary tile-more-w">
+								{metricLabel(other, model[METRIC_FIELD[other]] as number | null)}
+							</span>
 						{/each}
 					</div>
 				{/each}

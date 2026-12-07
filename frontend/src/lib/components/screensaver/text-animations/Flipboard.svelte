@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { groupCharsByWord, segmentsToChars, type FormattedSegment } from '$lib/discordMarkdown';
-	import { getCursor, setCursor } from '$lib/stores/screensaverProgress';
+	import { groupCharsByWord, segmentsToChars, type FormattedSegment } from '#lib/discordMarkdown.js';
+	import { getCursor, setCursor } from '#lib/stores/screensaverProgress.js';
 	import ScreenIndicator from '../ScreenIndicator.svelte';
 
 	// Conservative estimate of one flap row's rendered height (the .flap
@@ -158,8 +158,10 @@
 									class:code
 									class:link
 									class:spoiler
-									style="animation-delay: {rowStartDelays[r] + i * CHAR_DELAY_MS}ms;">{ch === ' ' ? ' ' : ch}</span
+									style="animation-delay: {rowStartDelays[r] + i * CHAR_DELAY_MS}ms;"
 								>
+									{ch === ' ' ? ' ' : ch}
+								</span>
 							{/each}
 						</span>
 					{/each}

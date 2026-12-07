@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type SpeedtestDetail, type SpeedtestRun } from '$lib/api';
-	import { user } from '$lib/stores/user';
+	import { api, type SpeedtestDetail, type SpeedtestRun } from '#lib/api.js';
+	import { user } from '#lib/stores/user.js';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

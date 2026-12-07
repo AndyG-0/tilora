@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type SteamDetail } from '$lib/api';
+	import { api, type SteamDetail } from '#lib/api.js';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -88,8 +88,9 @@
 		</label>
 		<p class="hint">
 			{$_('steam.detail.api_key_hint_prefix')}
-			<a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">steamcommunity.com/dev/apikey</a
-			>. {$_('steam.detail.api_key_hint_suffix')}
+			<a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer">
+				steamcommunity.com/dev/apikey
+			</a>. {$_('steam.detail.api_key_hint_suffix')}
 		</p>
 
 		{#if error}

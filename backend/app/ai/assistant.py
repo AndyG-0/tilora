@@ -12,6 +12,7 @@ from typing import Any
 
 from app.ai.mcp_client import MCPToolSource, load_mcp_server_configs
 from app.ai.provider import AIProvider, PromptResult
+from app.ai.tile_tools import GET_TILE_DATA_TOOL, LIST_TILES_TOOL, get_tile_tools
 from app.ai.tools import ToolBridge
 from app.ai.web_tools import get_web_tools
 from app.config import effective_settings, resolve_timezone
@@ -19,8 +20,25 @@ from app.plugins.base import registry
 from app.plugins.scoping import scoped_plugin
 from app.storage.db import get_user_preferences
 
+_TILE_TOOLS_PROMPT = (
+    f"You can read every tile on the user's dashboard: call {LIST_TILES_TOOL} to see which tiles exist, "
+    f"then {GET_TILE_DATA_TOOL} with a widget_id (detail=true for the full data). Use these tools to look "
+    "up anything about the dashboard before saying information is unavailable."
+)
 
-async def _build_system_prompt(system_prompt: str | None = None, user: dict[str, Any] | None = None) -> str:
+# The AI Insights tile and detail page render answers as GitHub-flavoured
+# markdown (see frontend/src/lib/markdown.ts). The speech route opts out.
+_MARKDOWN_PROMPT = (
+    "Format your answer in GitHub-flavoured Markdown: short headings (##), bullet lists, **bold** for key "
+    "values, and tables for comparisons. Do not wrap the whole answer in a code block."
+)
+
+
+async def _build_system_prompt(
+    system_prompt: str | None = None,
+    user: dict[str, Any] | None = None,
+    markdown: bool = True,
+) -> str:
     settings = await effective_settings()
     agent_name = (settings.get("ai_agent_name") or "").strip() or "Tilora"
     tz_name = settings.get("timezone") or "UTC"
@@ -30,7 +48,10 @@ async def _build_system_prompt(system_prompt: str | None = None, user: dict[str,
     parts = [
         f"You are {agent_name}, a helpful AI assistant for the Tilora smart dashboard.",
         f"Current date and time: {now_str} ({tz_name}).",
+        _TILE_TOOLS_PROMPT,
     ]
+    if markdown:
+        parts.append(_MARKDOWN_PROMPT)
     if user is not None:
         location = get_user_preferences(user["id"]).get("location")
         if location:
@@ -48,13 +69,15 @@ async def ask(
     system_prompt: str | None = None,
     user: dict[str, Any] | None = None,
     allowed_widget_ids: list[str] | None = None,
+    markdown: bool = True,
 ) -> PromptResult:
     # MCP servers (if any are configured) are connected fresh for each call
     # and torn down afterwards — tools from local plugins and MCP servers are
     # merged into one bridge, so the model can't tell (or needs to care)
     # where a given tool came from.
     async with MCPToolSource(load_mcp_server_configs()) as mcp_source:
-        plugins = registry.all()
+        all_plugins = registry.all()
+        plugins = all_plugins
         if allowed_widget_ids is not None:
             plugins = [plugin for plugin in plugins if plugin.id in allowed_widget_ids]
         # user is only available for the interactive voice/text route
@@ -83,9 +106,10 @@ async def ask(
                 for tool in plugin.get_ai_tools()
                 if is_admin_context or not tool.requires_admin
             ]
+            + await get_tile_tools(all_plugins, user)
             + await mcp_source.tools()
             + web_tools
         )
         provider = AIProvider(ToolBridge(tools), model=settings["ai_model"])
-        full_system_prompt = await _build_system_prompt(system_prompt, user=user)
+        full_system_prompt = await _build_system_prompt(system_prompt, user=user, markdown=markdown)
         return await provider.run_prompt(text, system_prompt=full_system_prompt)

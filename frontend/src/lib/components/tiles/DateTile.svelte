@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.js';
 	import { locale } from 'svelte-i18n';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import TileCard from '#lib/components/TileCard.svelte';
 
 	interface DateSummary {
 		timezone: string;

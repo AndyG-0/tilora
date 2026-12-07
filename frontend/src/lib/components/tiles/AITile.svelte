@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import { renderMarkdown } from '$lib/markdown';
-	import { scrollFade } from '$lib/scrollFade';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import { renderMarkdown } from '#lib/markdown.js';
+	import { scrollFade } from '#lib/scrollFade.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
 
 	interface AISummary {
@@ -128,7 +128,8 @@
 
 	.text :global(h1),
 	.text :global(h2),
-	.text :global(h3) {
+	.text :global(h3),
+	.text :global(h4) {
 		margin: 0.5em 0 0.3em;
 		font-size: 1.1rem;
 	}
@@ -144,6 +145,25 @@
 		background: var(--color-surface);
 		border-radius: 0.25rem;
 		padding: 0.1em 0.3em;
+	}
+
+	.text :global(hr) {
+		border: none;
+		border-top: 1px solid var(--color-border);
+		margin: 0.5em 0;
+	}
+
+	.text :global(table) {
+		border-collapse: collapse;
+		margin: 0 0 0.4em;
+		font-size: 0.9em;
+	}
+
+	.text :global(th),
+	.text :global(td) {
+		border: 1px solid var(--color-border);
+		padding: 0.15em 0.4em;
+		text-align: left;
 	}
 
 	.empty {

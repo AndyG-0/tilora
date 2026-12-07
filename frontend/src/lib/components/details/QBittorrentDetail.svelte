@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, type QBittorrentDetail, type NetworkTestConnectionResult } from '$lib/api';
-	import { user } from '$lib/stores/user';
-	import TestConnectionRow from '$lib/components/settings/TestConnectionRow.svelte';
+	import { api, type QBittorrentDetail, type NetworkTestConnectionResult } from '#lib/api.js';
+	import { user } from '#lib/stores/user.js';
+	import TestConnectionRow from '#lib/components/settings/TestConnectionRow.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

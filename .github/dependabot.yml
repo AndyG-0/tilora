@@ -1,10 +1,12 @@
 version: 2
 updates:
-  - package-ecosystem: "pip"
+  # "uv" (not "pip") so Dependabot updates uv.lock, which is what the
+  # Docker image and CI actually install from.
+  - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
       interval: "weekly"
-  - package-ecosystem: "pip"
+  - package-ecosystem: "uv"
     directory: "/cli"
     schedule:
       interval: "weekly"

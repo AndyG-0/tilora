@@ -306,6 +306,20 @@ async def _timed_call(kind: str, plugin: Plugin, call: Any) -> Any:
     return plugin_health.record_result(plugin.id, result)
 
 
+# An error result (an upstream briefly unreachable, a login hiccup) is cached
+# only this long, so a tile retries soon instead of showing the error for a
+# whole refresh interval while the detail page -- fetched separately --
+# already works.
+ERROR_CACHE_TTL_SECONDS = 10
+
+
+def cache_ttl(plugin: Plugin, data: Any) -> int:
+    """How long to cache a summary/detail result for ``plugin``."""
+    if isinstance(data, dict) and data.get("error"):
+        return min(plugin.refresh_interval_seconds, ERROR_CACHE_TTL_SECONDS)
+    return plugin.refresh_interval_seconds
+
+
 def _cache_key(kind: str, plugin: Plugin, user: dict[str, Any], locale: str) -> str:
     # locale is always the final segment — plugin output can be
     # locale-dependent (see app.i18n), so caching one locale's response and
@@ -330,7 +344,7 @@ async def widget_summary(
 
     scoped = await scoped_plugin(plugin, user, locale)
     data = await _timed_call("summary", plugin, scoped.get_summary())
-    cache.set(cache_key, data, plugin.refresh_interval_seconds)
+    cache.set(cache_key, data, cache_ttl(plugin, data))
     return data
 
 
@@ -348,7 +362,7 @@ async def widget_detail(
 
     scoped = await scoped_plugin(plugin, user, locale)
     data = await _timed_call("detail", plugin, scoped.get_detail())
-    cache.set(cache_key, data, plugin.refresh_interval_seconds)
+    cache.set(cache_key, data, cache_ttl(plugin, data))
     return data
 
 
@@ -487,7 +501,7 @@ async def run_widget_now(widget_id: str, user: dict[str, Any] = Depends(get_curr
     # locale ("en") — cache it under that same key so an "en"-locale GET
     # request can reuse it; other locales simply miss and recompute, same as
     # before this endpoint had a dedicated pre-warm at all.
-    cache.set(f"detail:{widget_id}:en", data, plugin.refresh_interval_seconds)
+    cache.set(f"detail:{widget_id}:en", data, cache_ttl(plugin, data))
     return data
 
 

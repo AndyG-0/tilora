@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { wallTime, wordPhrase } from '$lib/clockTime';
+	import { wallTime, wordPhrase } from '#lib/clockTime.js';
 
 	let { now, timezone, size }: { now: Date; timezone: string; size: 'tile' | 'detail' } = $props();
 

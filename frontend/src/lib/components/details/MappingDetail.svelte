@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, ApiError, type DirectionsResult, type MapSearchResult, type NearbyPlace } from '$lib/api';
-	import MappingMap from '$lib/components/MappingMap.svelte';
+	import { api, ApiError, type DirectionsResult, type MapSearchResult, type NearbyPlace } from '#lib/api.js';
+	import MappingMap from '#lib/components/MappingMap.svelte';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

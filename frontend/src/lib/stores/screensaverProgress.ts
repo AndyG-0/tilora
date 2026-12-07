@@ -1,4 +1,4 @@
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 const ROTATION_KEY = 'screensaver:rotationIndex';
 const cursorKey = (widgetId: string) => `screensaver:cursor:${widgetId}`;

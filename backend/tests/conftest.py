@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 
 from app import auth, config, crypto
-from app.integrations import asus_router_client
+from app.integrations import asus_router_client, icloud_photos, pihole_client
 from app.plugins import health as plugin_health
 from app.plugins.base import registry
 from app.scheduler import scheduler
@@ -31,6 +31,8 @@ def _reset_shared_state():
     auth._failed_attempts.clear()
     scheduler.remove_all_jobs()
     asus_router_client._ssh_connections.clear()
+    icloud_photos.reset_process_state()
+    pihole_client._auth_locks.clear()
     plugin_health.reset()
     yield
     registry._plugins.clear()
@@ -38,6 +40,8 @@ def _reset_shared_state():
     auth._failed_attempts.clear()
     scheduler.remove_all_jobs()
     asus_router_client._ssh_connections.clear()
+    icloud_photos.reset_process_state()
+    pihole_client._auth_locks.clear()
 
 
 @pytest.fixture(autouse=True)

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { env } from '$env/dynamic/public';
-	import { api } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { PUBLIC_API_BASE_URL } from '$app/env/public';
+	import { api } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
 
 	interface PhotoSummary {
@@ -36,7 +36,7 @@
 >
 	{#if summary?.current}
 		<div class="frame">
-			<img class="photo" src={`${env.PUBLIC_API_BASE_URL ?? ''}${summary.current.url}`} alt="" />
+			<img class="photo" src={`${PUBLIC_API_BASE_URL ?? ''}${summary.current.url}`} alt="" />
 			<div class="count">{$_('photos.tile.count', { values: { count: summary.count } })}</div>
 		</div>
 	{:else if summary?.indexing}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { aircraftIconKey } from '$lib/aircraftIcons';
+	import { aircraftIconKey } from '#lib/aircraftIcons.js';
 
 	let { kind, label, color }: { kind: string | null | undefined; label: string; color?: string } = $props();
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { wallTime } from '$lib/clockTime';
+	import { wallTime } from '#lib/clockTime.js';
 	import { _ } from 'svelte-i18n';
 
 	let { now, timezone, size }: { now: Date; timezone: string; size: 'tile' | 'detail' } = $props();

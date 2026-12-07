@@ -11,7 +11,7 @@ const { updateWidgetSettings, widgetDetail, listRSSFeeds, addRSSFeed, updateRSSF
 		deleteRSSFeed: vi.fn(),
 	}),
 );
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { updateWidgetSettings, widgetDetail, listRSSFeeds, addRSSFeed, updateRSSFeed, deleteRSSFeed },
 }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'rss' } } }));

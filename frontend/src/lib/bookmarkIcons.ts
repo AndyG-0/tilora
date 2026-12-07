@@ -1,22 +1,23 @@
-import type { BookmarkItem } from '$lib/api';
+import type { BookmarkItem } from '#lib/api.js';
+import { apiUrl } from '#lib/api.js';
 
-// Bookmarks don't have their icon fetched/proxied server-side (self-hosted
-// app — no reason to route users' link domains through a third party), so
-// this derives the icon straight from the browser: prefer a manually-set
-// override, otherwise fall back to the domain's own root favicon.
-export function faviconSrc(bookmark: BookmarkItem): string | undefined {
+// Icon URLs to try for a bookmark, best first: a manually-set override, then
+// the site's favicon as found by the backend (it reads the page's
+// <link rel="icon"> and falls back to /favicon.ico, so the browser never
+// hotlinks the site itself, and no third-party favicon service is involved).
+// When every source fails, BookmarkIcon shows a generic icon instead.
+export function iconSources(bookmark: BookmarkItem): string[] {
+	const sources: string[] = [];
 	const override = bookmark.icon?.trim();
-	if (override) return override;
+	if (override) sources.push(override);
 
 	try {
-		return `${new URL(bookmark.url).origin}/favicon.ico`;
+		const url = new URL(bookmark.url);
+		if (url.protocol === 'http:' || url.protocol === 'https:') {
+			sources.push(apiUrl(`/api/bookmarks/icon?url=${encodeURIComponent(url.href)}`));
+		}
 	} catch {
-		return undefined;
+		// not a URL: nothing to look up
 	}
-}
-
-// Many sites don't serve a favicon at their root, or block hotlinking —
-// hide the broken image instead of showing a broken-image icon.
-export function hideBrokenIcon(event: Event) {
-	(event.currentTarget as HTMLImageElement).style.display = 'none';
+	return sources;
 }

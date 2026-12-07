@@ -3,10 +3,17 @@
 
 declare const self: ServiceWorkerGlobalScope;
 
-import { build, files, version } from '$service-worker';
+import { version } from '$app/env';
+import { assets, immutable } from '$app/manifest';
+import { resolve } from '$app/paths';
 
 export const CACHE_NAME = `tilora-cache-${version}`;
-export const ASSETS = [...build, ...files];
+// Manifest paths are relative to the base path; resolve them to the absolute
+// pathnames the fetch handler compares against.
+export const ASSETS: string[] = [
+	...immutable.map((asset) => resolve(asset.path)),
+	...assets.map((asset) => resolve(asset.path)),
+];
 
 export async function handleInstall(): Promise<void> {
 	const cache = await caches.open(CACHE_NAME);
@@ -54,8 +61,7 @@ if (typeof self !== 'undefined' && typeof self.addEventListener === 'function') 
 		if (url.pathname.endsWith('.m3u8') || url.pathname.endsWith('.ts')) return;
 
 		// Cache-first for build and static assets
-		const isStaticAsset =
-			build.includes(url.pathname) || files.includes(url.pathname) || url.pathname.startsWith('/_app/immutable/');
+		const isStaticAsset = ASSETS.includes(url.pathname) || url.pathname.startsWith('/_app/immutable/');
 
 		async function respond(): Promise<Response> {
 			const cache = await caches.open(CACHE_NAME);

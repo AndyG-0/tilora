@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { segmentsToHtml, type FormattedSegment } from '$lib/discordMarkdown';
-	import { getCursor, setCursor } from '$lib/stores/screensaverProgress';
+	import { segmentsToHtml, type FormattedSegment } from '#lib/discordMarkdown.js';
+	import { getCursor, setCursor } from '#lib/stores/screensaverProgress.js';
 	import ScreenIndicator from '../ScreenIndicator.svelte';
 
 	// Conservative estimate of one row's rendered height (the .text rule's

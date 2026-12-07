@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { summaryError } from '$lib/tileErrors';
+	import { summaryError } from '#lib/tileErrors.js';
 	import { fade } from 'svelte/transition';
-	import { api, describeFetchError, type FetchErrorKind, type ScreensaverSettings } from '$lib/api';
-	import { widgets, widgetsLoadError } from '$lib/stores/widgets';
-	import { device } from '$lib/stores/device';
-	import { isScreensaverAllowedType } from '$lib/screensaverTypes';
-	import { resolveScreensaverFontFamily } from '$lib/screensaverFonts';
-	import ScreensaverContent from '$lib/components/screensaver/ScreensaverContent.svelte';
-	import { getRotationIndex, setRotationIndex } from '$lib/stores/screensaverProgress';
+	import { api, describeFetchError, type FetchErrorKind, type ScreensaverSettings } from '#lib/api.js';
+	import { widgets, widgetsLoadError } from '#lib/stores/widgets.js';
+	import { device } from '#lib/stores/device.js';
+	import { isScreensaverAllowedType } from '#lib/screensaverTypes.js';
+	import { resolveScreensaverFontFamily } from '#lib/screensaverFonts.js';
+	import ScreensaverContent from '#lib/components/screensaver/ScreensaverContent.svelte';
+	import { getRotationIndex, setRotationIndex } from '#lib/stores/screensaverProgress.js';
 	import { _ } from 'svelte-i18n';
 
 	let { settings, ondismiss }: { settings: ScreensaverSettings; ondismiss: () => void } = $props();

@@ -4,7 +4,7 @@ import { locale, waitLocale } from 'svelte-i18n';
 
 const { goto, widgetSummary } = vi.hoisted(() => ({ goto: vi.fn(), widgetSummary: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
 
 import FlightsTile from './FlightsTile.svelte';
 
@@ -55,11 +55,11 @@ describe('FlightsTile', () => {
 
 		render(FlightsTile, { props: { widgetId: 'flights', refreshIntervalSeconds: 60 } });
 
-		expect(await screen.findByText('FORT WORTH, TX', { selector: '.dots' })).toBeInTheDocument();
+		expect(await screen.findByText('FORT WORTH, TX', { selector: '.board-text' })).toBeInTheDocument();
 		expect(screen.getByText('1 nearby')).toBeInTheDocument();
-		expect(screen.getByText('UAL123', { selector: '.dots' })).toBeInTheDocument();
-		expect(screen.getByText('35,000 FT', { selector: '.dots' })).toBeInTheDocument();
-		expect(screen.getByText('KABQ → KHOU', { selector: '.dots' })).toBeInTheDocument();
+		expect(screen.getByText('UAL123', { selector: '.board-text' })).toBeInTheDocument();
+		expect(screen.getByText('35,000 FT', { selector: '.board-text' })).toBeInTheDocument();
+		expect(screen.getByText('KABQ → KHOU', { selector: '.board-text' })).toBeInTheDocument();
 		expect(screen.getByRole('img', { name: 'Jet' })).toBeInTheDocument();
 	});
 
@@ -86,7 +86,7 @@ describe('FlightsTile', () => {
 
 		render(FlightsTile, { props: { widgetId: 'flights', refreshIntervalSeconds: 60 } });
 
-		expect(await screen.findByText('N126JH', { selector: '.dots' })).toBeInTheDocument();
+		expect(await screen.findByText('N126JH', { selector: '.board-text' })).toBeInTheDocument();
 		expect(screen.queryByText('→', { exact: false })).not.toBeInTheDocument();
 	});
 
@@ -116,12 +116,12 @@ describe('FlightsTile', () => {
 			});
 			render(FlightsTile, { props: { widgetId: 'flights', refreshIntervalSeconds: 60 } });
 			await vi.advanceTimersByTimeAsync(0); // flush the initial refresh() from onMount
-			expect(screen.getByText('FORT WORTH, TX', { selector: '.dots' })).toBeInTheDocument();
+			expect(screen.getByText('FORT WORTH, TX', { selector: '.board-text' })).toBeInTheDocument();
 
 			widgetSummary.mockRejectedValueOnce(new Error('network error'));
 			await vi.advanceTimersByTimeAsync(60_000);
 
-			expect(screen.getByText('FORT WORTH, TX', { selector: '.dots' })).toBeInTheDocument();
+			expect(screen.getByText('FORT WORTH, TX', { selector: '.board-text' })).toBeInTheDocument();
 		} finally {
 			vi.useRealTimers();
 		}
@@ -165,10 +165,10 @@ describe('FlightsTile', () => {
 
 		render(FlightsTile, { props: { widgetId: 'flights', refreshIntervalSeconds: 60 } });
 
-		expect(await screen.findByText('N100AA', { selector: '.dots' })).toBeInTheDocument();
-		expect(screen.getByText('A00002', { selector: '.dots' })).toBeInTheDocument();
-		expect(screen.getByText('3,500 FT', { selector: '.dots' })).toBeInTheDocument();
-		expect(screen.getByText('4,500 FT', { selector: '.dots' })).toBeInTheDocument();
+		expect(await screen.findByText('N100AA', { selector: '.board-text' })).toBeInTheDocument();
+		expect(screen.getByText('A00002', { selector: '.board-text' })).toBeInTheDocument();
+		expect(screen.getByText('3,500 FT', { selector: '.board-text' })).toBeInTheDocument();
+		expect(screen.getByText('4,500 FT', { selector: '.board-text' })).toBeInTheDocument();
 	});
 
 	it('renders more than three flights when the backend sends more', async () => {
@@ -195,7 +195,7 @@ describe('FlightsTile', () => {
 		render(FlightsTile, { props: { widgetId: 'flights', refreshIntervalSeconds: 60 } });
 
 		for (const flight of flights) {
-			expect(await screen.findByText(flight.callsign, { selector: '.dots' })).toBeInTheDocument();
+			expect(await screen.findByText(flight.callsign, { selector: '.board-text' })).toBeInTheDocument();
 		}
 	});
 

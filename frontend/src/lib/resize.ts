@@ -1,4 +1,4 @@
-import type { WidgetLayout } from '$lib/api';
+import type { WidgetLayout } from '#lib/api.js';
 
 export const MAX_ROW_SPAN = 4;
 

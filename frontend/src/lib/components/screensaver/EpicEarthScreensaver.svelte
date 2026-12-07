@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { EpicEarthSummary } from '$lib/api';
-	import EpicGlobe from '$lib/components/space/EpicGlobe.svelte';
+	import type { EpicEarthSummary } from '#lib/api.js';
+	import EpicGlobe from '#lib/components/space/EpicGlobe.svelte';
 	import { _, locale } from 'svelte-i18n';
 
 	let { data }: { data: EpicEarthSummary } = $props();

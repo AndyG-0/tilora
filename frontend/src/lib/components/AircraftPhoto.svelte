@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AircraftIcon from '$lib/components/AircraftIcon.svelte';
+	import AircraftIcon from '#lib/components/AircraftIcon.svelte';
 	import { _ } from 'svelte-i18n';
 
 	let {

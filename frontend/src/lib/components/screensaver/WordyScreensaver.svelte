@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { TextAnimationStyle, FlipboardPattern } from '$lib/screensaverTypes';
-	import { parseFormattedLines, replaceDiscordReferences, type FormattedSegment } from '$lib/discordMarkdown';
+	import type { TextAnimationStyle, FlipboardPattern } from '#lib/screensaverTypes.js';
+	import { parseFormattedLines, replaceDiscordReferences, type FormattedSegment } from '#lib/discordMarkdown.js';
 	import { _ } from 'svelte-i18n';
 	import Marquee from './text-animations/Marquee.svelte';
 	import Matrix from './text-animations/Matrix.svelte';

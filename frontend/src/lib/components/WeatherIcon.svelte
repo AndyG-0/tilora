@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { weatherIconKey } from '$lib/weatherIcons';
+	import { weatherIconKey } from '#lib/weatherIcons.js';
 
 	let { code, isDay, label }: { code: number; isDay: boolean; label: string } = $props();
 

@@ -1,6 +1,6 @@
 import { register, init, locale, waitLocale } from 'svelte-i18n';
-import { browser } from '$app/environment';
-import { api } from '$lib/api';
+import { browser } from '$app/env';
+import { api } from '#lib/api.js';
 
 const STORAGE_KEY = 'dashboard-locale';
 const DEFAULT_LOCALE = 'en';

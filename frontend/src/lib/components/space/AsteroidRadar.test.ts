@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import type { Asteroid } from '$lib/api';
+import type { Asteroid } from '#lib/api.js';
 import AsteroidRadar, { dotRadius, radarRadius } from './AsteroidRadar.svelte';
 
 function rock(id: string, lunar: number, extra: Partial<Asteroid> = {}): Asteroid {

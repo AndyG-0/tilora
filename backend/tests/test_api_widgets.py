@@ -1405,3 +1405,13 @@ def test_update_photos_widget_cleans_legacy_user_settings(client, tmp_db):
     detail_res = client.get("/api/widgets/photos/detail")
     assert detail_res.status_code == 200
     assert detail_res.json()["provider"] == "icloud_private"
+
+
+def test_cache_ttl_is_short_for_error_results():
+    from app.api.widgets import ERROR_CACHE_TTL_SECONDS, cache_ttl
+
+    class P:
+        refresh_interval_seconds = 300
+
+    assert cache_ttl(P(), {"value": 1}) == 300
+    assert cache_ttl(P(), {"error": "Could not reach the server"}) == ERROR_CACHE_TTL_SECONDS

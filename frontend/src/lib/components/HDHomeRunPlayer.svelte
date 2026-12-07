@@ -2,7 +2,7 @@
 	import type Mpegts from 'mpegts.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api.js';
 
 	interface Props {
 		src: string;

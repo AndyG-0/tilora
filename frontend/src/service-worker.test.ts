@@ -1,12 +1,12 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('$service-worker', () => ({
-	base: '',
-	build: ['/_app/immutable/entry/app.js', '/_app/immutable/assets/app.css'],
-	files: ['/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png'],
+vi.mock('$app/env', () => ({ version: 'test-v1' }));
+vi.mock('$app/manifest', () => ({
+	immutable: [{ path: '_app/immutable/entry/app.js' }, { path: '_app/immutable/assets/app.css' }],
+	assets: [{ path: 'favicon.svg' }, { path: 'manifest.webmanifest' }, { path: 'icons/icon-192.png' }],
 	prerendered: [],
-	version: 'test-v1',
 }));
+vi.mock('$app/paths', () => ({ resolve: (path: string) => `/${path.replace(/^\//, '')}` }));
 
 interface GlobalServiceWorkerScope {
 	self: {

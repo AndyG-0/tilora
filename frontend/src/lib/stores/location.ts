@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { api, type LocationPreference, type UserPreferences } from '$lib/api';
+import { api, type LocationPreference, type UserPreferences } from '#lib/api.js';
 
 export const userLocation = writable<LocationPreference | null>(null);
 

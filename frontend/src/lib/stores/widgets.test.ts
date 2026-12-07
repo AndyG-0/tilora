@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { WidgetSummaryMeta } from '$lib/api';
+import type { WidgetSummaryMeta } from '#lib/api.js';
 
 const { listWidgets } = vi.hoisted(() => ({ listWidgets: vi.fn() }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: { listWidgets },
 	describeFetchError: (error: unknown) => (error instanceof TypeError ? 'network' : 'server'),
 }));

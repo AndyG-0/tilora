@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import type { GoodreadsDetail } from '$lib/api';
-	import { isSafeUrl } from '$lib/url';
+	import { api } from '#lib/api.js';
+	import type { GoodreadsDetail } from '#lib/api.js';
+	import { isSafeUrl } from '#lib/url.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -92,6 +92,8 @@
 				</div>
 			</a>
 		{/each}
+	{:else if goodreads.error}
+		<p class="hint error">{goodreads.error}</p>
 	{:else if !goodreads.configured && !goodreads.user_id}
 		<p class="hint">{$_('goodreads.detail.no_shelf_hint')}</p>
 	{:else}

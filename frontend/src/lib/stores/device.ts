@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { api, type DeviceInfo } from '$lib/api';
+import { api, type DeviceInfo } from '#lib/api.js';
 
 export const device = writable<DeviceInfo | null>(null);
 

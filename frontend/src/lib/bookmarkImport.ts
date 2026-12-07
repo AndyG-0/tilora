@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
-import type { BookmarkItem } from '$lib/api';
-import { isSafeUrl } from '$lib/url';
+import type { BookmarkItem } from '#lib/api.js';
+import { isSafeUrl } from '#lib/url.js';
 
 /**
  * Parses HTML bookmarks in Netscape Bookmark format.

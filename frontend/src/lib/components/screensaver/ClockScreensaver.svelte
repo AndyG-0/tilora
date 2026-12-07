@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ClockFace, { type ClockStyle } from '$lib/components/clock-faces/ClockFace.svelte';
+	import ClockFace, { type ClockStyle } from '#lib/components/clock-faces/ClockFace.svelte';
 
 	interface ClockScreensaverData {
 		timezone: string;

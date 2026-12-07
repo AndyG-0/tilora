@@ -6,7 +6,7 @@ import { get } from 'svelte/store';
 // +layout.svelte mounts Screensaver.svelte, which pulls in widgetComponents.ts's
 // full Detail-component barrel, including PhotoDetail, which reads
 // PUBLIC_API_BASE_URL from this module at import time.
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
 const {
 	goto,
@@ -23,7 +23,7 @@ const {
 	currentUser: vi.fn(),
 	setupStatus: vi.fn(),
 	getPreferences: vi.fn(),
-	// Resolved immediately (not just in beforeEach) because $lib/stores/widgets
+	// Resolved immediately (not just in beforeEach) because #lib/stores/widgets
 	// calls this eagerly at module-import time, before any test body runs.
 	listWidgets: vi.fn().mockResolvedValue([]),
 	pageState: { url: new URL('http://localhost/') },
@@ -33,7 +33,7 @@ const {
 }));
 vi.mock('$app/navigation', () => ({ goto }));
 vi.mock('$app/state', () => ({ page: pageState }));
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		registerDevice,
 		renameDevice: vi.fn(),
@@ -51,10 +51,10 @@ vi.mock('$lib/api', () => ({
 }));
 
 import Layout from './+layout.svelte';
-import { user, userLoaded } from '$lib/stores/user';
-import { needsSetup, setupStatusLoaded, setupStatusError } from '$lib/stores/setup';
-import { device } from '$lib/stores/device';
-import { forceScreensaverPreview } from '$lib/stores/screensaver';
+import { user, userLoaded } from '#lib/stores/user.js';
+import { needsSetup, setupStatusLoaded, setupStatusError } from '#lib/stores/setup.js';
+import { device } from '#lib/stores/device.js';
+import { forceScreensaverPreview } from '#lib/stores/screensaver.js';
 
 function emptyChildren() {
 	return createRawSnippet(() => ({ render: () => '<div data-testid="app-content"></div>' }));

@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 
 const { widgetSummary } = vi.hoisted(() => ({ widgetSummary: vi.fn() }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
 
 import GoodreadsTile from './GoodreadsTile.svelte';
 
@@ -21,6 +21,21 @@ describe('GoodreadsTile', () => {
 		render(GoodreadsTile, { props: { widgetId: 'goodreads', refreshIntervalSeconds: 60 } });
 
 		expect(await screen.findByText('No books on this shelf')).toBeInTheDocument();
+	});
+
+	it('shows why the shelf could not be read', async () => {
+		widgetSummary.mockResolvedValue({
+			configured: true,
+			shelf: 'read',
+			books: [],
+			error: "Goodreads no longer serves the 'read' shelf publicly.",
+			error_code: 'upstream_error',
+		});
+
+		render(GoodreadsTile, { props: { widgetId: 'goodreads', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText(/no longer serves the 'read' shelf/)).toBeInTheDocument();
+		expect(screen.queryByText('No books on this shelf')).toBeNull();
 	});
 
 	it('shows the Goodreads header and the book cover, title, and author', async () => {

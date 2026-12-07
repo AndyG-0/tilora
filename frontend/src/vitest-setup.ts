@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { vi } from 'vitest';
 import { register, init, waitLocale } from 'svelte-i18n';
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
 // All four locales are registered (mirroring the real app's bootstrap) so
 // tests that explicitly switch locale can assert on translated text.

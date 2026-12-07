@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import type { TileReportResponse } from '$lib/api';
-import { user } from '$lib/stores/user';
+import type { TileReportResponse } from '#lib/api.js';
+import { user } from '#lib/stores/user.js';
 
 const {
 	tilesReport,
@@ -25,7 +25,7 @@ const {
 	goto: vi.fn(),
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		tilesReport,
 		renameWidget,

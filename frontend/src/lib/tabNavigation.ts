@@ -1,4 +1,4 @@
-import type { TabMeta, WidgetSummaryMeta } from '$lib/api';
+import type { TabMeta, WidgetSummaryMeta } from '#lib/api.js';
 
 export interface GroupedTab extends TabMeta {
 	widgets: WidgetSummaryMeta[];

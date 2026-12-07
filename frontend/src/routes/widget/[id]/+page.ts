@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
-import { api } from '$lib/api';
-import { breakpoint } from '$lib/stores/breakpoint';
+import { api } from '#lib/api.js';
+import { breakpoint } from '#lib/stores/breakpoint.js';
 import type { PageLoad } from './$types';
 
 // Auth is via httponly cookies with no hooks.server.ts to forward them, so

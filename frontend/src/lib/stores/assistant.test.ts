@@ -6,7 +6,7 @@ const { assistantConfig, getPreferences, updatePreferences } = vi.hoisted(() => 
 	getPreferences: vi.fn(),
 	updatePreferences: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { assistantConfig, getPreferences, updatePreferences } }));
+vi.mock('#lib/api.js', () => ({ api: { assistantConfig, getPreferences, updatePreferences } }));
 
 beforeEach(() => {
 	vi.resetModules();

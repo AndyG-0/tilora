@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { api, type ContainerDetail, type NetworkIntegration } from '$lib/api';
-	import { user } from '$lib/stores/user';
+	import { api, type ContainerDetail, type NetworkIntegration } from '#lib/api.js';
+	import { user } from '#lib/stores/user.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

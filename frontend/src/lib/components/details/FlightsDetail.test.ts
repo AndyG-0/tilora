@@ -12,7 +12,7 @@ vi.mock('$app/state', () => ({
 	page: { params: { id: 'flights-widget-1' } },
 }));
 
-vi.mock('$lib/api', () => ({
+vi.mock('#lib/api.js', () => ({
 	api: {
 		updateWidgetSettings,
 		widgetDetail,
@@ -20,7 +20,7 @@ vi.mock('$lib/api', () => ({
 	},
 }));
 
-import { user } from '$lib/stores/user';
+import { user } from '#lib/stores/user.js';
 import FlightsDetail from './FlightsDetail.svelte';
 
 const SAMPLE_DATA = {
@@ -88,7 +88,7 @@ describe('FlightsDetail', () => {
 	it('renders flights table with airline full name tooltip', async () => {
 		render(FlightsDetail, { props: { data: SAMPLE_DATA } });
 
-		const flightCell = screen.getByText('AAL100', { selector: '.dots' }).closest('.flight-cell');
+		const flightCell = screen.getByText('AAL100', { selector: '.board-text' }).closest('.flight-cell');
 		expect(flightCell?.querySelector('.cell-popover')).toHaveTextContent('American Airlines (AAL)');
 	});
 
@@ -96,7 +96,7 @@ describe('FlightsDetail', () => {
 		render(FlightsDetail, { props: { data: SAMPLE_DATA } });
 
 		// 480 kts * 1.15078 = 552 mph
-		const speedCell = screen.getByText('480 KTS', { selector: '.dots' }).closest('.speed-cell');
+		const speedCell = screen.getByText('480 KTS', { selector: '.board-text' }).closest('.speed-cell');
 		expect(speedCell?.querySelector('.cell-popover')).toHaveTextContent('552 mph');
 	});
 
@@ -114,17 +114,17 @@ describe('FlightsDetail', () => {
 		expect(kmhBtn).toHaveClass('active');
 
 		// 480 kts * 1.852 = 889 km/h
-		const speedCell = screen.getByText('480 KTS', { selector: '.dots' }).closest('.speed-cell');
+		const speedCell = screen.getByText('480 KTS', { selector: '.board-text' }).closest('.speed-cell');
 		expect(speedCell?.querySelector('.cell-popover')).toHaveTextContent('889 km/h');
 	});
 
 	it('renders aircraft details tooltip with model name, code, and tail registration', async () => {
 		render(FlightsDetail, { props: { data: SAMPLE_DATA } });
 
-		const typeCell = screen.getByText('B789', { selector: '.dots' }).closest('.type-cell');
+		const typeCell = screen.getByText('B789', { selector: '.board-text' }).closest('.type-cell');
 		expect(typeCell?.querySelector('.cell-popover')).toHaveTextContent('Boeing 787-9 Dreamliner (B789) · Tail: N835AN');
 
-		const propTypeCell = screen.getByText('C172', { selector: '.dots' }).closest('.type-cell');
+		const propTypeCell = screen.getByText('C172', { selector: '.board-text' }).closest('.type-cell');
 		expect(propTypeCell?.querySelector('.cell-popover')).toHaveTextContent('Cessna 172 Skyhawk (C172) · Tail: N12345');
 	});
 
@@ -154,13 +154,13 @@ describe('FlightsDetail', () => {
 
 		render(FlightsDetail, { props: { data: customData } });
 
-		const flightCell = screen.getByText('TEST99', { selector: '.dots' }).closest('.flight-cell');
+		const flightCell = screen.getByText('TEST99', { selector: '.board-text' }).closest('.flight-cell');
 		expect(flightCell?.querySelector('.cell-popover')).toHaveTextContent('XYZ');
 
-		const typeCell = screen.getByText('UNKN', { selector: '.dots' }).closest('.type-cell');
+		const typeCell = screen.getByText('UNKN', { selector: '.board-text' }).closest('.type-cell');
 		expect(typeCell?.querySelector('.cell-popover')).toHaveTextContent('UNKN (Jet)');
 
-		const row = screen.getByText('TEST99', { selector: '.dots' }).closest('.table-row');
+		const row = screen.getByText('TEST99', { selector: '.board-text' }).closest('.table-row');
 		const speedCell = row?.querySelector('.speed-cell');
 		expect(speedCell?.querySelector('.cell-popover')).toBeNull();
 	});
@@ -168,7 +168,7 @@ describe('FlightsDetail', () => {
 	it('toggles selection when a flight row is clicked', async () => {
 		render(FlightsDetail, { props: { data: SAMPLE_DATA } });
 
-		const row = screen.getByText('AAL100', { selector: '.dots' }).closest('.table-row');
+		const row = screen.getByText('AAL100', { selector: '.board-text' }).closest('.table-row');
 		expect(row).not.toHaveClass('selected');
 		expect(row).toHaveAttribute('aria-pressed', 'false');
 
@@ -184,9 +184,9 @@ describe('FlightsDetail', () => {
 	it('switches flight selection when clicking on the flight number cell or another flight', async () => {
 		render(FlightsDetail, { props: { data: SAMPLE_DATA } });
 
-		const aalCallsign = screen.getByText('AAL100', { selector: '.dots' });
+		const aalCallsign = screen.getByText('AAL100', { selector: '.board-text' });
 		const aalRow = aalCallsign.closest('.table-row');
-		const n12345Callsign = screen.getByText('N12345', { selector: '.dots' });
+		const n12345Callsign = screen.getByText('N12345', { selector: '.board-text' });
 		const n12345Row = n12345Callsign.closest('.table-row');
 
 		expect(aalRow).not.toHaveClass('selected');
@@ -206,7 +206,7 @@ describe('FlightsDetail', () => {
 	it('labels a route-less flight as "Local flight" when the operator is unrecognized', async () => {
 		render(FlightsDetail, { props: { data: SAMPLE_DATA } });
 
-		const row = screen.getByText('N12345', { selector: '.dots' }).closest('.table-row');
+		const row = screen.getByText('N12345', { selector: '.board-text' }).closest('.table-row');
 		expect(row).toHaveTextContent('Local flight');
 	});
 
@@ -225,7 +225,7 @@ describe('FlightsDetail', () => {
 
 		render(FlightsDetail, { props: { data: customData } });
 
-		const row = screen.getByText('AAL200', { selector: '.dots' }).closest('.table-row');
+		const row = screen.getByText('AAL200', { selector: '.board-text' }).closest('.table-row');
 		expect(row).toHaveTextContent('Route unavailable');
 	});
 

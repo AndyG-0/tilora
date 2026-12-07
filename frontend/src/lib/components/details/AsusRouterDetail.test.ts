@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'asus_router' } } }));
 
-import { api, type AsusRouterDetail as AsusRouterDetailType } from '$lib/api';
-import { user } from '$lib/stores/user';
+import { api, type AsusRouterDetail as AsusRouterDetailType } from '#lib/api.js';
+import { user } from '#lib/stores/user.js';
 import AsusRouterDetail from './AsusRouterDetail.svelte';
 
 const notConnected: AsusRouterDetailType = {

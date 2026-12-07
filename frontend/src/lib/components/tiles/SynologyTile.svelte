@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type SynologySummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import TileError from '$lib/components/tiles/TileError.svelte';
-	import { summaryError } from '$lib/tileErrors';
-	import { formatBitRate, formatBytes } from '$lib/format';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type SynologySummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import TileError from '#lib/components/tiles/TileError.svelte';
+	import { summaryError } from '#lib/tileErrors.js';
+	import { formatBitRate, formatBytes } from '#lib/format.js';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
@@ -44,9 +44,9 @@
 						<span class="dot" class:warn={volume.status !== 'normal'}></span>
 						<span class="name">{volume.name}</span>
 						{#if volume.total_bytes}
-							<span class="size tile-more-w"
-								>{formatBytes(volume.used_bytes ?? 0)} / {formatBytes(volume.total_bytes)}</span
-							>
+							<span class="size tile-more-w">
+								{formatBytes(volume.used_bytes ?? 0)} / {formatBytes(volume.total_bytes)}
+							</span>
 						{/if}
 						<span class="percent">{volume.used_percent}%</span>
 					</div>
@@ -64,9 +64,9 @@
 			<div class="line" class:warn-text={!disksHealthy}>
 				{$_('synology.tile.disks', { values: { ok: summary.disks_ok ?? 0, count: summary.disk_count } })}
 				{#if summary.max_disk_temp_celsius != null}
-					<span class="muted"
-						>· {$_('synology.tile.disk_temp', { values: { temp: summary.max_disk_temp_celsius } })}</span
-					>
+					<span class="muted">
+						· {$_('synology.tile.disk_temp', { values: { temp: summary.max_disk_temp_celsius } })}
+					</span>
 				{/if}
 			</div>
 		{/if}

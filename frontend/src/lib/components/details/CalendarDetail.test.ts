@@ -1,20 +1,20 @@
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
-vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_API_BASE_URL: 'http://api.test' } }));
+vi.mock('$app/env/public', () => ({ PUBLIC_API_BASE_URL: 'http://api.test' }));
 
 const { listCaldavCalendars, updateWidgetSettings, widgetDetail } = vi.hoisted(() => ({
 	listCaldavCalendars: vi.fn(),
 	updateWidgetSettings: vi.fn(),
 	widgetDetail: vi.fn(),
 }));
-vi.mock('$lib/api', async (importOriginal) => {
-	const actual = await importOriginal<typeof import('$lib/api')>();
+vi.mock('#lib/api.js', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('#lib/api.js')>();
 	return { ...actual, api: { listCaldavCalendars, updateWidgetSettings, widgetDetail } };
 });
 vi.mock('$app/state', () => ({ page: { params: { id: 'calendar' } } }));
 
-import { ApiError } from '$lib/api';
+import { ApiError } from '#lib/api.js';
 import CalendarDetail from './CalendarDetail.svelte';
 
 describe('CalendarDetail', () => {

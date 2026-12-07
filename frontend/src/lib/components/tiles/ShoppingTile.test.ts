@@ -7,7 +7,7 @@ const { goto, widgetSummary, checkShoppingItem } = vi.hoisted(() => ({
 	checkShoppingItem: vi.fn(),
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary, checkShoppingItem } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary, checkShoppingItem } }));
 
 import ShoppingTile from './ShoppingTile.svelte';
 

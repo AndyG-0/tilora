@@ -6,7 +6,7 @@ beforeEach(() => {
 
 describe('renderMarkdown (browser)', () => {
 	beforeEach(() => {
-		vi.doMock('$app/environment', () => ({ browser: true }));
+		vi.doMock('$app/env', () => ({ browser: true }));
 	});
 
 	async function render(content: string) {
@@ -23,6 +23,14 @@ describe('renderMarkdown (browser)', () => {
 		const html = await render('__text__');
 		expect(html).toContain('<strong>text</strong>');
 		expect(html).not.toContain('<u>');
+	});
+
+	it('renders GFM tables and horizontal rules', async () => {
+		const html = await render('| Tile | Status |\n| --- | --- |\n| Pi-hole | OK |\n\n---');
+		expect(html).toContain('<table>');
+		expect(html).toContain('<th>Tile</th>');
+		expect(html).toContain('<td>Pi-hole</td>');
+		expect(html).toContain('<hr>');
 	});
 
 	it('renders GFM lists, headings, and blockquotes', async () => {
@@ -62,7 +70,7 @@ describe('renderMarkdown (browser)', () => {
 
 describe('renderMarkdown (server)', () => {
 	beforeEach(() => {
-		vi.doMock('$app/environment', () => ({ browser: false }));
+		vi.doMock('$app/env', () => ({ browser: false }));
 	});
 
 	it('falls back to escaped plain text instead of parsing markdown', async () => {

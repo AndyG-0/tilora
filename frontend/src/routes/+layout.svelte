@@ -2,23 +2,23 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import favicon from '$lib/assets/favicon.svg';
+	import favicon from '#lib/assets/favicon.svg';
 	import '../app.css';
 	import { _ } from 'svelte-i18n';
-	import { waitLocale, loadLocaleFromServer } from '$lib/i18n';
+	import { waitLocale, loadLocaleFromServer } from '#lib/i18n/index.js';
 	// Imported for its side effect: subscribing keeps document.documentElement's
 	// data-theme attribute (and localStorage) in sync with the store.
-	import { loadThemeFromServer } from '$lib/stores/theme';
-	import { device, ensureDevice, renameDevice } from '$lib/stores/device';
-	import { user, userLoaded, loadCurrentUser } from '$lib/stores/user';
-	import { needsSetup, setupStatusLoaded, setupStatusError, loadSetupStatus } from '$lib/stores/setup';
-	import { screensaverSettings, loadScreensaverSettings, forceScreensaverPreview } from '$lib/stores/screensaver';
-	import { loadVoiceSelectionFromServer } from '$lib/stores/voice';
-	import { loadAssistantConfigFromServer, loadAlwaysOnMicFromServer } from '$lib/stores/assistant';
-	import { reloadWidgets } from '$lib/stores/widgets';
-	import { pwaState, initPwa, applyUpdate, dismissUpdate } from '$lib/stores/pwa';
-	import Screensaver from '$lib/components/Screensaver.svelte';
-	import type { ScreensaverSettings } from '$lib/api';
+	import { loadThemeFromServer } from '#lib/stores/theme.js';
+	import { device, ensureDevice, renameDevice } from '#lib/stores/device.js';
+	import { user, userLoaded, loadCurrentUser } from '#lib/stores/user.js';
+	import { needsSetup, setupStatusLoaded, setupStatusError, loadSetupStatus } from '#lib/stores/setup.js';
+	import { screensaverSettings, loadScreensaverSettings, forceScreensaverPreview } from '#lib/stores/screensaver.js';
+	import { loadVoiceSelectionFromServer } from '#lib/stores/voice.js';
+	import { loadAssistantConfigFromServer, loadAlwaysOnMicFromServer } from '#lib/stores/assistant.js';
+	import { reloadWidgets } from '#lib/stores/widgets.js';
+	import { pwaState, initPwa, applyUpdate, dismissUpdate } from '#lib/stores/pwa.js';
+	import Screensaver from '#lib/components/Screensaver.svelte';
+	import type { ScreensaverSettings } from '#lib/api.js';
 
 	const DEFAULT_PREVIEW_SETTINGS: ScreensaverSettings = {
 		enabled: true,

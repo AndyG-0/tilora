@@ -7,7 +7,7 @@ const { goto, widgetSummary, completeChore } = vi.hoisted(() => ({
 	completeChore: vi.fn(),
 }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary, completeChore } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary, completeChore } }));
 
 import ChoresTile from './ChoresTile.svelte';
 

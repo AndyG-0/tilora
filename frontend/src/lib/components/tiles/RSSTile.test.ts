@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 
 const { goto, widgetSummary } = vi.hoisted(() => ({ goto: vi.fn(), widgetSummary: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto }));
-vi.mock('$lib/api', () => ({ api: { widgetSummary } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetSummary } }));
 
 import RSSTile from './RSSTile.svelte';
 
@@ -202,5 +202,48 @@ describe('RSSTile', () => {
 
 		expect(await screen.findByText('3 hours ago')).toBeInTheDocument();
 		expect(screen.getAllByText(/ago$/)).toHaveLength(1);
+	});
+
+	it('opens the article itself when a headline is clicked, not the detail view', async () => {
+		goto.mockClear();
+		widgetSummary.mockResolvedValue({
+			title: 'News',
+			feed_groups: [
+				{
+					feed_id: 1,
+					name: 'Feed One',
+					items: [{ title: 'Linked headline', link: 'https://example.com/a', source: 'Feed One' }],
+				},
+			],
+		});
+
+		render(RSSTile, { props: { widgetId: 'rss', refreshIntervalSeconds: 60 } });
+
+		const link = await screen.findByRole('link', { name: 'Linked headline' });
+		expect(link).toHaveAttribute('href', 'https://example.com/a');
+		expect(link).toHaveAttribute('target', '_blank');
+		await fireEvent.click(link);
+		expect(goto).not.toHaveBeenCalled();
+
+		await fireEvent.click(screen.getByText('News'));
+		expect(goto).toHaveBeenCalledWith('/widget/rss');
+	});
+
+	it('does not link headlines with unsafe URLs', async () => {
+		widgetSummary.mockResolvedValue({
+			title: 'News',
+			feed_groups: [
+				{
+					feed_id: 1,
+					name: 'Feed One',
+					items: [{ title: 'Sneaky', link: 'javascript:alert(1)', source: 'Feed One' }],
+				},
+			],
+		});
+
+		render(RSSTile, { props: { widgetId: 'rss', refreshIntervalSeconds: 60 } });
+
+		expect(await screen.findByText('Sneaky')).toBeInTheDocument();
+		expect(screen.queryByRole('link', { name: 'Sneaky' })).not.toBeInTheDocument();
 	});
 });

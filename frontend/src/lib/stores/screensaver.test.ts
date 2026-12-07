@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get } from 'svelte/store';
-import type { ScreensaverSettings } from '$lib/api';
+import type { ScreensaverSettings } from '#lib/api.js';
 
 const { getScreensaverSettings, updateScreensaverSettings } = vi.hoisted(() => ({
 	getScreensaverSettings: vi.fn(),
 	updateScreensaverSettings: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { getScreensaverSettings, updateScreensaverSettings } }));
+vi.mock('#lib/api.js', () => ({ api: { getScreensaverSettings, updateScreensaverSettings } }));
 
 beforeEach(() => {
 	vi.resetModules();

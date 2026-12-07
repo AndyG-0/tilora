@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import { renderMarkdown } from '$lib/markdown';
-	import { isSpeechSynthesisSupported, speak } from '$lib/speech';
-	import { voiceSelection } from '$lib/stores/voice';
+	import { api } from '#lib/api.js';
+	import { renderMarkdown } from '#lib/markdown.js';
+	import { isSpeechSynthesisSupported, speak } from '#lib/speech.js';
+	import { voiceSelection } from '#lib/stores/voice.js';
 	import { _, locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -299,9 +299,11 @@
 	.current :global(h1),
 	.current :global(h2),
 	.current :global(h3),
+	.current :global(h4),
 	.run-text :global(h1),
 	.run-text :global(h2),
-	.run-text :global(h3) {
+	.run-text :global(h3),
+	.run-text :global(h4) {
 		margin: 0.75em 0 0.4em;
 	}
 
@@ -333,6 +335,40 @@
 	.run-text :global(pre code) {
 		background: none;
 		padding: 0;
+	}
+
+	.current :global(hr),
+	.run-text :global(hr) {
+		border: none;
+		border-top: 1px solid var(--color-border);
+		margin: 1em 0;
+	}
+
+	/* Tables scroll sideways on narrow screens instead of squashing. */
+	.current :global(table),
+	.run-text :global(table) {
+		display: block;
+		max-width: 100%;
+		overflow-x: auto;
+		border-collapse: collapse;
+		margin: 0 0 0.8em;
+		font-size: 0.95em;
+	}
+
+	.current :global(th),
+	.current :global(td),
+	.run-text :global(th),
+	.run-text :global(td) {
+		border: 1px solid var(--color-border);
+		padding: 0.35em 0.6em;
+		text-align: left;
+		vertical-align: top;
+	}
+
+	.current :global(th),
+	.run-text :global(th) {
+		background: var(--color-surface);
+		font-weight: 600;
 	}
 
 	.timestamp {

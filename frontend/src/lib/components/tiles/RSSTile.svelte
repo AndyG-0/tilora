@@ -1,10 +1,17 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import type { RSSSummary } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import type { RSSSummary } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _, locale } from 'svelte-i18n';
-	import { formatRelativeTime } from '$lib/format';
+	import { formatRelativeTime } from '#lib/format.js';
+	import { isSafeUrl } from '#lib/url.js';
+
+	// Clicking a headline opens the article itself; clicking anywhere else on
+	// the tile still bubbles to TileCard and opens the detail list.
+	function openArticle(event: Event) {
+		event.stopPropagation();
+	}
 
 	function publishedAgo(published: string | null): string | null {
 		if (!published || Number.isNaN(Date.parse(published))) return null;
@@ -59,7 +66,20 @@
 							<ul class="items">
 								{#each group.items as item (item.link)}
 									<li>
-										<span class="item-title">{item.title}</span>
+										{#if isSafeUrl(item.link)}
+											<a
+												class="item-title item-link"
+												href={item.link}
+												target="_blank"
+												rel="noreferrer"
+												onclick={openArticle}
+												onkeydown={(event) => event.stopPropagation()}
+											>
+												{item.title}
+											</a>
+										{:else}
+											<span class="item-title">{item.title}</span>
+										{/if}
 										{#if publishedAgo(item.published)}
 											<span class="ago tile-more-w">{publishedAgo(item.published)}</span>
 										{/if}
@@ -85,6 +105,17 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	.item-link {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.item-link:hover,
+	.item-link:focus-visible {
+		color: var(--color-accent);
+		text-decoration: underline;
 	}
 
 	.ago {

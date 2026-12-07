@@ -1,5 +1,5 @@
 import { get, writable } from 'svelte/store';
-import { api, describeFetchError, type FetchErrorKind, type WidgetLayout, type WidgetSummaryMeta } from '$lib/api';
+import { api, describeFetchError, type FetchErrorKind, type WidgetLayout, type WidgetSummaryMeta } from '#lib/api.js';
 import { breakpoint } from './breakpoint';
 
 export const widgets = writable<WidgetSummaryMeta[]>([]);

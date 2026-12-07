@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import { renderMarkdown } from '$lib/markdown';
+	import { api } from '#lib/api.js';
+	import { renderMarkdown } from '#lib/markdown.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 

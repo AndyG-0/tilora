@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api } from '$lib/api';
-	import { scrollFade } from '$lib/scrollFade';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api } from '#lib/api.js';
+	import { scrollFade } from '#lib/scrollFade.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
+	import { orderSections } from '#lib/movieSections.js';
 
 	interface Movie {
 		id: number;
@@ -14,6 +15,7 @@
 
 	interface MoviesSummary {
 		configured?: boolean;
+		order?: SectionKey[];
 		popular_movies?: Movie[];
 		popular_tv_shows?: Movie[];
 		trending_movies?: Movie[];
@@ -42,6 +44,7 @@
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
 
 	let summary = $state<MoviesSummary | null>(null);
+	const sections = $derived(orderSections(SECTIONS, summary?.order));
 	const hasItems = $derived(Boolean(summary && SECTIONS.some((section) => summary?.[section.key]?.length)));
 
 	async function refresh() {
@@ -60,7 +63,7 @@
 		{#if summary && hasItems}
 			<div class="scroll-wrap">
 				<div class="list" use:scrollFade={summary}>
-					{#each SECTIONS as section (section.key)}
+					{#each sections as section (section.key)}
 						{@const items = summary[section.key]}
 						{#if items?.length}
 							<div class="section">
@@ -71,9 +74,9 @@
 											<div class="poster-wrap">
 												<img class="poster" src={movie.poster_url} alt={movie.title} />
 												{#if movie.rating}
-													<span class="rating tile-more-w" title={$_('movies.tile.rating')}
-														>★ {movie.rating.toFixed(1)}</span
-													>
+													<span class="rating tile-more-w" title={$_('movies.tile.rating')}>
+														★ {movie.rating.toFixed(1)}
+													</span>
 												{/if}
 											</div>
 										{/if}

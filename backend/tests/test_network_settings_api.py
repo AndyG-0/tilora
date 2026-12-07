@@ -211,7 +211,8 @@ def test_test_connection_dispatches_to_client(admin_client, tmp_db, monkeypatch)
 
     async def fake_test_connection(settings, widget_id):
         assert settings["host"] == "pi.local"
-        assert widget_id == "pihole"
+        # Its own session key, so testing candidate settings never disturbs the live widget's session.
+        assert widget_id == "pihole:connection-test"
         return "v6.3"
 
     monkeypatch.setitem(network_settings_api._TEST_CONNECTION_DISPATCH, "pihole", fake_test_connection)

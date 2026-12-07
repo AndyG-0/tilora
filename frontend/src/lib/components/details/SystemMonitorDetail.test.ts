@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const { widgetDetail } = vi.hoisted(() => ({ widgetDetail: vi.fn() }));
-vi.mock('$lib/api', () => ({ api: { widgetDetail } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetDetail } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'system-monitor' } } }));
 
 import SystemMonitorDetail from './SystemMonitorDetail.svelte';

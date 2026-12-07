@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type Alert } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import { playChime } from '$lib/speech';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type Alert } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import { playChime } from '#lib/speech.js';
 	import { _ } from 'svelte-i18n';
 
 	interface AlertSummary {

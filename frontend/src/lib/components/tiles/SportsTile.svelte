@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { pollWidget } from '$lib/polling';
-	import { api, type SportsSummary, type SportsSummaryGame, type SportsTrendingGame } from '$lib/api';
-	import { scrollFade } from '$lib/scrollFade';
-	import TileCard from '$lib/components/TileCard.svelte';
+	import { pollWidget } from '#lib/polling.js';
+	import { api, type SportsSummary, type SportsSummaryGame, type SportsTrendingGame } from '#lib/api.js';
+	import { scrollFade } from '#lib/scrollFade.js';
+	import TileCard from '#lib/components/TileCard.svelte';
 	import { _ } from 'svelte-i18n';
 
 	let { widgetId, refreshIntervalSeconds }: { widgetId: string; refreshIntervalSeconds: number } = $props();
@@ -88,8 +88,10 @@
 														href={game.team_espn_url}
 														target="_blank"
 														rel="noopener noreferrer"
-														onclick={stopPropagation}>{game.team}</a
+														onclick={stopPropagation}
 													>
+														{game.team}
+													</a>
 												{:else}
 													{game.team}
 												{/if}{' ' + (game.is_home ? $_('sports.vs') : '@') + ' ' + game.opponent}
@@ -140,8 +142,10 @@
 														href={game.away_espn_url}
 														target="_blank"
 														rel="noopener noreferrer"
-														onclick={stopPropagation}>{awayLabel(game)}</a
+														onclick={stopPropagation}
 													>
+														{awayLabel(game)}
+													</a>
 												{:else}
 													{awayLabel(game)}
 												{/if} @ {#if game.home_espn_url}
@@ -149,8 +153,10 @@
 														href={game.home_espn_url}
 														target="_blank"
 														rel="noopener noreferrer"
-														onclick={stopPropagation}>{homeLabel(game)}</a
+														onclick={stopPropagation}
 													>
+														{homeLabel(game)}
+													</a>
 												{:else}
 													{homeLabel(game)}
 												{/if}
@@ -204,8 +210,10 @@
 															href={game.team_espn_url}
 															target="_blank"
 															rel="noopener noreferrer"
-															onclick={stopPropagation}>{game.team}</a
+															onclick={stopPropagation}
 														>
+															{game.team}
+														</a>
 													{:else}
 														{game.team}
 													{/if}{' ' + (game.is_home ? $_('sports.vs') : '@') + ' ' + game.opponent}

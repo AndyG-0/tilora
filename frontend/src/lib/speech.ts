@@ -10,7 +10,7 @@
 // falls back to cloud STT (OpenAI Whisper, see app/api/assistant.py) where
 // it isn't — Chromium, Firefox, Brave.
 
-import { api } from '$lib/api';
+import { api } from '#lib/api.js';
 
 interface SpeechRecognitionResultLike {
 	transcript: string;
@@ -67,7 +67,7 @@ export interface VoiceSelection {
 	voiceName: string;
 }
 
-import { logger } from '$lib/logger';
+import { logger } from '#lib/logger.js';
 
 export interface WakeWordMatch {
 	matched: boolean;
@@ -159,18 +159,30 @@ export function matchWakeWord(transcript: string, agentName: string): WakeWordMa
 	return { matched: false, query: '' };
 }
 
+// Some engines (Linux WebKit, for one) list several voices under the same
+// voiceURI. A voice is saved and looked up by its URI, so only the first of
+// each is usable, and the settings picker keys its options on it.
+function uniqueVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+	const seen = new Set<string>();
+	return voices.filter((voice) => {
+		if (seen.has(voice.voiceURI)) return false;
+		seen.add(voice.voiceURI);
+		return true;
+	});
+}
+
 // Chromium populates getVoices() asynchronously the first time (fires
 // 'voiceschanged'); resolve immediately if already populated, otherwise wait
 // once for that event, with a timeout fallback in case it never fires.
 export function listBrowserVoices(): Promise<SpeechSynthesisVoice[]> {
 	if (!isSpeechSynthesisSupported()) return Promise.resolve([]);
 	const existing = window.speechSynthesis.getVoices();
-	if (existing.length > 0) return Promise.resolve(existing);
+	if (existing.length > 0) return Promise.resolve(uniqueVoices(existing));
 	return new Promise((resolve) => {
-		const timeout = setTimeout(() => resolve(window.speechSynthesis.getVoices()), 1000);
+		const timeout = setTimeout(() => resolve(uniqueVoices(window.speechSynthesis.getVoices())), 1000);
 		window.speechSynthesis.onvoiceschanged = () => {
 			clearTimeout(timeout);
-			resolve(window.speechSynthesis.getVoices());
+			resolve(uniqueVoices(window.speechSynthesis.getVoices()));
 		};
 	});
 }
@@ -277,7 +289,7 @@ export async function speak(text: string, selection?: VoiceSelection): Promise<v
 	}
 }
 
-import { isNativeSpeechReliable } from '$lib/network';
+import { isNativeSpeechReliable } from '#lib/network.js';
 
 export const STT_UNAVAILABLE_MESSAGE =
 	'Speech recognition is unavailable in this browser. Enable OpenAI Whisper in Settings or use Google Chrome / Edge.';

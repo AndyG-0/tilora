@@ -31,6 +31,7 @@ import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from app.integrations import icloud_photos, icloud_shared_album, immich_client
 from app.plugins.base import Plugin
@@ -195,7 +196,9 @@ class PhotosPlugin(Plugin):
             yield ids
 
     def _photo(self, photo_id: str) -> dict[str, str]:
-        return {"filename": photo_id, "url": f"/api/photos/{self.id}/{photo_id}"}
+        # Percent-encode (keeping "/", which the {filename:path} route accepts)
+        # so a local filename with "#", "?" or spaces still reaches the route intact.
+        return {"filename": photo_id, "url": f"/api/photos/{self.id}/{quote(photo_id, safe='/')}"}
 
     async def _is_configured(self) -> bool:
         if self.provider == "local":

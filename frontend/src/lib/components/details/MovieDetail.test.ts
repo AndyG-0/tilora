@@ -6,7 +6,7 @@ const { updateWidgetSettings, widgetDetail, movieProviders } = vi.hoisted(() => 
 	widgetDetail: vi.fn(),
 	movieProviders: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { updateWidgetSettings, widgetDetail, movieProviders } }));
+vi.mock('#lib/api.js', () => ({ api: { updateWidgetSettings, widgetDetail, movieProviders } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'movies' } } }));
 
 import MovieDetail from './MovieDetail.svelte';
@@ -125,6 +125,41 @@ describe('MovieDetail', () => {
 		await vi.waitFor(() => expect(updateWidgetSettings).toHaveBeenCalled());
 		expect(updateWidgetSettings).toHaveBeenCalledWith('movies', { categories: ['popular_tv'], providers: [] });
 		expect(widgetDetail).toHaveBeenCalledWith('movies');
+	});
+
+	it('lets the user move a category up and saves the new order', async () => {
+		updateWidgetSettings.mockResolvedValue({});
+		widgetDetail.mockResolvedValue(baseData);
+
+		render(MovieDetail, {
+			props: { data: { ...baseData, categories: ['popular_movies', 'trending_movies'] } },
+		});
+
+		await fireEvent.click(screen.getByText('Edit settings'));
+		await fireEvent.click(await screen.findByLabelText('Move Trending Movies up'));
+		await fireEvent.click(screen.getByText('Save'));
+
+		await vi.waitFor(() => expect(updateWidgetSettings).toHaveBeenCalled());
+		expect(updateWidgetSettings).toHaveBeenCalledWith('movies', {
+			categories: ['trending_movies', 'popular_movies'],
+			providers: [],
+		});
+	});
+
+	it('renders sections in the order the backend sends', () => {
+		const { container } = render(MovieDetail, {
+			props: {
+				data: {
+					...baseData,
+					order: ['trending_movies', 'popular_movies'],
+					popular_movies: [movie],
+					trending_movies: [{ ...movie, id: 3, title: 'Trending One' }],
+				},
+			},
+		});
+
+		const headings = [...container.querySelectorAll('h1')].map((h) => h.textContent);
+		expect(headings.indexOf('Trending Movies')).toBeLessThan(headings.indexOf('Popular Movies'));
 	});
 
 	it('lets the user pick a streaming provider chip and save', async () => {

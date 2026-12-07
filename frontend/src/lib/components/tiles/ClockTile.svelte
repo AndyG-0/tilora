@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
-	import TileCard from '$lib/components/TileCard.svelte';
-	import ClockFace, { type ClockStyle } from '$lib/components/clock-faces/ClockFace.svelte';
+	import { api } from '#lib/api.js';
+	import TileCard from '#lib/components/TileCard.svelte';
+	import ClockFace, { type ClockStyle } from '#lib/components/clock-faces/ClockFace.svelte';
 
 	interface ClockSummary {
 		timezone: string;

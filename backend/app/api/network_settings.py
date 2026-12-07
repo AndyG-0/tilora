@@ -155,7 +155,10 @@ async def test_network_settings_connection(
     existing = await asyncio.to_thread(get_network_integration, type)
     candidate = {**(existing["settings"] if existing else {}), **payload}
     try:
-        detail = await client_fn(candidate, type)
+        # A key of its own: the client caches sessions per widget id, and the
+        # candidate settings under test may not be the saved ones the live
+        # widget (whose id is often the type itself) is using.
+        detail = await client_fn(candidate, f"{type}:connection-test")
     except _TEST_CONNECTION_ERRORS as exc:
         return {"ok": False, "detail": None, "error": str(exc)}
     return {"ok": True, "detail": detail, "error": None}

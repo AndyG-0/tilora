@@ -7,7 +7,7 @@ const { widgetDetail, createChore, completeChore, removeChore } = vi.hoisted(() 
 	completeChore: vi.fn(),
 	removeChore: vi.fn(),
 }));
-vi.mock('$lib/api', () => ({ api: { widgetDetail, createChore, completeChore, removeChore } }));
+vi.mock('#lib/api.js', () => ({ api: { widgetDetail, createChore, completeChore, removeChore } }));
 vi.mock('$app/state', () => ({ page: { params: { id: 'chores' } } }));
 
 import ChoresDetail from './ChoresDetail.svelte';

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { env } from '$env/dynamic/public';
+	import { PUBLIC_API_BASE_URL } from '$app/env/public';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { logger } from '$lib/logger';
-	import { resolveSwipe } from '$lib/tabNavigation';
-	import { user } from '$lib/stores/user';
+	import { api } from '#lib/api.js';
+	import { logger } from '#lib/logger.js';
+	import { resolveSwipe } from '#lib/tabNavigation.js';
+	import { user } from '#lib/stores/user.js';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
 
@@ -78,9 +78,9 @@
 		if (!target) return;
 		const idx = photoData.photos.findIndex((p) => p.filename === target);
 		if (idx !== -1) goToPhoto(idx);
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.delete('photo');
-		goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		goto(url, { replace: true, reset: false });
 	});
 
 	onMount(() => {
@@ -120,7 +120,7 @@
 		const neighborUrls = [photoData.photos[(index + 1) % count].url, photoData.photos[(index - 1 + count) % count].url];
 		for (const url of neighborUrls) {
 			const img = new Image();
-			img.src = `${env.PUBLIC_API_BASE_URL ?? ''}${url}`;
+			img.src = `${PUBLIC_API_BASE_URL ?? ''}${url}`;
 		}
 	});
 
@@ -451,10 +451,7 @@
 		{#if photoData.photos.length > 1}
 			<button class="nav prev" aria-label={$_('photos.detail.previous_photo')} onclick={prevPhoto}>‹</button>
 		{/if}
-		<img
-			src={`${env.PUBLIC_API_BASE_URL ?? ''}${photoData.photos[index].url}`}
-			alt={photoData.photos[index].filename}
-		/>
+		<img src={`${PUBLIC_API_BASE_URL ?? ''}${photoData.photos[index].url}`} alt={photoData.photos[index].filename} />
 		{#if photoData.photos.length > 1}
 			<button class="nav next" aria-label={$_('photos.detail.next_photo')} onclick={nextPhoto}>›</button>
 		{/if}
