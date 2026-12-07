@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import type { BookmarkItem, BookmarksData } from '$lib/api';
-	import { faviconSrc, hideBrokenIcon } from '$lib/bookmarkIcons';
+	import BookmarkIcon from '$lib/components/BookmarkIcon.svelte';
 	import { importBookmarksFromFile } from '$lib/bookmarkImport';
 	import { isSafeUrl } from '$lib/url';
 	import { _ } from 'svelte-i18n';
@@ -379,7 +379,7 @@
 			{#each displayedBookmarks as bookmark, index (bookmark.url + '::' + index)}
 				<li>
 					<a class="item" href={isSafeUrl(bookmark.url) ? bookmark.url : undefined} target="_blank" rel="noreferrer">
-						<img class="icon" src={faviconSrc(bookmark)} alt="" onerror={hideBrokenIcon} />
+						<BookmarkIcon {bookmark} />
 						<span class="name">{bookmark.name}</span>
 					</a>
 				</li>
@@ -650,10 +650,9 @@
 		background: var(--color-surface-hover);
 	}
 
-	.icon {
+	.item :global(.bookmark-icon) {
 		width: 1.25rem;
 		height: 1.25rem;
-		flex-shrink: 0;
 		border-radius: 0.25rem;
 	}
 

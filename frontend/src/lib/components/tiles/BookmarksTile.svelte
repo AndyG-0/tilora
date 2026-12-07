@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import TileCard from '$lib/components/TileCard.svelte';
 	import type { BookmarksData } from '$lib/api';
-	import { faviconSrc, hideBrokenIcon } from '$lib/bookmarkIcons';
+	import BookmarkIcon from '$lib/components/BookmarkIcon.svelte';
 	import { isSafeUrl } from '$lib/url';
 	import { _ } from 'svelte-i18n';
 
@@ -42,7 +42,7 @@
 							rel="noreferrer"
 							onclick={openBookmark}
 						>
-							<img class="icon" src={faviconSrc(bookmark)} alt="" onerror={hideBrokenIcon} />
+							<BookmarkIcon {bookmark} />
 							<span class="name">{bookmark.name}</span>
 						</a>
 					</li>
@@ -101,13 +101,6 @@
 		gap: 0.5rem;
 		color: inherit;
 		text-decoration: none;
-	}
-
-	.icon {
-		width: 1rem;
-		height: 1rem;
-		flex-shrink: 0;
-		border-radius: 0.2rem;
 	}
 
 	.name {
