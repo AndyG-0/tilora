@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import httpcore
 import httpx
 import pytest
 import respx
@@ -109,3 +110,43 @@ def test_icon_does_not_follow_redirects_to_blocked_addresses(client):
 @pytest.mark.parametrize("url", ["ftp://example.test/", "javascript:alert(1)", "http://blocked.test/"])
 def test_icon_rejects_non_http_and_blocked_urls(client, url):
     assert client.get("/api/bookmarks/icon", params={"url": url}).status_code == 400
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["127.0.0.1", "::1", "169.254.169.254", "fe80::1", "224.0.0.1", "0.0.0.0", "::ffff:127.0.0.1", "240.0.0.1"],
+)
+def test_blocked_ips(address):
+    assert bookmarks._is_blocked_ip(address)
+
+
+@pytest.mark.parametrize("address", ["192.168.1.10", "10.0.0.5", "172.16.0.1", "93.184.216.34", "fd00::1"])
+def test_lan_and_public_ips_are_allowed(address):
+    assert not bookmarks._is_blocked_ip(address)
+
+
+async def test_guarded_backend_refuses_a_host_that_resolves_to_a_blocked_address(monkeypatch):
+    # Even when the up-front check passed (e.g. DNS changed since), the
+    # connection itself is refused.
+    monkeypatch.setattr(bookmarks, "_resolve", lambda host, port: ["127.0.0.1"])
+
+    async with httpx.AsyncClient(transport=bookmarks._guarded_transport()) as client:
+        with pytest.raises(httpx.ConnectError, match="not an allowed address"):
+            await client.get("http://rebind.test/")
+
+
+async def test_guarded_backend_connects_to_the_checked_address(monkeypatch):
+    connected: list[tuple[str, int]] = []
+
+    async def fake_connect(self, host, port, **kwargs):
+        connected.append((host, port))
+        raise httpcore.ConnectError("stop here")
+
+    monkeypatch.setattr(bookmarks, "_resolve", lambda host, port: ["192.168.1.10", "192.168.1.11"])
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
+
+    async with httpx.AsyncClient(transport=bookmarks._guarded_transport()) as client:
+        with pytest.raises(httpx.ConnectError):
+            await client.get("http://nas.test:5000/")
+
+    assert connected == [("192.168.1.10", 5000)]

@@ -10,18 +10,27 @@ nothing goes through a third-party favicon service.
 Only image responses are ever passed back, fetches are size- and
 time-capped, and addresses that are never a legitimate site (loopback,
 link-local / cloud metadata, multicast, reserved) are refused, the same
-rule RSS feed URLs follow. A site with no usable icon gets a 404, and the
-frontend shows its generic icon.
+rule RSS feed URLs follow. LAN addresses stay reachable on purpose: a
+bookmark to a NAS or router is the common case. The address rule is
+enforced where the socket is opened (`_GuardedNetworkBackend`), against the
+exact IP connected to, so a hostname can't pass the check and then resolve
+somewhere else (DNS rebinding), and every redirect hop goes through it too.
+A site with no usable icon gets a 404, and the frontend shows its generic
+icon.
 """
 
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
+import socket
+from collections.abc import Iterable
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+import httpcore
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
@@ -78,6 +87,66 @@ def icon_candidates(html: str, page_url: str) -> list[str]:
     return [url for url in dict.fromkeys(ordered) if urlsplit(url).scheme in ("http", "https")]
 
 
+def _is_blocked_ip(address: str) -> bool:
+    ip = ipaddress.ip_address(address.split("%", 1)[0])  # drop an IPv6 zone id
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified
+
+
+def _resolve(host: str, port: int) -> list[str]:
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(info[4][0]) for info in infos))
+
+
+class _GuardedNetworkBackend(httpcore.AsyncNetworkBackend):
+    """Resolves each host itself and connects only to an address it checked.
+
+    httpx would otherwise resolve the hostname again at connect time, after
+    any up-front check. TLS still verifies against the URL's hostname: httpcore
+    passes that, not the address, as the server name.
+    """
+
+    def __init__(self) -> None:
+        self._inner = httpcore.AnyIOBackend()
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[Any] | None = None,
+    ) -> httpcore.AsyncNetworkStream:
+        try:
+            addresses = await asyncio.to_thread(_resolve, host, port)
+        except OSError as exc:
+            raise httpcore.ConnectError(f"Could not resolve {host}") from exc
+        if not addresses or any(_is_blocked_ip(address) for address in addresses):
+            raise httpcore.ConnectError(f"{host} is not an allowed address")
+        return await self._inner.connect_tcp(
+            addresses[0], port, timeout=timeout, local_address=local_address, socket_options=socket_options
+        )
+
+    async def connect_unix_socket(
+        self, path: str, timeout: float | None = None, socket_options: Iterable[Any] | None = None
+    ) -> httpcore.AsyncNetworkStream:
+        raise httpcore.ConnectError("Unix sockets are not allowed")
+
+    async def sleep(self, seconds: float) -> None:
+        await self._inner.sleep(seconds)
+
+
+def _guarded_transport() -> httpx.AsyncHTTPTransport:
+    transport = httpx.AsyncHTTPTransport()
+    # httpx has no public hook for the network backend; swap in a pool that
+    # uses the guarded one (same defaults as the pool httpx builds).
+    transport._pool = httpcore.AsyncConnectionPool(  # noqa: SLF001
+        ssl_context=httpx.create_ssl_context(), network_backend=_GuardedNetworkBackend()
+    )
+    return transport
+
+
 async def _is_allowed(url: str) -> bool:
     parsed = urlsplit(url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname:
@@ -125,8 +194,13 @@ def _content_type(response: httpx.Response, body: bytes) -> str:
 
 async def fetch_icon(url: str) -> tuple[bytes, str] | None:
     """The icon for the site at `url`, or None if it has no usable one."""
+    # An explicit transport also means no environment proxy can route around
+    # the guard.
     async with httpx.AsyncClient(
-        timeout=_TIMEOUT, follow_redirects=False, headers={"User-Agent": _USER_AGENT}
+        transport=_guarded_transport(),
+        timeout=_TIMEOUT,
+        follow_redirects=False,
+        headers={"User-Agent": _USER_AGENT},
     ) as client:
         candidates: list[str]
         try:
