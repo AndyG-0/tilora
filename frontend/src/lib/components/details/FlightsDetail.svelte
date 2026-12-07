@@ -6,7 +6,7 @@
 	import { api, type CityResult } from '$lib/api';
 	import { airlineLogoSrc } from '$lib/airlineLogos';
 	import { formatAircraftTooltip, formatAirlineTooltip, formatSpeedTooltip } from '$lib/aircraftTypes';
-	import LedText from '$lib/components/LedText.svelte';
+	import BoardText from '$lib/components/BoardText.svelte';
 	import AircraftIcon from '$lib/components/AircraftIcon.svelte';
 	import AircraftPhoto from '$lib/components/AircraftPhoto.svelte';
 	import FlightsMap from '$lib/components/FlightsMap.svelte';
@@ -323,7 +323,7 @@
 							{:else if flight.airline_code}
 								<span class="badge">{flight.airline_code}</span>
 							{/if}
-							<LedText text={flight.callsign} color={LED_COLOR} weight={700} />
+							<BoardText text={flight.callsign} color={LED_COLOR} weight={700} />
 						</span>
 						<div class="cell-popover" role="tooltip">{airlineTitle}</div>
 					</span>
@@ -334,7 +334,7 @@
 						{:else if flight.airline_code}
 							<span class="badge">{flight.airline_code}</span>
 						{/if}
-						<LedText text={flight.callsign} color={LED_COLOR} weight={700} />
+						<BoardText text={flight.callsign} color={LED_COLOR} weight={700} />
 					</span>
 				{/if}
 				{#if aircraftTitle}
@@ -347,7 +347,7 @@
 									color={LED_COLOR}
 								/>
 							</span>
-							<LedText text={flight.aircraft_type ?? '—'} color={LED_COLOR} />
+							<BoardText text={flight.aircraft_type ?? '—'} color={LED_COLOR} />
 						</span>
 						<div class="cell-popover aircraft-popover" role="tooltip">
 							<div class="aircraft-popover-photo">
@@ -372,27 +372,37 @@
 								color={LED_COLOR}
 							/>
 						</span>
-						<LedText text={flight.aircraft_type ?? '—'} color={LED_COLOR} />
+						<BoardText text={flight.aircraft_type ?? '—'} color={LED_COLOR} />
 					</span>
 				{/if}
-				<LedText text={routeText(flight)} color={LED_COLOR} />
-				<LedText
-					text={flight.altitude_ft !== null ? `${Math.round(flight.altitude_ft).toLocaleString()} FT` : '—'}
-					color={LED_COLOR}
-				/>
+				<span class="route-cell"><BoardText text={routeText(flight)} color={LED_COLOR} /></span>
+				<span class="alt-cell">
+					<BoardText
+						text={flight.altitude_ft !== null ? `${Math.round(flight.altitude_ft).toLocaleString()} FT` : '—'}
+						color={LED_COLOR}
+					/>
+				</span>
 				{#if speedTitle}
 					<span class="speed-cell hover-cell" aria-label={speedTitle}>
 						<span class="hover-underline">
-							<LedText text={`${Math.round(flight.speed_kts ?? 0)} KTS`} color={LED_COLOR} />
+							<BoardText text={`${Math.round(flight.speed_kts ?? 0)} KTS`} color={LED_COLOR} />
 						</span>
 						<div class="cell-popover" role="tooltip">{speedTitle}</div>
 					</span>
 				{:else}
 					<span class="speed-cell">
-						<LedText text={flight.speed_kts !== null ? `${Math.round(flight.speed_kts)} KTS` : '—'} color={LED_COLOR} />
+						<BoardText
+							text={flight.speed_kts !== null ? `${Math.round(flight.speed_kts)} KTS` : '—'}
+							color={LED_COLOR}
+						/>
 					</span>
 				{/if}
-				<LedText text={flight.distance_nm !== null ? `${flight.distance_nm.toFixed(1)} NM` : '—'} color={LED_COLOR} />
+				<span class="dist-cell">
+					<BoardText
+						text={flight.distance_nm !== null ? `${flight.distance_nm.toFixed(1)} NM` : '—'}
+						color={LED_COLOR}
+					/>
+				</span>
 			</div>
 		{/each}
 	</div>
@@ -604,6 +614,63 @@
 		box-shadow:
 			0 0 14px rgba(255, 138, 0, 0.25),
 			inset 0 0 0 1px #ff8a00;
+	}
+
+	.route-cell,
+	.alt-cell,
+	.dist-cell {
+		min-width: 0;
+	}
+
+	/* Phones: six columns don't fit, so each flight becomes a small card --
+	   callsign + type, then the route, then altitude / speed / distance. */
+	@media (max-width: 700px) {
+		.table-header {
+			display: none;
+		}
+
+		.table-row {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			grid-template-areas:
+				'flight flight type'
+				'route route route'
+				'alt speed dist';
+			row-gap: 0.35rem;
+			column-gap: 0.5rem;
+		}
+
+		.flight-cell {
+			grid-area: flight;
+		}
+
+		.type-cell {
+			grid-area: type;
+			justify-self: end;
+		}
+
+		.route-cell {
+			grid-area: route;
+			font-size: 0.9em;
+		}
+
+		.alt-cell {
+			grid-area: alt;
+		}
+
+		.speed-cell {
+			grid-area: speed;
+		}
+
+		.dist-cell {
+			grid-area: dist;
+			text-align: right;
+		}
+
+		.alt-cell,
+		.speed-cell,
+		.dist-cell {
+			font-size: 0.85em;
+		}
 	}
 
 	.flight-cell {

@@ -4,7 +4,7 @@
 	import { api } from '$lib/api';
 	import { formatAircraftTooltip, formatAirlineTooltip } from '$lib/aircraftTypes';
 	import TileCard from '$lib/components/TileCard.svelte';
-	import LedText from '$lib/components/LedText.svelte';
+	import BoardText from '$lib/components/BoardText.svelte';
 	import AircraftIcon from '$lib/components/AircraftIcon.svelte';
 	import TileError from '$lib/components/tiles/TileError.svelte';
 	import { fetchFailure, summaryError, type TileErrorInfo } from '$lib/tileErrors';
@@ -72,7 +72,7 @@
 	<div class="board">
 		{#if summary}
 			<div class="header">
-				<LedText text={summary.location_name.toUpperCase()} color={LED_COLOR} weight={700} />
+				<BoardText text={summary.location_name.toUpperCase()} color={LED_COLOR} weight={700} />
 				{#if summary.count > 0 || !feedError}
 					<span class="count">
 						{summary.count > 0
@@ -103,20 +103,20 @@
 						</span>
 						<div class="lines">
 							<div class="line callsign" title={airlineTitle || undefined}>
-								<LedText
+								<BoardText
 									text={flight.callsign || flight.registration || flight.hex || '—'}
 									color={LED_COLOR}
 									weight={700}
 								/>
 								{#if flight.altitude_ft !== null}
 									<span class="altitude-text">
-										<LedText text={`${Math.round(flight.altitude_ft).toLocaleString()} FT`} color={LED_COLOR} />
+										<BoardText text={`${Math.round(flight.altitude_ft).toLocaleString()} FT`} color={LED_COLOR} />
 									</span>
 								{/if}
 							</div>
 							{#if flight.origin && flight.destination}
 								<div class="line route">
-									<LedText
+									<BoardText
 										text={`${airportCode(flight.origin)} → ${airportCode(flight.destination)}`}
 										color={LED_COLOR}
 									/>
@@ -166,12 +166,6 @@
 		gap: 0.5rem;
 		font-size: clamp(0.75rem, 8cqh, 0.9rem);
 		flex-shrink: 0;
-	}
-
-	.header :global(.stack) {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	.count {
