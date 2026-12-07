@@ -181,7 +181,7 @@ async def test_get_summary_respects_categories_setting():
 
     summary = await plugin.get_summary()
 
-    assert [k for k in summary.keys() if k != "configured"] == ["popular_movies"]
+    assert [k for k in summary.keys() if k not in ("configured", "order")] == ["popular_movies"]
     assert popular_route.called
     assert not tv_route.called
     assert not trending_movie_route.called
@@ -197,7 +197,22 @@ async def test_get_summary_ignores_unknown_category_values():
 
     summary = await plugin.get_summary()
 
-    assert [k for k in summary.keys() if k != "configured"] == ["popular_movies"]
+    assert [k for k in summary.keys() if k not in ("configured", "order")] == ["popular_movies"]
+
+
+@respx.mock
+async def test_get_summary_orders_sections_by_the_saved_category_order():
+    respx.get(f"{TMDB_BASE_URL}/movie/popular").mock(return_value=httpx.Response(200, json=POPULAR_RESPONSE))
+    respx.get(f"{TMDB_BASE_URL}/trending/movie/week").mock(
+        return_value=httpx.Response(200, json=TRENDING_MOVIE_RESPONSE)
+    )
+    respx.get(f"{TMDB_BASE_URL}/trending/tv/week").mock(return_value=httpx.Response(200, json=TRENDING_TV_RESPONSE))
+    plugin = make_plugin(categories=["trending_tv", "popular_movies", "trending_movies", "trending_tv"])
+
+    summary = await plugin.get_summary()
+
+    assert plugin.categories == ["trending_tv", "popular_movies", "trending_movies"]
+    assert summary["order"] == ["trending_tv_shows", "popular_movies", "trending_movies"]
 
 
 @respx.mock

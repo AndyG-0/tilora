@@ -115,11 +115,11 @@ class MoviesPlugin(Plugin):
     def categories(self) -> list[str]:
         # Defaults to every category when unset. Filters out unrecognized
         # values defensively, since widget settings have no schema layer.
+        # The saved list's order is the user's chosen display order.
         raw = self.config["settings"].get("categories")
         if raw is None:
             return list(_ALL_CATEGORIES)
-        enabled = set(raw)
-        return [c for c in _ALL_CATEGORIES if c in enabled]
+        return [c for c in dict.fromkeys(raw) if c in _ALL_CATEGORIES]
 
     @property
     def providers(self) -> list[int]:
@@ -154,8 +154,14 @@ class MoviesPlugin(Plugin):
         return path, params
 
     def _enabled_response_keys(self) -> list[str]:
-        enabled = set(self.categories)
-        return [key for key, category in _CATEGORY_BY_RESPONSE_KEY.items() if category in enabled]
+        # In the user's category order, so `order` in the summary/detail
+        # tells the frontend which section to show first.
+        return [
+            key
+            for category in self.categories
+            for key, key_category in _CATEGORY_BY_RESPONSE_KEY.items()
+            if key_category == category
+        ]
 
     async def _fetch_path(
         self, client: httpx.AsyncClient, path: str, extra_params: dict[str, str] | None = None
@@ -230,12 +236,14 @@ class MoviesPlugin(Plugin):
         if not await self._is_configured():
             return {
                 "configured": False,
+                "order": keys,
                 **{key: [] for key in keys},
             }
         async with httpx.AsyncClient(timeout=10) as client:
             lists = await asyncio.gather(*(self._fetch_response_list(client, key) for key in keys))
         return {
             "configured": True,
+            "order": keys,
             **{
                 key: [
                     self._media_summary(item, _MEDIA_TYPE_BY_RESPONSE_KEY[key]) for item in items[:_SUMMARY_ITEM_COUNT]
@@ -249,6 +257,7 @@ class MoviesPlugin(Plugin):
         if not await self._is_configured():
             return {
                 "configured": False,
+                "order": keys,
                 "region": self.region,
                 "categories": self.categories,
                 "providers": self.providers,
@@ -268,6 +277,7 @@ class MoviesPlugin(Plugin):
 
         result: dict[str, Any] = {
             "configured": True,
+            "order": keys,
             "region": self.region,
             "categories": self.categories,
             "providers": self.providers,

@@ -3,6 +3,7 @@
 	import { api, type MovieProvider } from '$lib/api';
 	import { _ } from 'svelte-i18n';
 	import { get } from 'svelte/store';
+	import { orderSections } from '$lib/movieSections';
 
 	interface Movie {
 		id: number;
@@ -16,6 +17,7 @@
 
 	interface MoviesDetailData {
 		configured?: boolean;
+		order?: MediaListKey[];
 		popular_movies?: Movie[];
 		popular_tv_shows?: Movie[];
 		trending_movies?: Movie[];
@@ -60,6 +62,9 @@
 
 	let editingSettings = $state(false);
 	let categoriesInput = $state<string[]>([]);
+	// Every category option, enabled ones first in the saved order; the saved
+	// `categories` setting is this list filtered to the checked ones.
+	let categoryOrder = $state<string[]>([]);
 	let providersInput = $state<number[]>([]);
 	let providerCatalog = $state<MovieProvider[]>([]);
 	let loadingProviders = $state(false);
@@ -67,9 +72,17 @@
 	let error = $state<string | null>(null);
 
 	const hasAnyItems = $derived(SECTIONS.some((section) => data[section.key]?.length));
+	const sections = $derived(orderSections(SECTIONS, data.order));
+	const orderedOptions = $derived(
+		categoryOrder.map((key) => CATEGORY_OPTIONS.find((option) => option.key === key)!).filter(Boolean),
+	);
 
 	async function openEditor() {
 		categoriesInput = [...data.categories];
+		categoryOrder = [
+			...data.categories.filter((key) => CATEGORY_OPTIONS.some((option) => option.key === key)),
+			...CATEGORY_OPTIONS.map((option) => option.key).filter((key) => !data.categories.includes(key)),
+		];
 		providersInput = [...data.providers];
 		editingSettings = true;
 		loadingProviders = true;
@@ -88,6 +101,14 @@
 			: [...categoriesInput, key];
 	}
 
+	function moveCategory(index: number, direction: 'up' | 'down') {
+		const target = direction === 'up' ? index - 1 : index + 1;
+		if (target < 0 || target >= categoryOrder.length) return;
+		const next = [...categoryOrder];
+		[next[index], next[target]] = [next[target], next[index]];
+		categoryOrder = next;
+	}
+
 	function toggleProvider(id: number) {
 		providersInput = providersInput.includes(id) ? providersInput.filter((p) => p !== id) : [...providersInput, id];
 	}
@@ -96,7 +117,10 @@
 		saving = true;
 		error = null;
 		try {
-			await api.updateWidgetSettings(page.params.id!, { categories: categoriesInput, providers: providersInput });
+			await api.updateWidgetSettings(page.params.id!, {
+				categories: categoryOrder.filter((key) => categoriesInput.includes(key)),
+				providers: providersInput,
+			});
 			data = await api.widgetDetail<MoviesDetailData>(page.params.id!);
 			editingSettings = false;
 		} catch {
@@ -163,15 +187,37 @@
 		<div class="categories">
 			<span class="section-label">{$_('movies.detail.sections_label')}</span>
 			<div class="categories-list">
-				{#each CATEGORY_OPTIONS as option (option.key)}
-					<label class="category">
-						<input
-							type="checkbox"
-							checked={categoriesInput.includes(option.key)}
-							onchange={() => toggleCategory(option.key)}
-						/>
-						{$_(option.labelKey)}
-					</label>
+				{#each orderedOptions as option, index (option.key)}
+					<div class="category-row">
+						<label class="category">
+							<input
+								type="checkbox"
+								checked={categoriesInput.includes(option.key)}
+								onchange={() => toggleCategory(option.key)}
+							/>
+							{$_(option.labelKey)}
+						</label>
+						<div class="reorder-buttons">
+							<button
+								type="button"
+								class="move-button"
+								disabled={index === 0}
+								onclick={() => moveCategory(index, 'up')}
+								aria-label={$_('movies.detail.move_section_up', { values: { name: $_(option.labelKey) } })}
+							>
+								▲
+							</button>
+							<button
+								type="button"
+								class="move-button"
+								disabled={index === orderedOptions.length - 1}
+								onclick={() => moveCategory(index, 'down')}
+								aria-label={$_('movies.detail.move_section_down', { values: { name: $_(option.labelKey) } })}
+							>
+								▼
+							</button>
+						</div>
+					</div>
 				{/each}
 			</div>
 		</div>
@@ -216,7 +262,7 @@
 	<p class="hint">{$_('common.no_data')}</p>
 {/if}
 
-{#each SECTIONS as section (section.key)}
+{#each sections as section (section.key)}
 	{@const items = data[section.key]}
 	{#if items?.length}
 		<h1>{$_(section.titleKey)}</h1>
@@ -269,9 +315,41 @@
 
 	.categories-list {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem 1rem;
+		flex-direction: column;
+		gap: 0.35rem;
 		margin-top: 0.25rem;
+		max-width: 24rem;
+	}
+
+	.category-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0.3rem 0.5rem;
+		border: 1px solid var(--color-border);
+		border-radius: 0.5rem;
+	}
+
+	.reorder-buttons {
+		display: flex;
+		gap: 0.25rem;
+	}
+
+	.move-button {
+		background: none;
+		border: 1px solid var(--color-border);
+		border-radius: 0.35rem;
+		color: var(--color-text);
+		font-size: 0.7rem;
+		min-width: 1.9rem;
+		min-height: 1.9rem;
+		cursor: pointer;
+	}
+
+	.move-button:disabled {
+		opacity: 0.35;
+		cursor: default;
 	}
 
 	.category {

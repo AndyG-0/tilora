@@ -786,7 +786,9 @@
 			"on_streaming": "On Streaming (Movies & Shows)"
 		},
 		"detail": {
-			"sections_label": "Sections to show",
+			"sections_label": "Sections to show (top to bottom)",
+			"move_section_up": "Move {name} up",
+			"move_section_down": "Move {name} down",
 			"streaming_services_label": "Your streaming services",
 			"providers_hint": "Leave none selected to show anything available on any service.",
 			"loading_providers": "Loading providers…",

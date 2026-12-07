@@ -786,7 +786,9 @@
 			"on_streaming": "En streaming (films et séries)"
 		},
 		"detail": {
-			"sections_label": "Sections à afficher",
+			"sections_label": "Sections à afficher (de haut en bas)",
+			"move_section_up": "Monter {name}",
+			"move_section_down": "Descendre {name}",
 			"streaming_services_label": "Vos services de streaming",
 			"providers_hint": "Ne rien sélectionner pour afficher tout ce qui est disponible sur n'importe quel service.",
 			"loading_providers": "Chargement des fournisseurs…",
