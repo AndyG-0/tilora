@@ -103,8 +103,15 @@
 
 	function onlyAnError(data: unknown): boolean {
 		if (!summaryError(data)) return false;
-		const { flights, models } = data as { flights?: unknown[]; models?: unknown[] };
-		return (Array.isArray(flights) && flights.length === 0) || (Array.isArray(models) && models.length === 0);
+		const { flights, models, asteroids, images, available } = data as {
+			flights?: unknown[];
+			models?: unknown[];
+			asteroids?: unknown[];
+			images?: unknown[];
+			available?: boolean;
+		};
+		const empty = (list?: unknown[]) => Array.isArray(list) && list.length === 0;
+		return empty(flights) || empty(models) || empty(asteroids) || empty(images) || available === false;
 	}
 
 	function advance() {
