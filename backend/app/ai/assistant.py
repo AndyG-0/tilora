@@ -34,10 +34,17 @@ _MARKDOWN_PROMPT = (
 )
 
 
+_WEB_TOOLS_PROMPT = (
+    "You can search the internet: call web_search for current events or anything outside the dashboard, "
+    "then web_fetch to read a result's page. Use them before saying information is unavailable."
+)
+
+
 async def _build_system_prompt(
     system_prompt: str | None = None,
     user: dict[str, Any] | None = None,
     markdown: bool = True,
+    web_search: bool = False,
 ) -> str:
     settings = await effective_settings()
     agent_name = (settings.get("ai_agent_name") or "").strip() or "Tilora"
@@ -50,6 +57,8 @@ async def _build_system_prompt(
         f"Current date and time: {now_str} ({tz_name}).",
         _TILE_TOOLS_PROMPT,
     ]
+    if web_search:
+        parts.append(_WEB_TOOLS_PROMPT)
     if markdown:
         parts.append(_MARKDOWN_PROMPT)
     if user is not None:
@@ -92,7 +101,11 @@ async def ask(
 
         settings = await effective_settings()
         searxng_url = settings.get("searxng_url")
-        web_tools = get_web_tools(searxng_url) if (allowed_widget_ids is None and searxng_url) else []
+        # Web search is offered whenever SearXNG is configured. Topics (an AI
+        # Insights tile's checked tiles, or the voice router's pick) only
+        # narrow which plugin tools are sent, not whether the model can
+        # reach the internet.
+        web_tools = get_web_tools(searxng_url)
 
         # requires_admin tools (e.g. Wake-on-LAN) are only reachable from an
         # admin's interactive session or the scheduled AI-insights job (no
@@ -111,5 +124,7 @@ async def ask(
             + web_tools
         )
         provider = AIProvider(ToolBridge(tools), model=settings["ai_model"])
-        full_system_prompt = await _build_system_prompt(system_prompt, user=user, markdown=markdown)
+        full_system_prompt = await _build_system_prompt(
+            system_prompt, user=user, markdown=markdown, web_search=bool(web_tools)
+        )
         return await provider.run_prompt(text, system_prompt=full_system_prompt)

@@ -165,6 +165,45 @@ async def test_ask_omits_web_tools_when_searxng_url_not_configured(monkeypatch, 
     assert "web_fetch" not in captured["tool_names"]
 
 
+async def test_ask_keeps_web_tools_when_topics_restricted(monkeypatch, tmp_db, dashboard_yaml):
+    # An AI Insights tile with topics checked (or the voice router's pick)
+    # narrows plugin tools only; web search must stay available.
+    save_app_settings({"searxng_url": "http://searxng.internal:8080"})
+    captured = {}
+
+    def fake_init(self, tool_bridge, model=None):
+        captured["tool_names"] = list(tool_bridge._tools.keys())
+        self._tools = tool_bridge
+        self._model = "test-model"
+
+    async def fake_run_prompt(self, prompt, max_tool_rounds=4, system_prompt=None):
+        captured["system_prompt"] = system_prompt
+        return "ok"
+
+    monkeypatch.setattr("app.ai.provider.AIProvider.__init__", fake_init)
+    monkeypatch.setattr("app.ai.provider.AIProvider.run_prompt", fake_run_prompt)
+
+    await assistant.ask("latest news?", allowed_widget_ids=["weather"])
+
+    assert "web_search" in captured["tool_names"]
+    assert "web_fetch" in captured["tool_names"]
+    assert "web_search" in captured["system_prompt"]
+
+
+async def test_ask_system_prompt_omits_web_search_when_not_configured(monkeypatch, tmp_db, dashboard_yaml):
+    captured = {}
+
+    async def fake_run_prompt(self, prompt, max_tool_rounds=4, system_prompt=None):
+        captured["system_prompt"] = system_prompt
+        return "ok"
+
+    monkeypatch.setattr("app.ai.provider.AIProvider.run_prompt", fake_run_prompt)
+
+    await assistant.ask("hi")
+
+    assert "web_search" not in captured["system_prompt"]
+
+
 async def test_ask_omits_admin_only_tools_for_a_non_admin_user(monkeypatch, tmp_db, dashboard_yaml):
     register_asus_router_plugin()
     captured = {}

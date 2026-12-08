@@ -876,7 +876,7 @@
 			"edit_prompt": "Editar instrucción",
 			"prompt_label": "Instrucción",
 			"topics_label": "Incluir en este resumen",
-			"topics_hint": "Deja todo sin marcar para que el resumen use todo lo que el control por voz puede consultar.",
+			"topics_hint": "Deja todo sin marcar para que el resumen use todo lo que el control por voz puede consultar. La búsqueda web siempre está disponible cuando SearXNG está configurado.",
 			"language_label": "Idioma de la respuesta",
 			"save_error": "No se pudo actualizar la instrucción.",
 			"regenerate_error": "No se pudo regenerar el resumen.",

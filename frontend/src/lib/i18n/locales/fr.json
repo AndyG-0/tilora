@@ -876,7 +876,7 @@
 			"edit_prompt": "Modifier l'instruction",
 			"prompt_label": "Instruction",
 			"topics_label": "Inclure dans ce résumé",
-			"topics_hint": "Laissez tout décoché pour que le résumé s'appuie sur tout ce à quoi la commande vocale a accès.",
+			"topics_hint": "Laissez tout décoché pour que le résumé s'appuie sur tout ce à quoi la commande vocale a accès. La recherche web est toujours disponible lorsque SearXNG est configuré.",
 			"language_label": "Langue de réponse",
 			"save_error": "Impossible de mettre à jour l'instruction.",
 			"regenerate_error": "Impossible de régénérer le résumé.",

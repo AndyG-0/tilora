@@ -876,7 +876,7 @@
 			"edit_prompt": "Edit prompt",
 			"prompt_label": "Prompt",
 			"topics_label": "Cover in this summary",
-			"topics_hint": "Leave all unchecked to let the summary draw on everything voice control can access.",
+			"topics_hint": "Leave all unchecked to let the summary draw on everything voice control can access. Web search is always available when SearXNG is configured.",
 			"language_label": "Response language",
 			"save_error": "Could not update the prompt.",
 			"regenerate_error": "Could not regenerate the briefing.",
