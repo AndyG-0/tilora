@@ -876,7 +876,7 @@
 			"edit_prompt": "Prompt bearbeiten",
 			"prompt_label": "Prompt",
 			"topics_label": "In dieser Zusammenfassung berücksichtigen",
-			"topics_hint": "Lasse alles unmarkiert, damit die Zusammenfassung alles nutzt, worauf die Sprachsteuerung zugreifen kann.",
+			"topics_hint": "Lasse alles unmarkiert, damit die Zusammenfassung alles nutzt, worauf die Sprachsteuerung zugreifen kann. Die Websuche ist immer verfügbar, wenn SearXNG eingerichtet ist.",
 			"language_label": "Antwortsprache",
 			"save_error": "Der Prompt konnte nicht aktualisiert werden.",
 			"regenerate_error": "Der Kurzbericht konnte nicht neu generiert werden.",
