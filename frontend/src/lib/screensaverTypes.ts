@@ -13,6 +13,8 @@ export const SCREENSAVER_VISUAL_TYPES = [
 	'weather',
 	'flights',
 	'epic_earth',
+	'space_watch',
+	'nasa_apod',
 ] as const;
 
 export const SCREENSAVER_WORDY_TYPES = ['rss', 'sports', 'ai', 'discord', 'message', 'artificial_analysis'] as const;

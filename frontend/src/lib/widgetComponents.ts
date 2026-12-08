@@ -107,4 +107,6 @@ export const SCREENSAVER_COMPONENTS: Record<string, ComponentLoader> = {
 	calendar_microsoft: () => import('#lib/components/screensaver/CalendarScreensaver.svelte'),
 	weather: () => import('#lib/components/screensaver/WeatherScreensaver.svelte'),
 	epic_earth: () => import('#lib/components/screensaver/EpicEarthScreensaver.svelte'),
+	space_watch: () => import('#lib/components/screensaver/SpaceWatchScreensaver.svelte'),
+	nasa_apod: () => import('#lib/components/screensaver/NASAApodScreensaver.svelte'),
 };
