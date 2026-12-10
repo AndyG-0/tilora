@@ -62,6 +62,9 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ steps.vars.outputs.owner }}/${{ matrix.image }}
+          # Never `latest`: that tag means the newest stable release.
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=edge
             type=raw,value=sha-${{ steps.vars.outputs.short_sha }}
