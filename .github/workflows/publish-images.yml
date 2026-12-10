@@ -1,9 +1,10 @@
 name: Publish Docker images
 
-# Builds and pushes the backend/frontend images to GHCR on every version
-# tag (see README's "Run with pre-built Docker images" section). Tagging a
-# release `vX.Y.Z` (matching VERSION / update_check.py's convention) is what
-# triggers this — pushes to main do not publish images.
+# Stable channel: builds and pushes the backend/frontend images to GHCR on
+# every version tag (see README's "Release channels"). Tagging a release
+# `vX.Y.Z` (matching VERSION / update_check.py's convention) is what triggers
+# this. Pushes to main publish the `edge` images instead — see
+# publish-edge.yml.
 on:
   push:
     tags:
@@ -60,6 +61,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
+            type=raw,value=stable
 
       - name: Build and push
         uses: docker/build-push-action@v6
@@ -69,3 +71,6 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            TILORA_CHANNEL=stable
+            TILORA_COMMIT=${{ github.sha }}

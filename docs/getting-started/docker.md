@@ -72,3 +72,5 @@ PUBLIC_API_BASE_URL=http://<host-ip>:8000 CORS_ORIGIN=http://<host-ip>:3000 dock
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d
 ```
+
+The default `latest` tag tracks stable releases. To run the **edge** channel (every change on `main` that passes CI), set `TILORA_VERSION=edge` for both commands. Podman users can substitute `podman compose`. See [Release Channels](../admin-guide/backup-update.md#release-channels).

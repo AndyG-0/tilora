@@ -1,3 +1,11 @@
+# Pre-built images from GHCR. Pick a release channel with TILORA_VERSION:
+#   latest / stable  newest tagged release (default)
+#   X.Y.Z or X.Y     pin a release
+#   edge             newest main that passed CI (early bugs welcome)
+#   sha-<short>      one exact edge build
+# e.g. `TILORA_VERSION=edge podman compose -f docker-compose.prod.yml pull`
+# then `... up -d` (docker compose works the same way). See README's
+# "Release channels".
 services:
   backend:
     image: ghcr.io/andyg-0/tilora-backend:${TILORA_VERSION:-latest}

@@ -2902,7 +2902,15 @@
 			{#if version}
 				<section>
 					<h3>{$_('settings.update.heading')}</h3>
-					<p class="hint">{$_('settings.update.running_version', { values: { version: version.current_version } })}</p>
+					<p class="hint">
+						{#if version.channel === 'edge'}
+							{$_('settings.update.running_version_edge', {
+								values: { version: version.current_version, commit: version.commit || '?' },
+							})}
+						{:else}
+							{$_('settings.update.running_version', { values: { version: version.current_version } })}
+						{/if}
+					</p>
 
 					<div class="update-check-row">
 						<button

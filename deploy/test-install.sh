@@ -193,6 +193,7 @@ test_mocked_dependencies_and_upgrade() {
   FRONTEND_DIR="$INSTALL_DIR/frontend"
 
   install_system_dependencies
+  CHANNEL=edge
   sync_repository
   assert_contains "$mock_log" "apt-get update"
   assert_contains "$mock_log" "apt-get install -y ca-certificates curl git build-essential python3 fonts-noto-color-emoji fonts-noto-core"
@@ -200,6 +201,72 @@ test_mocked_dependencies_and_upgrade() {
   assert_contains "$mock_log" "git -C $INSTALL_DIR checkout main"
   assert_contains "$mock_log" "git -C $INSTALL_DIR merge --ff-only origin/main"
   pass "uses mocked apt and fast-forward Git upgrade"
+}
+
+test_release_channels() {
+  INSTALL_DIR="$TEST_ROOT/tilora"
+  BACKEND_DIR="$INSTALL_DIR/backend"
+  mkdir -p "$INSTALL_DIR/.git" "$BACKEND_DIR"
+
+  # git mock that knows about release tags and whether HEAD is behind them.
+  local ancestor_rc=0
+  git() {
+    _mock_log "git" "$@"
+    # install.sh sets IFS to newline/tab, so join the args explicitly.
+    local joined
+    joined=" $(printf '%s ' "$@")"
+    case "$joined" in
+      *" tag --list "*) printf 'v0.10.0\nv0.9.0\n' ;;
+      *" merge-base --is-ancestor "*) return "$ancestor_rc" ;;
+    esac
+  }
+
+  : >"$mock_log"
+  CHANNEL=stable
+  sync_repository
+  assert_contains "$mock_log" "git -C $INSTALL_DIR fetch --quiet --tags --force origin"
+  assert_contains "$mock_log" "git -C $INSTALL_DIR checkout --quiet --detach v0.10.0"
+  pass "stable channel detaches at the newest release tag"
+
+  : >"$mock_log"
+  ancestor_rc=1
+  sync_repository
+  if grep -q "checkout" "$mock_log"; then fail_test "stable channel must not move back past a newer checkout"; fi
+  pass "stable channel stays put when the checkout is ahead of the newest tag"
+
+  : >"$mock_log"
+  rm -rf "$INSTALL_DIR"
+  sync_repository
+  assert_contains "$mock_log" "git clone $REPOSITORY_URL $INSTALL_DIR"
+  assert_contains "$mock_log" "git -C $INSTALL_DIR checkout --quiet --detach v0.10.0"
+  pass "fresh stable install checks out the newest tag even though main is ahead"
+  ancestor_rc=0
+  mkdir -p "$INSTALL_DIR/.git" "$BACKEND_DIR"
+
+  CHANNEL=""
+  printf 'TILORA_CHANNEL=edge\n' >"$BACKEND_DIR/.env"
+  resolve_channel
+  [[ "$CHANNEL" == edge ]] || fail_test "expected channel from backend/.env, got '$CHANNEL'"
+  CHANNEL=stable
+  resolve_channel
+  [[ "$CHANNEL" == stable ]] || fail_test "explicit channel must win over backend/.env"
+  rm -f "$BACKEND_DIR/.env"
+  CHANNEL=""
+  resolve_channel
+  [[ "$CHANNEL" == stable ]] || fail_test "channel must default to stable"
+  CHANNEL=nightly
+  if (resolve_channel) >/dev/null 2>&1; then fail_test "rejects unknown channels"; fi
+  pass "resolves channel from flag, backend/.env, then stable default"
+
+  CHANNEL=""
+  parse_args --channel edge
+  [[ "$CHANNEL" == edge ]] || fail_test "--channel edge"
+  parse_args --channel=stable
+  [[ "$CHANNEL" == stable ]] || fail_test "--channel=stable"
+  pass "parses --channel"
+
+  git() { _mock_log "git" "$@"; }
+  CHANNEL=""
 }
 
 test_cli_install() {
@@ -374,6 +441,7 @@ test_kiosk_configuration
 test_frontend_env_configuration
 test_piped_execution
 test_mocked_dependencies_and_upgrade
+test_release_channels
 test_cli_install
 test_service_rendering
 test_health_failure

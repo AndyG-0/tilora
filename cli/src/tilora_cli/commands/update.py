@@ -1,9 +1,10 @@
-"""`tilora update` — native-install fast-forward update.
+"""`tilora update` — native-install update on the configured release channel.
 
 Ports the exact sequence deploy/update.sh and
-backend/app/update_check.py::run_update() already perform: fetch + fast-
-forward merge, `uv sync` the backend, rebuild the frontend, restart via
-systemctl, then wait for the health check. Kept as a standalone,
+backend/app/update_check.py::run_update() already perform: move the
+checkout to the channel's newest code (stable: newest vX.Y.Z tag; edge:
+fast-forward main), `uv sync` the backend, rebuild the frontend, restart
+via systemctl, then wait for the health check. Kept as a standalone,
 synchronous command (rather than calling into the backend) since it needs
 to work even when the backend is down or mid-upgrade.
 """
@@ -17,8 +18,9 @@ from pathlib import Path
 import click
 
 from tilora_cli.constants import SERVICE_UNITS
+from tilora_cli.env_file import get_env_value, set_env_value
 from tilora_cli.health import wait_for_health
-from tilora_cli.paths import get_paths
+from tilora_cli.paths import InstallPaths, get_paths
 from tilora_cli.subprocess_utils import run, run_streaming
 
 
@@ -32,27 +34,80 @@ def _resolve_uv_binary() -> str:
     raise click.ClickException("`uv` not found on PATH or in ~/.local/bin. Install it first: https://astral.sh/uv")
 
 
+CHANNELS = ("stable", "edge")
+
+
+def _follow_branch(paths: InstallPaths, branch: str) -> None:
+    click.echo(f"Fetching {branch}...")
+    run(["git", "fetch", "--quiet", "origin", branch], cwd=paths.install_dir)
+    run(["git", "checkout", "--quiet", branch], cwd=paths.install_dir)
+    run(["git", "merge", "--ff-only", f"origin/{branch}"], cwd=paths.install_dir)
+
+
+def _follow_latest_release(paths: InstallPaths) -> None:
+    """Detach at the newest vX.Y.Z tag, unless HEAD is already ahead of it.
+
+    An install that was following main can be ahead of the last release;
+    moving back would run older code against a database that newer
+    migrations have touched, so it stays put until a release catches up.
+    Same logic as deploy/update.sh and backend/app/update_check.py.
+    """
+    click.echo("Fetching release tags...")
+    run(["git", "fetch", "--quiet", "--tags", "--force", "origin"], cwd=paths.install_dir)
+    tags = run(["git", "tag", "--list", "v*.*.*", "--sort=-v:refname"], cwd=paths.install_dir).stdout.split()
+    if not tags:
+        raise click.ClickException("No vX.Y.Z release tags found. Use `--channel edge` to follow main.")
+    tag = tags[0]
+    ancestor = run(["git", "merge-base", "--is-ancestor", "HEAD", tag], cwd=paths.install_dir, check=False)
+    if ancestor.returncode == 1:
+        click.echo(f"Current checkout is newer than {tag}; staying on it until the next stable release.")
+        return
+    if ancestor.returncode != 0:
+        raise click.ClickException(f"`git merge-base` failed:\n{ancestor.stderr.strip()}")
+    click.echo(f"Using stable release {tag}...")
+    run(["git", "checkout", "--quiet", "--detach", tag], cwd=paths.install_dir)
+
+
 @click.command()
+@click.option(
+    "--channel",
+    type=click.Choice(CHANNELS),
+    default=None,
+    help="Release channel: stable (newest release tag) or edge (main). Saved to backend/.env. "
+    "Defaults to the saved channel, else stable.",
+)
 @click.option(
     "--ref",
     "repository_ref",
     envvar="TILORA_REPOSITORY_REF",
-    default="main",
-    show_default=True,
-    help="Git ref to fast-forward to.",
+    default=None,
+    help="Fast-forward this branch instead of following the channel (for testing).",
 )
 @click.pass_context
-def update(ctx: click.Context, repository_ref: str) -> None:
-    """Fast-forward, rebuild, and restart a native installation."""
+def update(ctx: click.Context, channel: str | None, repository_ref: str | None) -> None:
+    """Update to the newest code on the release channel, rebuild, and restart."""
     if os.geteuid() == 0:
         raise click.ClickException("Run this as the non-root account that owns the Tilora installation.")
 
     paths = get_paths(ctx)
     uv_bin = _resolve_uv_binary()
+    env_path = paths.backend_dir / ".env"
 
-    click.echo(f"Fetching {repository_ref}...")
-    run(["git", "fetch", "--quiet", "origin", repository_ref], cwd=paths.install_dir)
-    run(["git", "merge", "--ff-only", f"origin/{repository_ref}"], cwd=paths.install_dir)
+    if channel is not None:
+        # The backend reads TILORA_CHANNEL from this file (systemd EnvironmentFile)
+        # when the restart below brings it back up.
+        set_env_value(env_path, "TILORA_CHANNEL", channel)
+    else:
+        channel = (get_env_value(env_path, "TILORA_CHANNEL") or "stable").strip().lower()
+        if channel not in CHANNELS:
+            raise click.ClickException(f"Invalid TILORA_CHANNEL '{channel}' in {env_path}. Use stable or edge.")
+
+    if repository_ref:
+        _follow_branch(paths, repository_ref)
+    elif channel == "edge":
+        _follow_branch(paths, "main")
+    else:
+        _follow_latest_release(paths)
 
     click.echo("Installing backend dependencies...")
     run([uv_bin, "sync"], cwd=paths.backend_dir)
@@ -68,4 +123,4 @@ def update(ctx: click.Context, repository_ref: str) -> None:
     wait_for_health()
 
     new_paths = get_paths(ctx)
-    click.secho(f"Updated to v{new_paths.version}.", fg="green")
+    click.secho(f"Updated to v{new_paths.version} ({channel} channel).", fg="green")

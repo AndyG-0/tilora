@@ -63,9 +63,20 @@ def _check_hwaccel() -> CheckResult:
 
 
 def _check_git_sync(paths: InstallPaths) -> CheckResult:
-    fetch = run(["git", "fetch", "--quiet", "origin"], cwd=paths.install_dir, check=False)
+    fetch = run(["git", "fetch", "--quiet", "--tags", "origin"], cwd=paths.install_dir, check=False)
     if fetch.returncode != 0:
         return CheckResult("WARN", "could not reach origin to check for updates")
+    on_branch = run(["git", "symbolic-ref", "-q", "HEAD"], cwd=paths.install_dir, check=False).returncode == 0
+    if not on_branch:
+        # Stable channel: detached at a release tag, so there's no upstream to compare with.
+        tags = run(["git", "tag", "--list", "v*.*.*", "--sort=-v:refname"], cwd=paths.install_dir, check=False)
+        newest = tags.stdout.split()[0] if tags.stdout.split() else ""
+        if not newest:
+            return CheckResult("WARN", "no release tags found on origin")
+        current = run(["git", "describe", "--tags", "--exact-match", "HEAD"], cwd=paths.install_dir, check=False)
+        if current.stdout.strip() == newest:
+            return CheckResult("PASS", f"on the newest stable release ({newest})")
+        return CheckResult("WARN", f"stable release {newest} is available — run `tilora update`")
     behind = run(["git", "rev-list", "--count", "HEAD..@{u}"], cwd=paths.install_dir, check=False).stdout.strip()
     if behind.isdigit() and int(behind) > 0:
         return CheckResult("WARN", f"{behind} commit(s) behind origin — run `tilora update`")

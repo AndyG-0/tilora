@@ -35,6 +35,13 @@ COPY backend/app ./app
 COPY backend/config ./config
 COPY VERSION /VERSION
 
+# Release channel + commit, shown in Settings → Updates (app/update_check.py).
+# Set by .github/workflows/publish-images.yml (stable) and publish-edge.yml.
+ARG TILORA_CHANNEL=stable
+ARG TILORA_COMMIT=
+ENV TILORA_CHANNEL=${TILORA_CHANNEL} \
+    TILORA_COMMIT=${TILORA_COMMIT}
+
 RUN uv sync --no-dev
 
 # Runs as a fixed-UID non-root user rather than root, per container security
