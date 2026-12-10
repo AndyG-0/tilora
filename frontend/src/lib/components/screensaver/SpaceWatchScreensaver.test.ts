@@ -1,4 +1,4 @@
-import { render } from '@testing-library/svelte';
+import { fireEvent, render } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 
 import SpaceWatchScreensaver from './SpaceWatchScreensaver.svelte';
@@ -61,5 +61,44 @@ describe('SpaceWatchScreensaver', () => {
 		expect(container.querySelector('.radar')).toBeNull();
 		expect(container.querySelectorAll('.rock')).toHaveLength(0);
 		expect(container.querySelector('.list .note')).toBeTruthy();
+	});
+
+	it('highlights the row of the asteroid picked on the radar, and the reverse', async () => {
+		const { container } = render(SpaceWatchScreensaver, { props: { data: baseData } });
+		const dots = container.querySelectorAll<SVGCircleElement>('.radar circle.dot[role="button"]');
+		expect(dots).toHaveLength(2);
+
+		const dot = [...dots].find((d) => d.getAttribute('aria-label')?.startsWith('(2026 CD)'))!;
+		await fireEvent.click(dot);
+		const selected = container.querySelectorAll('.rock.selected');
+		expect(selected).toHaveLength(1);
+		expect(selected[0].textContent).toContain('(2026 CD)');
+
+		const firstRow = container.querySelectorAll<HTMLElement>('.rock')[0];
+		await fireEvent.click(firstRow);
+		expect(container.querySelector('.rock.selected')?.textContent).toContain('(2026 AB)');
+		expect(container.querySelector('circle.dot.selected')?.getAttribute('aria-label')).toMatch(/^\(2026 AB\)/);
+	});
+
+	it('adds a picked asteroid beyond the listed rows as an extra row', async () => {
+		const many = Array.from({ length: 8 }, (_, i) => asteroid(String(i), `Rock ${i}`, 10 + i));
+		const { container } = render(SpaceWatchScreensaver, {
+			props: { data: { ...baseData, asteroids: many, asteroid_count: 8, hazardous_count: 0 } },
+		});
+		expect(container.querySelectorAll('.rock')).toHaveLength(6);
+
+		const dot = [...container.querySelectorAll('circle.dot')].find((d) =>
+			d.getAttribute('aria-label')?.startsWith('Rock 7'),
+		)!;
+		await fireEvent.click(dot);
+		const rows = container.querySelectorAll('.rock');
+		expect(rows).toHaveLength(7);
+		expect(rows[6].classList.contains('selected')).toBe(true);
+	});
+
+	it('marks the radar dots and rows as screensaver controls', () => {
+		const { container } = render(SpaceWatchScreensaver, { props: { data: baseData } });
+		expect(container.querySelectorAll('circle.dot[data-screensaver-control]')).toHaveLength(2);
+		expect(container.querySelectorAll('.rock[data-screensaver-control]')).toHaveLength(2);
 	});
 });

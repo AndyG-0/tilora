@@ -1369,6 +1369,7 @@
 		},
 		"radar": {
 			"moon": "Lune",
+			"size_key": "Taille",
 			"label": "{count} astéroïdes selon leur distance à la Terre",
 			"caption": "Distance à l'échelle (log) · direction non représentée"
 		},
@@ -1402,6 +1403,8 @@
 		"detail": {
 			"play": "Lecture",
 			"pause": "Pause",
+			"previous": "Image précédente",
+			"next": "Image suivante",
 			"scrub": "Choisir une image",
 			"about": "Prise par la caméra EPIC de la NASA à bord de la sonde DSCOVR, à environ 1,5 million de km de la Terre.",
 			"full_image": "Ouvrir l'image complète"

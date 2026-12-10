@@ -7,3 +7,4 @@
 </script>
 
 <div data-testid="screensaver-content">type={type} data={JSON.stringify(data)} style={textAnimationStyle}</div>
+<button data-screensaver-control data-testid="stub-control">control</button>

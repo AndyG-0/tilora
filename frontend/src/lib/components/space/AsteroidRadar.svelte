@@ -18,11 +18,22 @@
 		return EARTH_R + t * (OUTER_R - EARTH_R);
 	}
 
-	/** Dot radius from the estimated diameter: bigger rocks are bigger dots. */
+	/** Smallest and largest dot radius, in viewBox units. */
+	export const DOT_MIN_R = 1.5;
+	export const DOT_MAX_R = 9;
+
+	/**
+	 * Dot radius from the estimated diameter: bigger rocks are bigger dots.
+	 * Log scale (10 m ≈ 1.5, 100 m ≈ 4, 1 km ≈ 6.5), so a 1 km rock stands out
+	 * from the usual 20–200 m ones without swamping the dial.
+	 */
 	export function dotRadius(diameterMeters: number | null): number {
 		if (!diameterMeters || diameterMeters <= 0) return 2.5;
-		return Math.min(6, Math.max(2, 0.8 + Math.log10(diameterMeters) * 1.4));
+		return Math.min(DOT_MAX_R, Math.max(DOT_MIN_R, DOT_MIN_R + (Math.log10(diameterMeters) - 1) * 2.5));
 	}
+
+	/** Sample sizes shown in the size key. */
+	export const SIZE_KEY_METERS = [10, 100, 1000];
 </script>
 
 <script lang="ts">
@@ -32,8 +43,17 @@
 	let {
 		asteroids,
 		showCaption = true,
+		showSizeKey = true,
 		interactive = true,
-	}: { asteroids: Asteroid[]; showCaption?: boolean; interactive?: boolean } = $props();
+		selectedId = $bindable(null),
+	}: {
+		asteroids: Asteroid[];
+		showCaption?: boolean;
+		showSizeKey?: boolean;
+		interactive?: boolean;
+		/** Id of the picked asteroid; bind it to highlight the same rock in a table. */
+		selectedId?: string | null;
+	} = $props();
 
 	// NeoWs gives a distance but not a direction, so dots are spread evenly
 	// around the dial in date order: the angle shows *when*, not *where*.
@@ -58,7 +78,11 @@
 		{ ld: 50, label: () => '50 LD' },
 	];
 
-	let selectedId = $state<string | null>(null);
+	// The picked dot is drawn last so a bigger neighbour can't cover it.
+	const drawOrder = $derived([
+		...dots.filter((d) => d.asteroid.id !== selectedId),
+		...dots.filter((d) => d.asteroid.id === selectedId),
+	]);
 	const selected = $derived(dots.find((d) => d.asteroid.id === selectedId)?.asteroid ?? null);
 
 	function when(iso: string | null): string {
@@ -100,6 +124,8 @@
 
 		{#each dots as dot (dot.asteroid.id)}
 			<line class="spoke {dot.tone}" x1={CENTER} y1={CENTER} x2={dot.x} y2={dot.y} />
+		{/each}
+		{#each drawOrder as dot (dot.asteroid.id)}
 			{#if interactive}
 				<circle
 					class="dot {dot.tone}"
@@ -109,6 +135,7 @@
 					r={dot.size}
 					role="button"
 					tabindex="0"
+					data-screensaver-control
 					aria-label={describe(dot.asteroid)}
 					onclick={() => toggle(dot.asteroid.id)}
 					onkeydown={(e) => {
@@ -127,6 +154,20 @@
 			{/if}
 		{/each}
 	</svg>
+	{#if showSizeKey}
+		<div class="size-key" aria-hidden="true">
+			<span class="key-label">{$_('space_watch.radar.size_key')}</span>
+			{#each SIZE_KEY_METERS as meters (meters)}
+				{@const r = dotRadius(meters)}
+				<span class="key-item">
+					<svg class="key-dot" viewBox="0 0 {DOT_MAX_R * 2} {DOT_MAX_R * 2}">
+						<circle cx={DOT_MAX_R} cy={DOT_MAX_R} {r} />
+					</svg>
+					{meters >= 1000 ? `${meters / 1000} km` : `${meters} m`}
+				</span>
+			{/each}
+		</div>
+	{/if}
 	{#if showCaption}
 		<figcaption>
 			{#if selected}
@@ -212,6 +253,35 @@
 		stroke: var(--color-text);
 		stroke-width: 1.2;
 		outline: none;
+	}
+
+	.size-key {
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		margin-top: 0.25rem;
+		font-size: 0.7rem;
+		color: var(--color-text-muted);
+	}
+
+	.key-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	/* Every key dot shares one viewBox (the largest dot's), so the three
+	   samples keep the same proportions to each other as the dots on the dial. */
+	.key-dot {
+		flex: none;
+		width: 1.4em;
+		height: 1.4em;
+		overflow: visible;
+	}
+
+	.key-dot circle {
+		fill: var(--color-text-muted);
 	}
 
 	figcaption {
