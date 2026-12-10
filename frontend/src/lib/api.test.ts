@@ -157,6 +157,8 @@ describe('api', () => {
 	it('version fetches the version endpoint', async () => {
 		const info = {
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: '0.2.0',
 			update_available: true,
 			release_url: 'https://github.com/AndyG-0/tilora/releases/tag/v0.2.0',

@@ -198,6 +198,10 @@ export interface AppSettings {
 
 export interface VersionInfo {
 	current_version: string;
+	/** "stable" (tagged releases) or "edge" (main). */
+	channel: string;
+	/** Short SHA of the running build, or "" when unknown. */
+	commit: string;
 	latest_version: string | null;
 	update_available: boolean;
 	release_url: string | null;

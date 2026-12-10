@@ -309,6 +309,16 @@ UI rendering isn't covered by the backend suite.
 
 ## Releasing
 
+There are two release channels (see README's "Release channels"):
+
+- **edge** — automatic. Every push to `main` that passes CI is built and
+  pushed to GHCR as `:edge` and `:sha-<short>` by
+  `.github/workflows/publish-edge.yml`; native installs on the edge channel
+  pick it up on their next update. Nothing to do beyond merging.
+- **stable** — deliberate. Cut a release with `scripts/release.sh` (below);
+  the tag publishes `:X.Y.Z`, `:X.Y`, `:latest`, and `:stable`, and native
+  stable installs move to it on their next update.
+
 Tilora uses plain semantic versioning (`X.Y.Z` in `VERSION`,
 `backend/pyproject.toml`, `frontend/package.json`, and `cli/pyproject.toml`;
 `vX.Y.Z` for git tags and GitHub releases — see `backend/app/update_check.py`
@@ -326,7 +336,7 @@ and `cli/pyproject.toml` (regenerating `backend/uv.lock`,
 `frontend/package-lock.json`, and `cli/uv.lock` in the process), then
 commits and tags the release locally — it never pushes on its own (pass
 `--push` to do both in one step). Pushing the tag triggers
-`.github/workflows/publish-images.yml` (GHCR images) and
+`.github/workflows/publish-images.yml` (stable GHCR images) and
 `.github/workflows/release.yml` (the GitHub Release, with notes
 auto-generated from merged PRs/commits since the last tag). The CLI isn't
 published as its own artifact — it ships as source, installed by

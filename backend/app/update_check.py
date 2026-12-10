@@ -6,14 +6,22 @@ the repo root for the current version and the project README for the
 release-tagging convention (`vX.Y.Z`).
 
 For native (systemd) installs the backend can also perform an in-place
-update via `run_update()`, triggered through `app.api.system`.  It pulls
-the latest code, rebuilds both services, and then execs a sudoers-granted
-restart wrapper that brings everything back up.
+update via `run_update()`, triggered through `app.api.system`.  It moves
+the checkout to the latest code on the install's release channel, rebuilds
+both services, and then execs a sudoers-granted restart wrapper that brings
+everything back up.
+
+Release channels (`TILORA_CHANNEL`): "stable" (default) follows the newest
+`vX.Y.Z` tag; "edge" follows `main`.  Docker images bake the channel and
+commit in at build time (see backend/Dockerfile); native installs get the
+channel from backend/.env, written by deploy/install.sh.  The same checkout
+logic lives in deploy/install.sh and deploy/update.sh — keep them in step.
 """
 
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import os
 import subprocess
@@ -44,6 +52,9 @@ _RESTART_TIMEOUT_SECONDS = 30
 # Docker and manual setups.  Determines whether the "Update now" UI button
 # and /api/system/update endpoint are available.
 INSTALL_METHOD = os.environ.get("TILORA_INSTALL_METHOD", "")
+
+# "stable" or "edge" — see the module docstring.
+CHANNEL = os.environ.get("TILORA_CHANNEL", "").strip().lower() or "stable"
 
 # Repo root — one level above BACKEND_ROOT (which is backend/).  Used by
 # run_update() to locate the git checkout and frontend directory.
@@ -85,10 +96,34 @@ async def check_for_update() -> None:
         logger.exception("Failed to check for updates")
 
 
+@functools.cache
+def _current_commit() -> str:
+    """Short commit SHA of the running code, or "" if unknown.
+
+    Docker images get it as TILORA_COMMIT at build time (there's no .git in
+    the image); native installs are a git checkout, so ask git once.
+    """
+    commit = os.environ.get("TILORA_COMMIT", "").strip()
+    if commit or INSTALL_METHOD != "native":
+        return commit[:7]
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(INSTALL_DIR), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
 def get_update_status() -> dict[str, Any]:
     latest_version = _latest["latest_version"]
     return {
         "current_version": CURRENT_VERSION,
+        "channel": CHANNEL,
+        "commit": _current_commit(),
         "latest_version": latest_version,
         "update_available": _is_newer(latest_version, CURRENT_VERSION),
         "release_url": _latest["release_url"],
@@ -97,8 +132,50 @@ def get_update_status() -> dict[str, Any]:
     }
 
 
+def _git(*args: str, timeout: int = _GIT_TIMEOUT_SECONDS, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(INSTALL_DIR), *args],
+        check=check,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+
+
+def _sync_checkout() -> None:
+    """Move the native checkout to the newest code on this install's channel.
+
+    edge (or an explicit TILORA_REPOSITORY_REF branch): fast-forward the
+    branch.  stable: detach at the newest vX.Y.Z tag, unless HEAD isn't an
+    ancestor of it — an install that was following main is already ahead of
+    the last release, and moving back would run older code against a DB
+    that newer migrations have touched.  It stays put until the next release
+    catches up.  Mirrors sync_repository in deploy/install.sh/update.sh.
+    """
+    branch = os.environ.get("TILORA_REPOSITORY_REF", "").strip()
+    if branch or CHANNEL == "edge":
+        branch = branch or "main"
+        _git("fetch", "--quiet", "origin", branch)
+        _git("checkout", "--quiet", branch, timeout=_GIT_MERGE_TIMEOUT_SECONDS)
+        _git("merge", "--ff-only", f"origin/{branch}", timeout=_GIT_MERGE_TIMEOUT_SECONDS)
+        return
+
+    _git("fetch", "--quiet", "--tags", "--force", "origin")
+    tags = _git("tag", "--list", "v*.*.*", "--sort=-v:refname", timeout=_GIT_MERGE_TIMEOUT_SECONDS).stdout.split()
+    if not tags:
+        raise RuntimeError("No vX.Y.Z release tags found in origin")
+    tag = tags[0]
+    ancestor = _git("merge-base", "--is-ancestor", "HEAD", tag, timeout=_GIT_MERGE_TIMEOUT_SECONDS, check=False)
+    if ancestor.returncode == 1:
+        logger.warning("Checkout is ahead of %s — staying on the current commit until the next stable release", tag)
+        return
+    if ancestor.returncode != 0:
+        raise RuntimeError(f"git merge-base failed: {ancestor.stderr.strip()}")
+    _git("checkout", "--quiet", "--detach", tag, timeout=_GIT_MERGE_TIMEOUT_SECONDS)
+
+
 async def run_update() -> None:
-    """Pull latest code, rebuild both services, and restart via sudoers wrapper.
+    """Sync to the channel's latest code, rebuild both services, and restart via sudoers wrapper.
 
     Runs as a FastAPI background task (see app.api.system).  The final step
     — `sudo deploy/restart.sh` — kills this process; systemd restarts the
@@ -110,25 +187,11 @@ async def run_update() -> None:
     """
     _update_state["running"] = True
     _update_state["error"] = None
-    repository_ref = os.environ.get("TILORA_REPOSITORY_REF", "main")
     restart_script = str(INSTALL_DIR / "deploy" / "restart.sh")
     try:
-        logger.info("Starting in-place update (ref=%s)", repository_ref)
+        logger.info("Starting in-place update (channel=%s)", CHANNEL)
 
-        await asyncio.to_thread(
-            subprocess.run,
-            ["git", "-C", str(INSTALL_DIR), "fetch", "--quiet", "origin", repository_ref],
-            check=True,
-            capture_output=True,
-            timeout=_GIT_TIMEOUT_SECONDS,
-        )
-        await asyncio.to_thread(
-            subprocess.run,
-            ["git", "-C", str(INSTALL_DIR), "merge", "--ff-only", f"origin/{repository_ref}"],
-            check=True,
-            capture_output=True,
-            timeout=_GIT_MERGE_TIMEOUT_SECONDS,
-        )
+        await asyncio.to_thread(_sync_checkout)
 
         uv_bin = os.path.expanduser("~/.local/bin/uv")
         env = {**os.environ, "PATH": f"{os.path.dirname(uv_bin)}:{os.environ.get('PATH', '')}"}

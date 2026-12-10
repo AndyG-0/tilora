@@ -112,8 +112,8 @@ cp backend/config/dashboard.example.yaml backend/config/dashboard.yaml
 PUBLIC_API_BASE_URL=http://<host-ip>:8000 CORS_ORIGIN=http://<host-ip>:3000 docker compose up --build -d
 ```
 
-**Pull pre-built images** (`docker-compose.prod.yml`) — published to GHCR on
-every tagged release by `.github/workflows/publish-images.yml`:
+**Pull pre-built images** (`docker-compose.prod.yml`) — published to GHCR
+(see [Release channels](#release-channels) for which tag to pull):
 
 ```bash
 cp backend/.env.example backend/.env
@@ -132,6 +132,30 @@ Both compose files already set the backend's `CORS_ORIGIN` for you
 if you override `PUBLIC_API_BASE_URL` to point at a different host, set
 `CORS_ORIGIN` to that same host on port 3000 alongside it, e.g.
 `PUBLIC_API_BASE_URL=http://<host-ip>:8000 CORS_ORIGIN=http://<host-ip>:3000 docker compose -f docker-compose.prod.yml up -d`.
+
+### Release channels
+
+| Channel | What it is | Docker / Podman image tag | Native install |
+|---|---|---|---|
+| **stable** (default) | Tagged `vX.Y.Z` releases | `latest` / `stable`, or pin `X.Y.Z` | follows the newest release tag |
+| **edge** | Every push to `main` that passes CI — newest features, may have bugs | `edge` (or one exact build: `sha-<short>`) | follows `main` |
+
+Docker or Podman — pick the channel with `TILORA_VERSION`:
+
+```bash
+TILORA_VERSION=edge podman compose -f docker-compose.prod.yml pull
+TILORA_VERSION=edge podman compose -f docker-compose.prod.yml up -d
+```
+
+Native installs — choose at install time with `--channel edge` (or
+`TILORA_CHANNEL=edge`), or switch later with `tilora update --channel
+edge|stable`. The choice is saved as `TILORA_CHANNEL` in `backend/.env`
+and used by `tilora update`, `deploy/update.sh`, and **Settings → Software
+update**. Switching from edge back to stable doesn't roll back: the install
+stays on its current commit until the next stable release catches up
+(older code can't be run safely against a database newer migrations have
+already touched). Edge builds show their commit next to the version in
+**Settings → Software update**.
 
 📖 **[Full Documentation & Guides](https://andyg-0.github.io/tilora/)** · **[Widget Catalog](https://andyg-0.github.io/tilora/user-guide/widgets/overview/)** · **[Admin Guide](https://andyg-0.github.io/tilora/admin-guide/overview/)** · **[Deployment](https://andyg-0.github.io/tilora/deployment/raspberry-pi-kiosk/)**
 

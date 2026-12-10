@@ -15,7 +15,7 @@ curl -fsSL https://raw.githubusercontent.com/AndyG-0/tilora/main/deploy/install.
 ### What the Installer Does
 
 1. Prompts for `sudo` to install host dependencies (`python3-venv`, `git`, `curl`, `ffmpeg` on demand).
-2. Clones or fast-forwards the Tilora repository into `~/tilora`.
+2. Clones the Tilora repository into `~/tilora` and checks out the newest stable release (or `main` with `--channel edge`).
 3. Installs Python packages using `uv` and builds the SvelteKit frontend.
 4. Generates initial configuration files (`backend/.env`, `backend/config/dashboard.yaml`, `frontend/.env`).
 5. Configures and registers two systemd services: `tilora-backend.service` and `tilora-frontend.service`.
@@ -47,6 +47,9 @@ curl -fsSL https://raw.githubusercontent.com/AndyG-0/tilora/main/deploy/install.
 # Dedicated kiosk mode
 curl -fsSL https://raw.githubusercontent.com/AndyG-0/tilora/main/deploy/install.sh | bash -s -- --kiosk
 
+# Edge channel (follow main instead of tagged releases)
+curl -fsSL https://raw.githubusercontent.com/AndyG-0/tilora/main/deploy/install.sh | bash -s -- --channel edge
+
 # Custom frontend API endpoint
 curl -fsSL https://raw.githubusercontent.com/AndyG-0/tilora/main/deploy/install.sh | bash -s -- --api-url http://192.168.1.50:8000
 ```
@@ -58,6 +61,7 @@ You can also control installation using environment variables:
 | `TILORA_KIOSK` | Set `1` for kiosk mode or `0` for headless server | Auto-detected / Prompt |
 | `TILORA_PUBLIC_API_BASE_URL` | Override backend API URL for browser clients | `http://localhost:8000` |
 | `TILORA_INSTALL_DIR` | Directory to install Tilora | `~/tilora` |
+| `TILORA_CHANNEL` | Release channel: `stable` (tagged releases) or `edge` (`main`); saved to `backend/.env` | `stable` |
 
 ---
 
@@ -94,7 +98,7 @@ Or via one-liner without a checkout:
 curl -fsSL https://raw.githubusercontent.com/AndyG-0/tilora/main/deploy/update.sh | bash
 ```
 
-The update script fast-forwards the git repository, applies any backend migrations, rebuilds the frontend, and restarts services with zero data loss.
+Updates follow the install's release channel (`TILORA_CHANNEL` in `backend/.env`; switch with `tilora update --channel edge|stable`). The update script moves to the channel's newest code, applies any backend migrations, rebuilds the frontend, and restarts services with zero data loss.
 
 ---
 

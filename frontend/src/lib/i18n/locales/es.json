@@ -166,6 +166,7 @@
 		"update": {
 			"heading": "Actualización de software",
 			"running_version": "Ejecutando la versión {version}.",
+			"running_version_edge": "Ejecutando la versión {version} (compilación edge {commit}).",
 			"available": "Actualización disponible: v{version}",
 			"view_release": "ver versión",
 			"check_now": "Check for updates",

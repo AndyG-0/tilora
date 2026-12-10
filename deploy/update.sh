@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Fast-forward a native Tilora installation to the latest code on the configured
-# branch, rebuild both services, and restart them.  Safe to re-run; preserves
+# Update a native Tilora installation to the latest code on its release
+# channel (TILORA_CHANNEL in backend/.env: "stable" = newest vX.Y.Z tag,
+# "edge" = main), rebuild both services, and restart them.  Safe to re-run; preserves
 # backend/.env, backend/config/dashboard.yaml, and storage.db.
 #
 # Run as the non-root account that owns the installation:
@@ -11,7 +12,9 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-readonly REPOSITORY_REF="${TILORA_REPOSITORY_REF:-main}"
+# Explicit branch override (for testing); when set it wins over the channel.
+readonly REPOSITORY_REF_OVERRIDE="${TILORA_REPOSITORY_REF:-}"
+CHANNEL="${TILORA_CHANNEL:-}"
 
 INSTALL_HOME=""
 INSTALL_DIR=""
@@ -47,11 +50,53 @@ check_install_dir() {
   [[ -f "$BACKEND_DIR/.env" ]] || fail "No backend/.env found in $INSTALL_DIR.  Run install.sh first."
 }
 
-sync_repository() {
-  info "Fetching latest code"
-  git -C "$INSTALL_DIR" fetch --quiet origin "$REPOSITORY_REF"
+# TILORA_CHANNEL from the environment for a one-off, else backend/.env (written
+# by install.sh), else stable.  To switch permanently, rerun install.sh with
+# --channel or edit backend/.env.
+resolve_channel() {
+  if [[ -z "$CHANNEL" ]]; then
+    CHANNEL="$(grep -E '^TILORA_CHANNEL=' "$BACKEND_DIR/.env" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)"
+  fi
+  CHANNEL="${CHANNEL:-stable}"
+  case "$CHANNEL" in
+    stable|edge) ;;
+    *) fail "Invalid TILORA_CHANNEL '$CHANNEL'.  Use 'stable' or 'edge'." ;;
+  esac
+}
+
+follow_branch() {
+  local branch="$1"
+  git -C "$INSTALL_DIR" fetch --quiet origin "$branch"
+  git -C "$INSTALL_DIR" checkout --quiet "$branch"
   # Abort if local changes would prevent a fast-forward.
-  git -C "$INSTALL_DIR" merge --ff-only "origin/$REPOSITORY_REF"
+  git -C "$INSTALL_DIR" merge --ff-only "origin/$branch"
+}
+
+# See follow_latest_release in install.sh / _sync_checkout in
+# backend/app/update_check.py — keep them in step.  Stays put when HEAD is
+# already ahead of the newest tag rather than moving back past migrations.
+follow_latest_release() {
+  local tag
+  git -C "$INSTALL_DIR" fetch --quiet --tags --force origin
+  tag="$(git -C "$INSTALL_DIR" tag --list 'v*.*.*' --sort=-v:refname | head -n 1)"
+  [[ -n "$tag" ]] || fail "No vX.Y.Z release tags found.  Set TILORA_CHANNEL=edge to follow main."
+  if git -C "$INSTALL_DIR" merge-base --is-ancestor HEAD "$tag"; then
+    info "Using stable release $tag"
+    git -C "$INSTALL_DIR" checkout --quiet --detach "$tag"
+  else
+    info "Current checkout is newer than $tag; staying on it until the next stable release"
+  fi
+}
+
+sync_repository() {
+  info "Fetching latest code (channel: $CHANNEL)"
+  if [[ -n "$REPOSITORY_REF_OVERRIDE" ]]; then
+    follow_branch "$REPOSITORY_REF_OVERRIDE"
+  elif [[ "$CHANNEL" == edge ]]; then
+    follow_branch main
+  else
+    follow_latest_release
+  fi
 }
 
 build_application() {
@@ -104,6 +149,7 @@ main() {
   sudo -v
   detect_install_user
   check_install_dir
+  resolve_channel
   sync_repository
   build_application
   install_cli
