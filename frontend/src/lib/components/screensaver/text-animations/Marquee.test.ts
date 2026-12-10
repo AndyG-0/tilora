@@ -4,7 +4,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import Marquee from './Marquee.svelte';
 import type { FormattedSegment } from '#lib/discordMarkdown.js';
 
-const PX_PER_SECOND = 90;
+const PX_PER_SECOND = 135;
 
 function line(text: string, format: Omit<FormattedSegment, 'text'> = {}): FormattedSegment[] {
 	return [{ text, ...format }];
@@ -37,6 +37,15 @@ describe('Marquee', () => {
 
 		const track = container.querySelector('.track') as HTMLElement;
 		expect(track.style.animationDuration).toBe(`${1800 / PX_PER_SECOND}s`);
+	});
+
+	it('scales the crawl rate by the speed multiplier', () => {
+		mockClientWidth(540);
+
+		const { container } = render(Marquee, { props: { lines: [line('Fast')], speed: 2 } });
+
+		const track = container.querySelector('.track') as HTMLElement;
+		expect(track.style.animationDuration).toBe(`${540 / (PX_PER_SECOND * 2)}s`);
 	});
 
 	it('renders two copies of the joined lines for a seamless loop', () => {

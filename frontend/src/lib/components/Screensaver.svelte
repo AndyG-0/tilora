@@ -150,6 +150,7 @@
 					flipboardPattern={settings.flipboard_pattern}
 					fontFamily={resolveScreensaverFontFamily(settings.screensaver_font_family)}
 					fontScale={settings.screensaver_font_scale}
+					marqueeSpeed={settings.marquee_speed}
 				/>
 			</div>
 		{/key}
