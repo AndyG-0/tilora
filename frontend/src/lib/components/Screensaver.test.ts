@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
 // widgetComponents.ts pulls in every real Detail/Screensaver component, including
@@ -179,6 +179,19 @@ describe('Screensaver', () => {
 		await vi.advanceTimersByTimeAsync(10_000);
 
 		await vi.waitFor(() => expect(localStorage.getItem('screensaver:rotationIndex')).toBe('1'));
+	});
+
+	it('stays up when a slide control is tapped, and dismisses on taps elsewhere', async () => {
+		widgetDetail.mockResolvedValue({ timezone: 'UTC' });
+		const ondismiss = vi.fn();
+		render(Screensaver, { props: { settings: settings({ widget_ids: ['w1'] }), ondismiss } });
+		await vi.waitFor(() => expect(screen.getByTestId('stub-control')).toBeInTheDocument());
+
+		await fireEvent.click(screen.getByTestId('stub-control'));
+		expect(ondismiss).not.toHaveBeenCalled();
+
+		await fireEvent.click(screen.getByTestId('screensaver-content'));
+		expect(ondismiss).toHaveBeenCalledTimes(1);
 	});
 
 	it('shows a fallback when there are no widget ids to rotate through', () => {

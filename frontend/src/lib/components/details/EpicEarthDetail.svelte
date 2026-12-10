@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { EpicEarthSummary } from '#lib/api.js';
 	import TileError from '#lib/components/tiles/TileError.svelte';
-	import EpicGlobe from '#lib/components/space/EpicGlobe.svelte';
+	import EpicGlobe, { stepIndex } from '#lib/components/space/EpicGlobe.svelte';
 	import { summaryError } from '#lib/tileErrors.js';
 	import { _, locale } from 'svelte-i18n';
 
@@ -11,6 +11,12 @@
 	let index = $state(0);
 	let playing = $state(true);
 	const frame = $derived(data.images[index] ?? null);
+
+	// Stepping by hand pauses the loop so the chosen frame stays put.
+	function step(delta: number) {
+		playing = false;
+		index = stepIndex(index, delta, data.images.length);
+	}
 
 	function taken(iso: string): string {
 		return new Date(iso).toLocaleString($locale ?? undefined, {
@@ -38,9 +44,11 @@
 	</div>
 
 	<div class="controls">
+		<button class="step" onclick={() => step(-1)} aria-label={$_('epic_earth.detail.previous')}>‹</button>
 		<button class="play" onclick={() => (playing = !playing)}>
 			{playing ? $_('epic_earth.detail.pause') : $_('epic_earth.detail.play')}
 		</button>
+		<button class="step" onclick={() => step(1)} aria-label={$_('epic_earth.detail.next')}>›</button>
 		<input
 			type="range"
 			min="0"
@@ -83,6 +91,12 @@
 		align-items: center;
 		gap: 0.75rem;
 		margin: 0.75rem 0;
+	}
+
+	.step {
+		font-size: 1.25rem;
+		line-height: 1;
+		min-width: 2.25rem;
 	}
 
 	.controls input {

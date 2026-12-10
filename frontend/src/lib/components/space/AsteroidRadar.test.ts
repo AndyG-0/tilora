@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import type { Asteroid } from '#lib/api.js';
-import AsteroidRadar, { dotRadius, radarRadius } from './AsteroidRadar.svelte';
+import AsteroidRadar, { DOT_MAX_R, DOT_MIN_R, dotRadius, radarRadius } from './AsteroidRadar.svelte';
 
 function rock(id: string, lunar: number, extra: Partial<Asteroid> = {}): Asteroid {
 	return {
@@ -31,7 +31,12 @@ describe('AsteroidRadar', () => {
 
 	it('draws bigger rocks as bigger dots, within bounds', () => {
 		expect(dotRadius(500)).toBeGreaterThan(dotRadius(10));
-		expect(dotRadius(1e6)).toBe(6);
+		expect(dotRadius(10)).toBeCloseTo(1.5);
+		expect(dotRadius(100)).toBeCloseTo(4);
+		expect(dotRadius(1000)).toBeCloseTo(6.5);
+		// A wide spread, but still clamped at both ends.
+		expect(dotRadius(1e6)).toBe(DOT_MAX_R);
+		expect(dotRadius(1)).toBe(DOT_MIN_R);
 		expect(dotRadius(null)).toBe(2.5);
 	});
 
@@ -56,5 +61,21 @@ describe('AsteroidRadar', () => {
 		await fireEvent.click(screen.getByRole('button', { name: /2026 XY/ }));
 
 		expect(container.querySelector('figcaption')?.textContent).toMatch(/2026 XY · .* · 3\.4 LD · 20–40 m/);
+	});
+
+	it('shows a size key', () => {
+		const { container } = render(AsteroidRadar, { props: { asteroids: [rock('a', 3)] } });
+		const key = container.querySelector('.size-key');
+		expect(key?.textContent).toMatch(/Size.*10 m.*100 m.*1 km/s);
+		expect(key?.querySelectorAll('circle')).toHaveLength(3);
+	});
+
+	it('draws a preselected asteroid as selected, on top of the others', () => {
+		const { container } = render(AsteroidRadar, {
+			props: { asteroids: [rock('a', 3), rock('bb', 5), rock('ccc', 9)], selectedId: 'a' },
+		});
+		const dots = [...container.querySelectorAll('circle.dot')];
+		expect(dots.at(-1)?.classList.contains('selected')).toBe(true);
+		expect(dots.at(-1)?.getAttribute('aria-label')).toMatch(/^a ·/);
 	});
 });

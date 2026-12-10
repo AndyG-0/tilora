@@ -1369,6 +1369,7 @@
 		},
 		"radar": {
 			"moon": "Mond",
+			"size_key": "Größe",
 			"label": "{count} Asteroiden nach Entfernung von der Erde",
 			"caption": "Entfernung maßstabsgetreu (log) · Richtung nicht dargestellt"
 		},
@@ -1402,6 +1403,8 @@
 		"detail": {
 			"play": "Abspielen",
 			"pause": "Pause",
+			"previous": "Vorheriges Bild",
+			"next": "Nächstes Bild",
 			"scrub": "Bild wählen",
 			"about": "Aufgenommen von NASAs EPIC-Kamera auf der Raumsonde DSCOVR, etwa 1,5 Millionen km von der Erde entfernt.",
 			"full_image": "Vollbild öffnen"

@@ -1369,6 +1369,7 @@
 		},
 		"radar": {
 			"moon": "Luna",
+			"size_key": "Tamaño",
 			"label": "{count} asteroides según su distancia a la Tierra",
 			"caption": "Distancia a escala (log) · dirección no representada"
 		},
@@ -1402,6 +1403,8 @@
 		"detail": {
 			"play": "Reproducir",
 			"pause": "Pausa",
+			"previous": "Imagen anterior",
+			"next": "Imagen siguiente",
 			"scrub": "Elegir una imagen",
 			"about": "Tomada por la cámara EPIC de la NASA a bordo de la sonda DSCOVR, a unos 1,5 millones de km de la Tierra.",
 			"full_image": "Abrir imagen completa"

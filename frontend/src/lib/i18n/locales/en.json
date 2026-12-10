@@ -1390,6 +1390,7 @@
 		},
 		"radar": {
 			"moon": "Moon",
+			"size_key": "Size",
 			"label": "{count} asteroids by distance from Earth",
 			"caption": "Distance to scale (log) · direction not shown"
 		},
@@ -1423,6 +1424,8 @@
 		"detail": {
 			"play": "Play",
 			"pause": "Pause",
+			"previous": "Previous image",
+			"next": "Next image",
 			"scrub": "Choose a frame",
 			"about": "Taken by NASA's EPIC camera on the DSCOVR spacecraft, about 1.5 million km from Earth.",
 			"full_image": "Open full image"

@@ -18,6 +18,7 @@
 	import { reloadWidgets } from '#lib/stores/widgets.js';
 	import { pwaState, initPwa, applyUpdate, dismissUpdate } from '#lib/stores/pwa.js';
 	import Screensaver from '#lib/components/Screensaver.svelte';
+	import { isScreensaverControl } from '#lib/screensaverControls.js';
 	import type { ScreensaverSettings } from '#lib/api.js';
 
 	const DEFAULT_PREVIEW_SETTINGS: ScreensaverSettings = {
@@ -75,7 +76,10 @@
 		}, settings.idle_timeout_seconds * 1000);
 	}
 
-	function handleActivity() {
+	function handleActivity(event: Event) {
+		// Taps on a screensaver slide's own controls (EPIC back/forward, asteroid
+		// dots) are for the slide: keep the screensaver up.
+		if (idle && isScreensaverControl(event)) return;
 		idle = false;
 		armIdleTimer();
 	}
