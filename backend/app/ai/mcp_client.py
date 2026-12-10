@@ -14,7 +14,7 @@ from typing import Any
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
 from mcp.types import Tool as MCPTool
 
 from app.config import load_dashboard_config
@@ -61,7 +61,7 @@ def _tool_def(session: ClientSession, tool: MCPTool) -> ToolDef:
     return ToolDef(
         name=tool.name,
         description=tool.description or "",
-        parameters=tool.inputSchema,
+        parameters=tool.input_schema,
         handler=handler,
     )
 
@@ -94,7 +94,7 @@ class MCPToolSource:
 
     async def _connect(self, server: MCPServerConfig) -> ClientSession:
         if server.url:
-            read, write, _ = await self._stack.enter_async_context(streamablehttp_client(server.url))
+            read, write = await self._stack.enter_async_context(streamable_http_client(server.url))
         elif server.command:
             params = StdioServerParameters(command=server.command, args=server.args, env=server.env)
             read, write = await self._stack.enter_async_context(stdio_client(params))
