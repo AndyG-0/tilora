@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 import pytest
-from mcp.server.fastmcp import FastMCP
-from mcp.shared.memory import create_connected_server_and_client_session
+from mcp import Client
+from mcp.server.mcpserver import MCPServer
 
 from app import config
 from app.ai.mcp_client import MCPServerConfig, MCPToolSource, _tool_def, load_mcp_server_configs
 
 
-def make_add_server() -> FastMCP:
-    server = FastMCP("test-server")
+def make_add_server() -> MCPServer:
+    server = MCPServer("test-server")
 
     @server.tool()
     async def add(a: int, b: int) -> int:
@@ -21,7 +21,8 @@ def make_add_server() -> FastMCP:
 
 async def test_tool_def_exposes_mcp_tool_schema():
     server = make_add_server()
-    async with create_connected_server_and_client_session(server) as session:
+    async with Client(server) as client:
+        session = client.session
         listed = await session.list_tools()
         tool_def = _tool_def(session, listed.tools[0])
 
@@ -32,7 +33,8 @@ async def test_tool_def_exposes_mcp_tool_schema():
 
 async def test_tool_def_handler_dispatches_call_and_unwraps_text_content():
     server = make_add_server()
-    async with create_connected_server_and_client_session(server) as session:
+    async with Client(server) as client:
+        session = client.session
         listed = await session.list_tools()
         tool_def = _tool_def(session, listed.tools[0])
 
