@@ -44,6 +44,7 @@ function settings(overrides: Partial<ScreensaverSettings> = {}): ScreensaverSett
 		flipboard_pattern: 'top_to_bottom',
 		screensaver_font_family: 'default',
 		screensaver_font_scale: 1,
+		marquee_speed: 1,
 		...overrides,
 	};
 }

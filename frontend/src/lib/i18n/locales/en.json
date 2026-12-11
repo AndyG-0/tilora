@@ -100,6 +100,7 @@
 			"font_family_serif": "Serif",
 			"font_family_hint": "Applies to all text-animation styles above. \"Default\" keeps each style's own look (e.g. LED Dot-Matrix keeps its retro font).",
 			"font_scale_label": "Font size",
+			"marquee_speed_label": "Scroll speed",
 			"reading_pause_label": "Reading pause (seconds)",
 			"reading_pause_hint": "How long each screenful of text holds still, once fully revealed, before advancing.",
 			"led_color_label": "LED dot-matrix color",

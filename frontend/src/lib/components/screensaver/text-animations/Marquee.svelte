@@ -5,18 +5,20 @@
 		lines,
 		fontFamily,
 		fontScale = 1,
-	}: { lines: FormattedSegment[][]; fontFamily?: string; fontScale?: number } = $props();
+		speed = 1,
+	}: { lines: FormattedSegment[][]; fontFamily?: string; fontScale?: number; speed?: number } = $props();
 
 	// A fixed animation-duration paired with a track whose width scales with
 	// content length makes longer content visibly speed up to cover more
 	// distance in the same time. Deriving the duration from the measured
 	// width keeps the crawl speed constant regardless of message length.
-	const PX_PER_SECOND = 90;
+	// `speed` is the user's multiplier on top of this base rate.
+	const BASE_PX_PER_SECOND = 135;
 
 	const SEPARATOR = '&nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp;';
 	const joinedHtml = $derived(lines.map((line) => segmentsToHtml(line)).join(SEPARATOR) + SEPARATOR);
 	let copyWidth = $state(0);
-	const durationSeconds = $derived(copyWidth / PX_PER_SECOND);
+	const durationSeconds = $derived(copyWidth / (BASE_PX_PER_SECOND * speed));
 </script>
 
 <div class="viewport">

@@ -42,6 +42,7 @@
 		flipboardPattern,
 		fontFamily,
 		fontScale,
+		marqueeSpeed,
 	}: {
 		id: string;
 		type: string;
@@ -52,6 +53,7 @@
 		flipboardPattern?: FlipboardPattern;
 		fontFamily?: string;
 		fontScale?: number;
+		marqueeSpeed?: number;
 	} = $props();
 
 	function toLines(text: string): FormattedSegment[][] {
@@ -118,5 +120,5 @@
 {:else if animationStyle === 'plain'}
 	<Plain {id} {lines} pauseSeconds={textPauseSeconds} {fontFamily} {fontScale} />
 {:else}
-	<Marquee {lines} {fontFamily} {fontScale} />
+	<Marquee {lines} {fontFamily} {fontScale} speed={marqueeSpeed} />
 {/if}

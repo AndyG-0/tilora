@@ -100,6 +100,7 @@
 			"font_family_serif": "Serif",
 			"font_family_hint": "Se aplica a todos los estilos de animación de texto anteriores. \"Predeterminado\" mantiene el aspecto propio de cada estilo (p. ej., la matriz de puntos LED conserva su fuente retro).",
 			"font_scale_label": "Tamaño de letra",
+			"marquee_speed_label": "Velocidad de desplazamiento",
 			"reading_pause_label": "Pausa de lectura (segundos)",
 			"reading_pause_hint": "Cuánto tiempo permanece quieta cada pantalla de texto, una vez revelada por completo, antes de avanzar.",
 			"led_color_label": "Color de la matriz de puntos LED",

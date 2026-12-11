@@ -100,6 +100,7 @@
 			"font_family_serif": "Serifenschrift",
 			"font_family_hint": "Gilt für alle obigen Textanimationsstile. „Standard“ behält den eigenen Look jedes Stils bei (z. B. behält LED-Punktmatrix ihre Retro-Schrift).",
 			"font_scale_label": "Schriftgröße",
+			"marquee_speed_label": "Scrollgeschwindigkeit",
 			"reading_pause_label": "Lesepause (Sekunden)",
 			"reading_pause_hint": "Wie lange jeder vollständig angezeigte Textbildschirm stillsteht, bevor es weitergeht.",
 			"led_color_label": "Farbe der LED-Punktmatrix",

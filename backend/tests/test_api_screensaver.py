@@ -19,6 +19,7 @@ _DEFAULTS = {
     "flipboard_pattern": "top_to_bottom",
     "screensaver_font_family": "default",
     "screensaver_font_scale": 1.0,
+    "marquee_speed": 1.0,
 }
 
 
@@ -76,6 +77,7 @@ def test_patch_settings_persists_a_partial_update(client, tmp_db):
         "flipboard_pattern": "top_to_bottom",
         "screensaver_font_family": "default",
         "screensaver_font_scale": 1.0,
+        "marquee_speed": 1.0,
     }
     assert client.get("/api/screensaver/settings").json()["enabled"] is True
 
@@ -97,6 +99,7 @@ def test_patch_settings_merges_onto_prior_values(client, tmp_db):
         "flipboard_pattern": "top_to_bottom",
         "screensaver_font_family": "default",
         "screensaver_font_scale": 1.0,
+        "marquee_speed": 1.0,
     }
 
 
@@ -107,6 +110,25 @@ def test_patch_settings_updates_text_animation_style(client, tmp_db):
 
     assert response.status_code == 200
     assert response.json()["text_animation_style"] == "matrix"
+
+
+def test_patch_settings_updates_marquee_speed(client, tmp_db):
+    _login(client)
+
+    response = client.patch("/api/screensaver/settings", json={"marquee_speed": 2.5})
+
+    assert response.status_code == 200
+    assert response.json()["marquee_speed"] == 2.5
+    assert client.get("/api/screensaver/settings").json()["marquee_speed"] == 2.5
+
+
+@pytest.mark.parametrize("speed", [0, 0.1, 10])
+def test_patch_settings_rejects_out_of_range_marquee_speed(client, tmp_db, speed):
+    _login(client)
+
+    response = client.patch("/api/screensaver/settings", json={"marquee_speed": speed})
+
+    assert response.status_code == 422
 
 
 def test_patch_settings_rejects_invalid_text_animation_style(client, tmp_db):
