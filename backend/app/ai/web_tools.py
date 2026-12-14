@@ -18,9 +18,16 @@ def get_web_tools(searxng_url: str | None) -> list[ToolDef]:
 
     target_searxng_url = searxng_url.strip()
 
-    async def web_search(query: str, limit: int = 5) -> dict[str, Any]:
+    async def web_search(
+        query: str,
+        limit: int = 5,
+        category: str | None = None,
+        time_range: str | None = None,
+    ) -> dict[str, Any]:
         try:
-            results = await searxng_client.search(query, target_searxng_url, limit=limit)
+            results = await searxng_client.search(
+                query, target_searxng_url, limit=limit, category=category, time_range=time_range
+            )
             return {"query": query, "results": results}
         except searxng_client.SearXNGError as exc:
             return {"query": query, "error": str(exc)}
@@ -42,6 +49,16 @@ def get_web_tools(searxng_url: str | None) -> list[ToolDef]:
                     "query": {
                         "type": "string",
                         "description": "The search query to look up on the web.",
+                    },
+                    "category": {
+                        "type": "string",
+                        "enum": ["general", "news", "science", "it"],
+                        "description": "Optional SearXNG category. Use 'news' for recent news and current events.",
+                    },
+                    "time_range": {
+                        "type": "string",
+                        "enum": ["day", "week", "month", "year"],
+                        "description": "Optional recency filter for results.",
                     },
                 },
                 "required": ["query"],
