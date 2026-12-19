@@ -307,6 +307,36 @@ verification done (e.g. "enabled the widget in `dashboard.yaml` and checked
 the tile/detail view") alongside the automated test results, since plugin
 UI rendering isn't covered by the backend suite.
 
+## Preview copies
+
+Each PR can be started as a throwaway preview copy on the maintainer's
+homelab server by [claude-queue](https://github.com/AndyG-0/claude-queue)'s
+runner, which links it from the PR. The contract lives in `.preview/`:
+
+- `.preview/preview.toml`: which service the PR links to (`entry`), the
+  exposed ports and health paths, the `seed` command and the `login` line
+  shown on the PR.
+- `.preview/compose.yaml`: the same images as `docker-compose.yml`, minus
+  everything a throwaway copy must not have: no published ports, no host
+  paths or `backend/.env`, no container socket, no `/dev/dri`, no API keys.
+  The runner sets only `PREVIEW_ID`, `PREVIEW_PROFILE` and
+  `PREVIEW_URL_<SERVICE>`.
+
+A preview runs the `demo` profile: fake data and no secrets. It uses
+`backend/app/preview/dashboard.yaml` (only widgets that need no account,
+key or LAN device), and `backend/app/preview/seed.py` adds a fake household
+once the stack is healthy: "Alex (demo)" (admin, PIN 1234) and "Sam (demo)"
+(member, no PIN), with a To-Do list, a shopping list and an alert. The seed
+refuses to run without `PREVIEW_PROFILE` and does nothing once any profile
+exists, so it never overwrites what a reviewer changed. Each preview gets
+its own cookie names (`COOKIE_NAME_PREFIX=tilora_${PREVIEW_ID}`), so logging
+in to one preview doesn't log you out of another on the same host.
+
+When `docker-compose.yml` changes its services, env vars or health checks,
+update `.preview/compose.yaml` to match, then check it with claude-queue's
+`scripts/preview-lint.py <path to this repo>`. `backend/tests/test_preview.py`
+covers the seed, the preview dashboard and the contract files.
+
 ## Releasing
 
 There are two release channels (see README's "Release channels"):

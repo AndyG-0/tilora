@@ -22,8 +22,14 @@ from fastapi import Depends, HTTPException, Request, Response
 from app.config import settings
 from app.storage.db import get_device, get_session, get_user, touch_device
 
-DEVICE_COOKIE_NAME = "tilora_device"
-SESSION_COOKIE_NAME = "tilora_session"
+
+def cookie_names(prefix: str) -> tuple[str, str]:
+    """(device cookie name, session cookie name) for a `cookie_name_prefix`."""
+    return f"{prefix}_device", f"{prefix}_session"
+
+
+# "tilora_device" / "tilora_session" unless COOKIE_NAME_PREFIX is set.
+DEVICE_COOKIE_NAME, SESSION_COOKIE_NAME = cookie_names(settings.cookie_name_prefix)
 DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 5  # 5 years — a device is named once and rarely re-registered
 SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 90  # 90 days — long enough a kiosk screen doesn't re-prompt often
 # last_seen_at only needs to be roughly current for the devices list in
