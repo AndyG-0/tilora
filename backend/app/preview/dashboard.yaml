@@ -1,0 +1,92 @@
+# Dashboard for throwaway preview copies (.preview/compose.yaml points
+# DASHBOARD_CONFIG_PATH here). Only widgets that need no external service,
+# account or API key, so a preview shows real tiles without calling anything
+# paid or on the owner's LAN. The demo seed (app/preview/seed.py) fills the
+# stateful ones (To-Do, Shopping List, alerts) with fake household data.
+tabs:
+  - id: home
+    name: Home
+  - id: extras
+    name: Extras
+
+widgets:
+  - id: clock
+    type: clock
+    tab: home
+    enabled: true
+    layout: { col: 1, row: 1, colSpan: 1, rowSpan: 1 }
+    settings:
+      style: digital
+
+  - id: date
+    type: date
+    tab: home
+    enabled: true
+    layout: { col: 2, row: 1, colSpan: 1, rowSpan: 1 }
+    settings: {}
+
+  - id: chores
+    type: chores
+    tab: home
+    enabled: true
+    layout: { col: 3, row: 1, colSpan: 1, rowSpan: 2 }
+    settings:
+      title: "To-Do"
+
+  - id: shopping
+    type: shopping
+    tab: home
+    enabled: true
+    layout: { col: 4, row: 1, colSpan: 1, rowSpan: 2 }
+    settings:
+      title: "Shopping List"
+
+  - id: message
+    type: message
+    tab: home
+    enabled: true
+    layout: { col: 1, row: 2, colSpan: 2, rowSpan: 1 }
+    settings:
+      title: "Preview copy"
+      text: "Demo data only. Everything here is fake and is deleted when the PR closes."
+
+  - id: alert
+    type: alert
+    tab: home
+    enabled: true
+    layout: { col: 1, row: 3, colSpan: 4, rowSpan: 1 }
+    settings: {}
+
+  - id: system-monitor
+    type: system_monitor
+    tab: extras
+    enabled: true
+    layout: { col: 1, row: 1, colSpan: 1, rowSpan: 1 }
+    settings: {}
+
+  - id: game2048
+    type: game2048
+    tab: extras
+    enabled: true
+    layout: { col: 2, row: 1, colSpan: 1, rowSpan: 1 }
+    settings: {}
+
+  - id: wordle
+    type: wordle
+    tab: extras
+    enabled: true
+    layout: { col: 3, row: 1, colSpan: 1, rowSpan: 1 }
+    settings: {}
+
+  - id: bookmarks
+    type: bookmarks
+    tab: extras
+    enabled: true
+    layout: { col: 4, row: 1, colSpan: 1, rowSpan: 2 }
+    settings:
+      title: "Bookmarks"
+      bookmarks:
+        - name: "Tilora docs"
+          url: "https://andyg-0.github.io/tilora/"
+        - name: "Tilora on GitHub"
+          url: "https://github.com/AndyG-0/tilora"

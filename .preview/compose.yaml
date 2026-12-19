@@ -1,0 +1,55 @@
+# Preview stack for claude-queue: the same images as docker-compose.yml, minus everything a throwaway review copy
+# must not have. No published ports (the runner publishes the [expose.*] ports in preview.toml), no host paths (named
+# volumes only, deleted on teardown), no backend/.env and no host config mount (settings come from defaults and the
+# environment below), no Docker/Podman socket, no /dev/dri, and no API keys: AI and every widget that needs an
+# account, a key or a LAN device stay off. The runner sets PREVIEW_ID, PREVIEW_PROFILE and PREVIEW_URL_<SERVICE>;
+# no other variables are allowed. Keep it in step with docker-compose.yml when services, env vars or health checks
+# change.
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    # The image's CMD is `uv run uvicorn ...`, and a plain `uv run` re-syncs the dev dependency group from PyPI on
+    # every fresh container start. --no-sync runs the image's own (no-dev) environment, with no network needed.
+    command: ["uv", "run", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      - DB_PATH=/app/data/storage.db
+      - SECRET_KEY_PATH=/app/data/secret.key
+      - ICLOUD_SESSION_DIR=/app/data/icloud_session
+      - HDHOMERUN_MEDIA_CACHE_DIR=/app/data/hdhomerun_media_cache
+      - NASA_APOD_IMAGE_DIR=/app/data/nasa_apod_images
+      # Offline-only widgets; the demo seed fills its To-Do, Shopping List and alert tiles.
+      - DASHBOARD_CONFIG_PATH=/app/app/preview/dashboard.yaml
+      - TIMEZONE=America/Chicago
+      - CORS_ORIGIN=${PREVIEW_URL_FRONTEND}
+      # Previews share the server's host with each other; browsers scope cookies by host, not port, so each preview
+      # needs its own device/session cookie names or logging in to one logs you out of the rest.
+      - COOKIE_NAME_PREFIX=tilora_${PREVIEW_ID}
+      - PREVIEW_PROFILE=${PREVIEW_PROFILE}
+    volumes:
+      - backend-storage:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ../frontend
+    environment:
+      - PUBLIC_API_BASE_URL=${PREVIEW_URL_BACKEND}
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  backend-storage:
