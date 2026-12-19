@@ -5,6 +5,8 @@ together."""
 
 from __future__ import annotations
 
+import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -195,3 +197,27 @@ def test_preview_contract_matches_the_app():
     assert contract["expose"]["backend"]["health_path"] == "/api/health"
     assert preview_seed.ADMIN["name"] in contract["login"]
     assert preview_seed.DEMO_PIN in contract["login"]
+
+
+def test_preview_e2e_suite_matches_the_contract():
+    """The e2e gate (.preview/e2e): its image tag must match the pinned
+    @playwright/test version, it only runs under the e2e profile, and its
+    demo login matches the seed."""
+    contract = tomllib.loads((REPO_ROOT / ".preview" / "preview.toml").read_text())
+    compose = yaml.safe_load((REPO_ROOT / ".preview" / "compose.yaml").read_text())
+    e2e_dir = REPO_ROOT / ".preview" / "e2e"
+
+    service = contract["e2e"].split(":", 1)[0].strip()
+    e2e = compose["services"][service]
+    assert e2e["profiles"] == ["e2e"]
+    assert e2e["environment"] == ["BASE_URL=${PREVIEW_URL_FRONTEND}"]
+
+    version = json.loads((e2e_dir / "package.json").read_text())["devDependencies"]["@playwright/test"]
+    assert re.fullmatch(r"\d+\.\d+\.\d+", version), "pin an exact version so it matches the image"
+    lock = json.loads((e2e_dir / "package-lock.json").read_text())
+    assert lock["packages"]["node_modules/@playwright/test"]["version"] == version
+    assert f"FROM mcr.microsoft.com/playwright:v{version}-noble" in (e2e_dir / "Dockerfile").read_text()
+
+    helpers = (e2e_dir / "tests" / "helpers.ts").read_text()
+    assert f"name: '{preview_seed.ADMIN['name']}', pin: '{preview_seed.DEMO_PIN}'" in helpers
+    assert f"name: '{preview_seed.MEMBER['name']}'" in helpers

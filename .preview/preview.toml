@@ -8,6 +8,10 @@ startup_timeout_s = 600        # a cold build on an N100: apt (ffmpeg), uv sync,
 
 # Fake two-person household, idempotent, never overwrites what a reviewer changed (backend/app/preview/seed.py).
 seed = "backend: uv run --no-sync python -m app.preview.seed"
+# Smoke tests of the main user paths (.preview/e2e), run after the seed on the demo profile only.
+e2e = "e2e: npx playwright test"
+e2e_timeout_s = 600
+
 login = "Demo data only. Pick \"Alex (demo)\" (admin, PIN 1234) or \"Sam (demo)\" (member, no PIN)."
 
 [expose.frontend]
