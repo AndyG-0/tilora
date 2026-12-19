@@ -337,6 +337,53 @@ update `.preview/compose.yaml` to match, then check it with claude-queue's
 `scripts/preview-lint.py <path to this repo>`. `backend/tests/test_preview.py`
 covers the seed, the preview dashboard and the contract files.
 
+### Preview smoke tests
+
+`.preview/e2e/` is a small Playwright suite that the runner runs against
+every deploy of a demo preview, after the seed, and reports on the PR as the
+`claude-queue/preview-e2e` check. It runs in the `e2e` compose service,
+which `up` never starts, and reaches the app at `BASE_URL` the way a browser
+does. It logs in as the demo profiles and covers the main paths: the
+login screen, PIN login, the to-do and shopping lists, per-person lists, and
+no errors in the console on the main pages.
+
+A preview keeps its data across commits, and reviewers use it too. So each
+test creates what it needs under a unique name, never counts rows or
+assumes a clean database, and removes what it added. The browser devices it
+registers are named "E2E browser ..." and forgotten afterwards.
+`@playwright/test` is pinned to an exact version that must match the
+`mcr.microsoft.com/playwright:v<version>-noble` tag in
+`.preview/e2e/Dockerfile` (a backend test checks this).
+
+To run it against a local preview copy:
+
+```bash
+# 1. Start a preview copy. compose.yaml publishes no ports (the runner does),
+#    so add a small override that publishes them, e.g. preview.ports.yaml
+#    outside the repo:
+#      services:
+#        backend:  { ports: ["18000:8000"] }
+#        frontend: { ports: ["13000:3000"] }
+export PREVIEW_ID=local PREVIEW_PROFILE=demo \
+  PREVIEW_URL_FRONTEND=http://127.0.0.1:13000 PREVIEW_URL_BACKEND=http://127.0.0.1:18000
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml up -d --build --wait
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml \
+  exec backend uv run --no-sync python -m app.preview.seed
+
+# 2. Run the suite from your machine...
+cd .preview/e2e && npm ci && npx playwright install chromium
+BASE_URL=http://127.0.0.1:13000 npx playwright test
+
+# ...or in its own container, as the runner does. 127.0.0.1 inside that
+# container is the container itself, so use an address both your browser and
+# containers reach (e.g. your LAN IP) for both PREVIEW_URL_* values.
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml \
+  --profile e2e run --rm --no-deps e2e npx playwright test
+
+# 3. Tear down (-v deletes the preview's data).
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml down -v
+```
+
 ## Releasing
 
 There are two release channels (see README's "Release channels"):

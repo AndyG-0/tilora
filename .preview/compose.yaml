@@ -51,5 +51,16 @@ services:
       retries: 3
       start_period: 10s
 
+  # The e2e gate (preview.toml `e2e`): never started by `up`; the runner runs it once after the seed with
+  # `compose run --rm --no-deps`, and it reaches the app the way a browser does. Demo profile only.
+  e2e:
+    profiles: ["e2e"]
+    build:
+      context: ./e2e
+    user: pwuser
+    init: true
+    environment:
+      - BASE_URL=${PREVIEW_URL_FRONTEND}
+
 volumes:
   backend-storage:
