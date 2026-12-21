@@ -34,7 +34,10 @@ docs = [
     "mkdocs>=1.6.1",
     "mkdocs-material>=9.5.0",
 ]
-
+[tool.uv]
+# filelock is transitive (huggingface-hub, litellm). 3.x has advisories fixed only in 4.x
+# (e.g. GHSA-v4x8-3wr5-3wq8, GHSA-j8f7-rjxc-mr56), so keep the resolver off 3.x.
+constraint-dependencies = ["filelock>=4.3"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
