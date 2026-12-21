@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import httpcore
 import httpx
 import respx
 
+from app import net_guard
+from app.plugins.rss import plugin as rss_plugin
 from app.plugins.rss.plugin import RSSPlugin
 from app.storage import db
 
@@ -230,6 +233,101 @@ async def test_get_detail_degrades_a_feed_that_is_not_valid_xml(tmp_db):
 
     assert detail["feed_groups"][0]["items"] == []
     assert detail["feed_groups"][0]["error"]
+
+
+@respx.mock
+async def test_get_summary_refuses_a_stored_feed_that_now_redirects_to_loopback(tmp_db):
+    # The feed passed the add-time check, but later starts redirecting to a
+    # blocked address: the periodic fetch must refuse it, not follow it.
+    respx.get("https://example.com/one.xml").mock(
+        return_value=httpx.Response(302, headers={"location": "http://127.0.0.1:8000/api/secret"})
+    )
+    loopback = respx.get(url__startswith="http://127.0.0.1").mock(return_value=httpx.Response(200, content=FEED_ONE))
+    feed = db.add_rss_feed("user-1", "https://example.com/one.xml", "Moved")
+    plugin = make_plugin(feed_ids=[feed["id"]])
+
+    summary = await plugin.get_summary()
+
+    assert not loopback.called
+    assert summary["feed_groups"][0]["items"] == []
+    assert summary["feed_groups"][0]["error"]
+
+
+@respx.mock
+async def test_get_summary_refuses_a_stored_feed_pointing_at_link_local(tmp_db):
+    # e.g. a row written before the add-time check existed.
+    metadata = respx.get(url__startswith="http://169.254.169.254").mock(
+        return_value=httpx.Response(200, content=FEED_ONE)
+    )
+    feed = db.add_rss_feed("user-1", "http://169.254.169.254/latest/meta-data/", "Meta")
+    plugin = make_plugin(feed_ids=[feed["id"]])
+
+    summary = await plugin.get_summary()
+
+    assert not metadata.called
+    assert summary["feed_groups"][0]["error"]
+
+
+@respx.mock
+async def test_get_summary_follows_a_redirect_to_an_allowed_feed(tmp_db):
+    respx.get("https://example.com/old.xml").mock(
+        return_value=httpx.Response(301, headers={"location": "https://example.com/one.xml"})
+    )
+    respx.get("https://example.com/one.xml").mock(return_value=httpx.Response(200, content=FEED_ONE))
+    feed = db.add_rss_feed("user-1", "https://example.com/old.xml", None)
+    plugin = make_plugin(feed_ids=[feed["id"]])
+
+    summary = await plugin.get_summary()
+
+    assert summary["feed_groups"][0]["items"][0]["title"] == "Older Item"
+
+
+@respx.mock
+async def test_get_summary_gives_up_after_too_many_redirects(tmp_db):
+    respx.get("https://example.com/loop.xml").mock(
+        return_value=httpx.Response(302, headers={"location": "https://example.com/loop.xml"})
+    )
+    feed = db.add_rss_feed("user-1", "https://example.com/loop.xml", "Loop")
+    plugin = make_plugin(feed_ids=[feed["id"]])
+
+    summary = await plugin.get_summary()
+
+    assert summary["feed_groups"][0]["error"]
+
+
+@respx.mock
+async def test_get_summary_refuses_a_feed_larger_than_the_cap(tmp_db, monkeypatch):
+    monkeypatch.setattr(rss_plugin, "MAX_FEED_BYTES", len(FEED_ONE) - 1)
+    respx.get("https://example.com/one.xml").mock(return_value=httpx.Response(200, content=FEED_ONE))
+    feed = db.add_rss_feed("user-1", "https://example.com/one.xml", "Big")
+    plugin = make_plugin(feed_ids=[feed["id"]])
+
+    summary = await plugin.get_summary()
+
+    assert summary["feed_groups"][0]["items"] == []
+    assert summary["feed_groups"][0]["error"]
+
+
+async def test_get_summary_refuses_a_feed_host_that_rebinds_to_loopback(tmp_db, monkeypatch):
+    # DNS rebinding: the up-front lookup says the host is fine, but by the
+    # time the socket opens it resolves to loopback. No respx here: the
+    # request has to reach the guarded transport to be refused there.
+    monkeypatch.setattr(net_guard, "is_blocked_address", lambda host: False)
+    monkeypatch.setattr(net_guard, "_resolve", lambda host, port: ["127.0.0.1"])
+    connected: list[str] = []
+
+    async def fake_connect(self, host, port, **kwargs):
+        connected.append(host)
+        raise httpcore.ConnectError("should not get here")
+
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
+    feed = db.add_rss_feed("user-1", "http://rebind.test/feed.xml", "Rebind")
+    plugin = make_plugin(feed_ids=[feed["id"]])
+
+    summary = await plugin.get_summary()
+
+    assert connected == []
+    assert summary["feed_groups"][0]["error"]
 
 
 async def test_get_summary_without_a_requesting_user_returns_no_groups(tmp_db):

@@ -141,26 +141,31 @@ def test_remove_feed_cannot_touch_another_users_feed(client, tmp_db):
     assert db.list_rss_feeds("user-2") == [feed]
 
 
-@pytest.mark.parametrize(
-    "host",
-    [
-        "127.0.0.1",
-        "169.254.169.254",
-        "::1",
-        "224.0.0.1",
-    ],
-)
-def test_is_blocked_address_blocks_loopback_link_local_and_multicast(host):
-    assert rss._is_blocked_address(host) is True
+@respx.mock
+def test_add_feed_rejects_a_feed_that_redirects_to_loopback(client, tmp_db):
+    respx.get("https://a.example/feed.xml").mock(
+        return_value=httpx.Response(302, headers={"location": "http://127.0.0.1/feed.xml"})
+    )
+    loopback = respx.get("http://127.0.0.1/feed.xml").mock(return_value=httpx.Response(200, content=VALID_FEED))
+
+    response = client.post("/api/rss/feeds", json={"url": "https://a.example/feed.xml"})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "That URL is not allowed as a feed source"
+    assert not loopback.called
+    assert db.list_rss_feeds("user-1") == []
 
 
-@pytest.mark.parametrize("host", ["192.168.1.5", "10.0.0.5", "172.16.0.5"])
-def test_is_blocked_address_leaves_private_lan_ranges_unblocked(host):
-    # Tilora already trusts LAN IPs for other integrations (Pi-hole,
-    # Jellyfin, HDHomeRun, etc), so RFC1918 ranges are deliberately not
-    # blocked for RSS feeds either - only cloud-metadata/loopback/
-    # link-local/multicast targets are.
-    assert rss._is_blocked_address(host) is False
+@respx.mock
+def test_add_feed_follows_a_redirect_to_an_allowed_feed(client, tmp_db):
+    respx.get("https://a.example/old.xml").mock(
+        return_value=httpx.Response(301, headers={"location": "https://a.example/feed.xml"})
+    )
+    respx.get("https://a.example/feed.xml").mock(return_value=httpx.Response(200, content=VALID_FEED))
+
+    response = client.post("/api/rss/feeds", json={"url": "https://a.example/old.xml"})
+
+    assert response.status_code == 200
 
 
 @pytest.mark.parametrize(
