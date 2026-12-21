@@ -83,7 +83,7 @@ def _parse(payload: dict[str, Any]) -> dict[str, Any] | None:
     duration_raw = fmt.get("duration") or (video_stream or {}).get("duration")
     try:
         duration_seconds = float(duration_raw) if duration_raw is not None else None
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         duration_seconds = None
 
     video = None
