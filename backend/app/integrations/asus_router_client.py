@@ -621,7 +621,7 @@ def _ssh_port(settings: dict[str, Any]) -> int:
     raw_port = settings.get("ssh_port")
     try:
         return 22 if raw_port in (None, "") else int(raw_port)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 22
 
 
@@ -996,7 +996,7 @@ def _parse_bridge_macs_and_ports(
             raw_port = parts[1].strip()
             try:
                 norm_port = str(int(raw_port, 0))
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 norm_port = raw_port
 
             is_w = parts[2].strip() == "1"
@@ -1024,7 +1024,7 @@ def _parse_bridge_macs_and_ports(
             if len(mac) == 17 and mac.count(":") == 5:
                 try:
                     norm_port = str(int(port_no, 0))
-                except (ValueError, TypeError):
+                except ValueError, TypeError:
                     norm_port = port_no
                 port_info = port_to_iface.get(
                     norm_port, port_to_iface.get(port_no, {"iface": "", "is_wireless": False, "is_wired": False})
@@ -1276,7 +1276,7 @@ def _parse_clients(
                         wireless_band = "5GHz-2"
                     elif is_wl_int == 4:
                         wireless_band = "6GHz"
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 pass
 
         # 2. Check wlan_assoc table
@@ -1324,7 +1324,7 @@ def _parse_clients(
                     connection_type = "wireless"
                     if not wireless_band and c_json.get("band"):
                         wireless_band = c_json["band"]
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 pass
 
         raw_tx = c_json.get("curTx") or c_json.get("txRate")
@@ -1333,7 +1333,7 @@ def _parse_clients(
                 tx_rate = float(raw_tx)
                 if tx_rate > 0:
                     connection_type = "wireless"
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 pass
 
         raw_rx = c_json.get("curRx") or c_json.get("rxRate")
@@ -1342,7 +1342,7 @@ def _parse_clients(
                 rx_rate = float(raw_rx)
                 if rx_rate > 0:
                     connection_type = "wireless"
-            except (ValueError, TypeError):
+            except ValueError, TypeError:
                 pass
 
         # 7. For actively online clients communicating on the local bridge br0:
@@ -1549,7 +1549,7 @@ async def _probe_tcp_port(ip: str, port: int, timeout: float = 0.6) -> bool:
         writer.close()
         await writer.wait_closed()
         return True
-    except (OSError, TimeoutError):
+    except OSError, TimeoutError:
         return False
 
 
