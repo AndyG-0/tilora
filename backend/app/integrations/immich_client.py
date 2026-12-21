@@ -167,7 +167,7 @@ async def iter_album_asset_chunks(
             return
         try:
             page = int(next_page)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return
 
 

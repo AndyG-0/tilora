@@ -566,7 +566,7 @@ async def report_playback_start(settings: dict[str, Any], widget_id: str, item_i
                     "CanSeek": True,
                 },
             )
-    except (JellyfinError, httpx.HTTPError):
+    except JellyfinError, httpx.HTTPError:
         pass
 
 
@@ -598,7 +598,7 @@ async def report_playback_progress(
                     "IsPaused": is_paused,
                 },
             )
-    except (JellyfinError, httpx.HTTPError):
+    except JellyfinError, httpx.HTTPError:
         pass
 
 
@@ -626,5 +626,5 @@ async def stop_playback_session(
                     "PositionTicks": round(position_seconds * _TICKS_PER_SECOND),
                 },
             )
-    except (JellyfinError, httpx.HTTPError):
+    except JellyfinError, httpx.HTTPError:
         pass

@@ -73,7 +73,7 @@ async def _fetch(kind: str, plugin: Plugin, user: dict[str, Any] | None) -> Any:
 def _truncate(data: Any) -> Any:
     try:
         text = json.dumps(data, default=str)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         text = str(data)
     if len(text) <= MAX_TILE_DATA_CHARS:
         return data
