@@ -16,6 +16,7 @@ disables them by default.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urljoin, urlsplit
@@ -47,6 +48,11 @@ class JellyfinError(Exception):
     def __init__(self, message: str, code: str = "upstream_error") -> None:
         super().__init__(message)
         self.code = code
+
+
+class InvalidHlsResourcePath(ValueError):
+    """Raised when an `hls-resource` path isn't one `rewrite_hls_playlist`
+    could have produced for that item (see `parse_hls_resource_path`)."""
 
 
 @dataclass
@@ -489,20 +495,60 @@ async def open_hls_playlist(
     return response.text
 
 
+_HLS_ITEM_ID_RE = re.compile(r"[A-Za-z0-9-]{1,64}")
+# One path segment: safe characters only and never starting with a dot, so
+# `.`/`..` traversal segments and percent-encoded tricks can't match.
+_HLS_SEGMENT = r"[A-Za-z0-9_-][A-Za-z0-9_.-]*"
+_HLS_EXTENSIONS = ("m3u8", "ts", "mp4", "m4s", "aac", "vtt")
+_HLS_RAW_RE = re.compile(r"[\x21-\x7e]+")  # printable ASCII, no whitespace/control chars
+
+
+def _hls_path_re(item_id: str) -> re.Pattern[str]:
+    extensions = "|".join(_HLS_EXTENSIONS)
+    return re.compile(rf"/Videos/{re.escape(item_id)}/(?:{_HLS_SEGMENT}/)*{_HLS_SEGMENT}\.(?:{extensions})")
+
+
+def parse_hls_resource_path(item_id: str, raw: str) -> tuple[str, str]:
+    """Validate a client-supplied `hls-resource` path and split it into
+    `(path, query)`.
+
+    The browser hands back whatever `rewrite_hls_playlist` put in a playlist,
+    but nothing stops a caller from sending its own value, and the proxy adds
+    the widget's stored Jellyfin credentials. So only accept what a rewrite
+    can produce: an origin-relative path under `/Videos/{item_id}/` ending in
+    an HLS media extension, with no scheme, host, traversal or encoded
+    characters. Raises `InvalidHlsResourcePath` otherwise.
+    """
+    if not _HLS_ITEM_ID_RE.fullmatch(item_id):
+        raise InvalidHlsResourcePath("Invalid item id")
+    if not _HLS_RAW_RE.fullmatch(raw) or not raw.startswith("/") or raw.startswith("//") or "\\" in raw or "#" in raw:
+        raise InvalidHlsResourcePath("Invalid HLS resource path")
+    split = urlsplit(raw)
+    if split.scheme or split.netloc or not _hls_path_re(item_id).fullmatch(split.path):
+        raise InvalidHlsResourcePath("Invalid HLS resource path")
+    return split.path, split.query
+
+
 async def open_hls_resource(
-    settings: dict[str, Any], widget_id: str, path: str, query: str
+    settings: dict[str, Any], widget_id: str, item_id: str, path: str, query: str
 ) -> tuple[httpx.AsyncClient, httpx.Response]:
     """Generic streamed passthrough for a segment or nested variant playlist
-    referenced by an HLS playlist. `path`/`query` come from
-    `rewrite_hls_playlist`'s own rewriting of what Jellyfin's playlist
-    referenced — never taken raw from the client — so this stays a closed
-    proxy rather than an open one.
+    referenced by an HLS playlist.
+
+    `path`/`query` originate from `rewrite_hls_playlist`, but they round-trip
+    through the browser, so they're re-checked here with
+    `parse_hls_resource_path` and the upstream URL is built from the
+    configured base URL's own scheme/host/port rather than by string
+    concatenation — keeping this a closed proxy, not an open one.
     """
+    path, query = parse_hls_resource_path(item_id, path + (f"?{query}" if query else ""))
     conn = await resolve_connection(settings, widget_id)
+    base = httpx.URL(conn.base_url)
+    url = base.copy_with(path=path)
+    if (url.scheme, url.host, url.port) != (base.scheme, base.host, base.port):
+        raise InvalidHlsResourcePath("HLS resource must be on the configured Jellyfin server")
     client = httpx.AsyncClient(timeout=httpx.Timeout(connect=10, read=_STREAM_READ_TIMEOUT_SECONDS, write=10, pool=10))
-    request = client.build_request(
-        "GET", f"{conn.base_url}{path}", headers=conn.headers, params=httpx.QueryParams(query)
-    )
+    request = client.build_request("GET", url, headers=conn.headers, params=httpx.QueryParams(query))
     response = await client.send(request, stream=True)
     return client, response
 
