@@ -75,10 +75,6 @@ def is_supported_league(league: str) -> bool:
     return league in LEAGUE_PATHS
 
 
-def supported_leagues() -> list[str]:
-    return list(LEAGUE_PATHS)
-
-
 def team_page_url(league: str, abbreviation: str) -> str | None:
     """Build a link to a team's page on espn.com, or `None` if unsupported."""
     website_league = ESPN_WEBSITE_LEAGUE_PATHS.get(league)
