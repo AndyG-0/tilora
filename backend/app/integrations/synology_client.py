@@ -290,10 +290,6 @@ async def get_storage_overview(settings: dict[str, Any], widget_id: str) -> dict
     }
 
 
-async def get_storage(settings: dict[str, Any], widget_id: str) -> list[dict[str, Any]]:
-    return (await get_storage_overview(settings, widget_id))["volumes"]
-
-
 async def get_utilization(settings: dict[str, Any], widget_id: str) -> dict[str, Any]:
     """Live CPU %, memory % and total network rates (bytes/s)."""
     data = await _request("SYNO.Core.System.Utilization", "get", version=1, settings=settings, widget_id=widget_id)
