@@ -14,6 +14,14 @@ function mockClientWidth(width: number) {
 	return vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
 }
 
+// jsdom's CSSOM rounds serialized time values to 6 significant digits
+// (e.g. '3.33333s'), so compare the parsed seconds numerically.
+function durationSeconds(el: HTMLElement): number {
+	const value = el.style.animationDuration;
+	expect(value).toMatch(/^[\d.]+s$/);
+	return parseFloat(value);
+}
+
 describe('Marquee', () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -25,7 +33,7 @@ describe('Marquee', () => {
 		const { container } = render(Marquee, { props: { lines: [line('Short')] } });
 
 		const track = container.querySelector('.track') as HTMLElement;
-		expect(track.style.animationDuration).toBe(`${450 / PX_PER_SECOND}s`);
+		expect(durationSeconds(track)).toBeCloseTo(450 / PX_PER_SECOND, 4);
 	});
 
 	it('produces a longer duration for wider (longer) content at the same px/sec rate', () => {
@@ -36,7 +44,7 @@ describe('Marquee', () => {
 		});
 
 		const track = container.querySelector('.track') as HTMLElement;
-		expect(track.style.animationDuration).toBe(`${1800 / PX_PER_SECOND}s`);
+		expect(durationSeconds(track)).toBeCloseTo(1800 / PX_PER_SECOND, 4);
 	});
 
 	it('scales the crawl rate by the speed multiplier', () => {
@@ -45,7 +53,7 @@ describe('Marquee', () => {
 		const { container } = render(Marquee, { props: { lines: [line('Fast')], speed: 2 } });
 
 		const track = container.querySelector('.track') as HTMLElement;
-		expect(track.style.animationDuration).toBe(`${540 / (PX_PER_SECOND * 2)}s`);
+		expect(durationSeconds(track)).toBeCloseTo(540 / (PX_PER_SECOND * 2), 4);
 	});
 
 	it('renders two copies of the joined lines for a seamless loop', () => {
