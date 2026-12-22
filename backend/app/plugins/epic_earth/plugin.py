@@ -47,7 +47,7 @@ class EpicEarthPlugin(Plugin):
     def cycle_seconds(self) -> int:
         try:
             value = int(self._settings().get("cycle_seconds", _DEFAULT_CYCLE_SECONDS))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             value = _DEFAULT_CYCLE_SECONDS
         return max(_MIN_CYCLE_SECONDS, min(value, _MAX_CYCLE_SECONDS))
 

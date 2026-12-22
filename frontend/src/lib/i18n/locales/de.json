@@ -100,6 +100,7 @@
 			"font_family_serif": "Serifenschrift",
 			"font_family_hint": "Gilt für alle obigen Textanimationsstile. „Standard“ behält den eigenen Look jedes Stils bei (z. B. behält LED-Punktmatrix ihre Retro-Schrift).",
 			"font_scale_label": "Schriftgröße",
+			"marquee_speed_label": "Scrollgeschwindigkeit",
 			"reading_pause_label": "Lesepause (Sekunden)",
 			"reading_pause_hint": "Wie lange jeder vollständig angezeigte Textbildschirm stillsteht, bevor es weitergeht.",
 			"led_color_label": "Farbe der LED-Punktmatrix",
@@ -166,6 +167,7 @@
 		"update": {
 			"heading": "Software-Update",
 			"running_version": "Version {version} wird ausgeführt.",
+			"running_version_edge": "Version {version} wird ausgeführt (Edge-Build {commit}).",
 			"available": "Update verfügbar: v{version}",
 			"view_release": "Release ansehen",
 			"check_now": "Check for updates",
@@ -1368,6 +1370,7 @@
 		},
 		"radar": {
 			"moon": "Mond",
+			"size_key": "Größe",
 			"label": "{count} Asteroiden nach Entfernung von der Erde",
 			"caption": "Entfernung maßstabsgetreu (log) · Richtung nicht dargestellt"
 		},
@@ -1401,6 +1404,8 @@
 		"detail": {
 			"play": "Abspielen",
 			"pause": "Pause",
+			"previous": "Vorheriges Bild",
+			"next": "Nächstes Bild",
 			"scrub": "Bild wählen",
 			"about": "Aufgenommen von NASAs EPIC-Kamera auf der Raumsonde DSCOVR, etwa 1,5 Millionen km von der Erde entfernt.",
 			"full_image": "Vollbild öffnen"

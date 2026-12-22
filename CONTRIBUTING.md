@@ -307,7 +307,94 @@ verification done (e.g. "enabled the widget in `dashboard.yaml` and checked
 the tile/detail view") alongside the automated test results, since plugin
 UI rendering isn't covered by the backend suite.
 
+## Preview copies
+
+Each PR can be started as a throwaway preview copy on the maintainer's
+homelab server by [claude-queue](https://github.com/AndyG-0/claude-queue)'s
+runner, which links it from the PR. The contract lives in `.preview/`:
+
+- `.preview/preview.toml`: which service the PR links to (`entry`), the
+  exposed ports and health paths, the `seed` command and the `login` line
+  shown on the PR.
+- `.preview/compose.yaml`: the same images as `docker-compose.yml`, minus
+  everything a throwaway copy must not have: no published ports, no host
+  paths or `backend/.env`, no container socket, no `/dev/dri`, no API keys.
+  The runner sets only `PREVIEW_ID`, `PREVIEW_PROFILE` and
+  `PREVIEW_URL_<SERVICE>`.
+
+A preview runs the `demo` profile: fake data and no secrets. It uses
+`backend/app/preview/dashboard.yaml` (only widgets that need no account,
+key or LAN device), and `backend/app/preview/seed.py` adds a fake household
+once the stack is healthy: "Alex (demo)" (admin, PIN 1234) and "Sam (demo)"
+(member, no PIN), with a To-Do list, a shopping list and an alert. The seed
+refuses to run without `PREVIEW_PROFILE` and does nothing once any profile
+exists, so it never overwrites what a reviewer changed. Each preview gets
+its own cookie names (`COOKIE_NAME_PREFIX=tilora_${PREVIEW_ID}`), so logging
+in to one preview doesn't log you out of another on the same host.
+
+When `docker-compose.yml` changes its services, env vars or health checks,
+update `.preview/compose.yaml` to match, then check it with claude-queue's
+`scripts/preview-lint.py <path to this repo>`. `backend/tests/test_preview.py`
+covers the seed, the preview dashboard and the contract files.
+
+### Preview smoke tests
+
+`.preview/e2e/` is a small Playwright suite that the runner runs against
+every deploy of a demo preview, after the seed, and reports on the PR as the
+`claude-queue/preview-e2e` check. It runs in the `e2e` compose service,
+which `up` never starts, and reaches the app at `BASE_URL` the way a browser
+does. It logs in as the demo profiles and covers the main paths: the
+login screen, PIN login, the to-do and shopping lists, per-person lists, and
+no errors in the console on the main pages.
+
+A preview keeps its data across commits, and reviewers use it too. So each
+test creates what it needs under a unique name, never counts rows or
+assumes a clean database, and removes what it added. The browser devices it
+registers are named "E2E browser ..." and forgotten afterwards.
+`@playwright/test` is pinned to an exact version that must match the
+`mcr.microsoft.com/playwright:v<version>-noble` tag in
+`.preview/e2e/Dockerfile` (a backend test checks this).
+
+To run it against a local preview copy:
+
+```bash
+# 1. Start a preview copy. compose.yaml publishes no ports (the runner does),
+#    so add a small override that publishes them, e.g. preview.ports.yaml
+#    outside the repo:
+#      services:
+#        backend:  { ports: ["18000:8000"] }
+#        frontend: { ports: ["13000:3000"] }
+export PREVIEW_ID=local PREVIEW_PROFILE=demo \
+  PREVIEW_URL_FRONTEND=http://127.0.0.1:13000 PREVIEW_URL_BACKEND=http://127.0.0.1:18000
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml up -d --build --wait
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml \
+  exec backend uv run --no-sync python -m app.preview.seed
+
+# 2. Run the suite from your machine...
+cd .preview/e2e && npm ci && npx playwright install chromium
+BASE_URL=http://127.0.0.1:13000 npx playwright test
+
+# ...or in its own container, as the runner does. 127.0.0.1 inside that
+# container is the container itself, so use an address both your browser and
+# containers reach (e.g. your LAN IP) for both PREVIEW_URL_* values.
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml \
+  --profile e2e run --rm --no-deps e2e npx playwright test
+
+# 3. Tear down (-v deletes the preview's data).
+docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml down -v
+```
+
 ## Releasing
+
+There are two release channels (see README's "Release channels"):
+
+- **edge** — automatic. Every push to `main` that passes CI is built and
+  pushed to GHCR as `:edge` and `:sha-<short>` by
+  `.github/workflows/publish-edge.yml`; native installs on the edge channel
+  pick it up on their next update. Nothing to do beyond merging.
+- **stable** — deliberate. Cut a release with `scripts/release.sh` (below);
+  the tag publishes `:X.Y.Z`, `:X.Y`, `:latest`, and `:stable`, and native
+  stable installs move to it on their next update.
 
 Tilora uses plain semantic versioning (`X.Y.Z` in `VERSION`,
 `backend/pyproject.toml`, `frontend/package.json`, and `cli/pyproject.toml`;
@@ -326,7 +413,7 @@ and `cli/pyproject.toml` (regenerating `backend/uv.lock`,
 `frontend/package-lock.json`, and `cli/uv.lock` in the process), then
 commits and tags the release locally — it never pushes on its own (pass
 `--push` to do both in one step). Pushing the tag triggers
-`.github/workflows/publish-images.yml` (GHCR images) and
+`.github/workflows/publish-images.yml` (stable GHCR images) and
 `.github/workflows/release.yml` (the GitHub Release, with notes
 auto-generated from merged PRs/commits since the last tag). The CLI isn't
 published as its own artifact — it ships as source, installed by

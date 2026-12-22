@@ -10,6 +10,19 @@
 	const asteroids = $derived(data?.asteroids ?? []);
 	const weather = $derived(data?.space_weather ?? null);
 
+	// Tapping a radar dot or a row picks that asteroid in both places. A pick
+	// that isn't in the top LIST_COUNT rows is added below them so it still shows.
+	let selectedId = $state<string | null>(null);
+	const listed = $derived.by(() => {
+		const top = asteroids.slice(0, LIST_COUNT);
+		const picked = asteroids.find((a) => a.id === selectedId);
+		return picked && !top.includes(picked) ? [...top, picked] : top;
+	});
+
+	function toggle(id: string) {
+		selectedId = selectedId === id ? null : id;
+	}
+
 	function when(iso: string | null): string {
 		if (!iso) return '';
 		return new Date(iso).toLocaleString($locale ?? undefined, { weekday: 'short', hour: 'numeric' });
@@ -32,7 +45,7 @@
 	<div class="main">
 		{#if asteroids.length}
 			<div class="radar">
-				<AsteroidRadar {asteroids} interactive={false} />
+				<AsteroidRadar {asteroids} bind:selectedId />
 			</div>
 		{/if}
 		<div class="list">
@@ -43,8 +56,22 @@
 						values: { count: data.asteroid_count ?? asteroids.length },
 					})}
 				</div>
-				{#each asteroids.slice(0, LIST_COUNT) as asteroid (asteroid.id)}
-					<div class="rock">
+				{#each listed as asteroid (asteroid.id)}
+					<div
+						class="rock"
+						class:selected={asteroid.id === selectedId}
+						role="button"
+						tabindex="0"
+						aria-pressed={asteroid.id === selectedId}
+						data-screensaver-control
+						onclick={() => toggle(asteroid.id)}
+						onkeydown={(e) => {
+							if (e.key === 'Enter' || e.key === ' ') {
+								e.preventDefault();
+								toggle(asteroid.id);
+							}
+						}}
+					>
 						<span
 							class="marker"
 							class:hazardous={asteroid.hazardous}
@@ -143,6 +170,23 @@
 		align-items: center;
 		gap: 0.8rem;
 		font-size: 1.5rem;
+		/* Negative margin keeps text aligned with the heading while the
+		   highlight gets some room around it. */
+		margin: 0 -0.75rem;
+		padding: 0.25rem 0.75rem;
+		border-radius: 0.6rem;
+		cursor: pointer;
+		transition: background 0.15s ease;
+	}
+
+	.rock.selected {
+		background: rgba(91, 141, 250, 0.22);
+		box-shadow: inset 4px 0 0 #5b8dfa;
+	}
+
+	.rock:focus-visible {
+		outline: 2px solid #5b8dfa;
+		outline-offset: 2px;
 	}
 
 	.marker {

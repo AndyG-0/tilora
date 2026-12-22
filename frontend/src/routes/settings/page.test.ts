@@ -130,6 +130,8 @@ describe('settings +page.svelte — voice sections', () => {
 		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -353,6 +355,8 @@ describe('settings +page.svelte — language section', () => {
 		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -397,6 +401,8 @@ describe('settings +page.svelte — location section', () => {
 		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -490,6 +496,8 @@ describe('settings +page.svelte — screensaver test button', () => {
 		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -604,6 +612,8 @@ describe('settings +page.svelte — microphone guidance on insecure origins', ()
 		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -775,6 +785,8 @@ describe('settings +page.svelte — devices section', () => {
 		settings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -899,6 +911,8 @@ describe('settings +page.svelte — iCloud Photos section', () => {
 		settings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -956,6 +970,8 @@ describe('settings +page.svelte — Software update section', () => {
 		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -985,6 +1001,28 @@ describe('settings +page.svelte — Software update section', () => {
 		expect(btn).toHaveClass('secondary');
 	});
 
+	it('shows the plain running version on the stable channel', async () => {
+		render(Page);
+
+		expect(await screen.findByText('Running version 0.1.0.')).toBeInTheDocument();
+	});
+
+	it('labels edge builds with their commit', async () => {
+		version.mockResolvedValue({
+			current_version: '0.1.0',
+			channel: 'edge',
+			commit: 'abc1234',
+			latest_version: null,
+			update_available: false,
+			release_url: null,
+			install_method: '',
+			update_running: false,
+		});
+		render(Page);
+
+		expect(await screen.findByText('Running version 0.1.0 (edge build abc1234).')).toBeInTheDocument();
+	});
+
 	it('re-fetches version info when Check for updates is clicked', async () => {
 		render(Page);
 
@@ -998,6 +1036,8 @@ describe('settings +page.svelte — Software update section', () => {
 	it('does not show Update now button when install_method is not native', async () => {
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: '0.2.0',
 			update_available: true,
 			release_url: 'https://example.com',
@@ -1014,6 +1054,8 @@ describe('settings +page.svelte — Software update section', () => {
 	it('shows Update now button for admin on native install with update available', async () => {
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: '0.2.0',
 			update_available: true,
 			release_url: 'https://example.com',
@@ -1033,6 +1075,8 @@ describe('settings +page.svelte — Software update section', () => {
 	it('does not show Update now button for non-admin on native install', async () => {
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: '0.2.0',
 			update_available: true,
 			release_url: 'https://example.com',
@@ -1055,6 +1099,8 @@ describe('settings +page.svelte — TMDB and Discord sections', () => {
 		updateSettings.mockResolvedValue({ ...BASE_SETTINGS });
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,
@@ -1134,6 +1180,8 @@ describe('settings +page.svelte — responsive layout', () => {
 		listDevices.mockResolvedValue([]);
 		version.mockResolvedValue({
 			current_version: '0.1.0',
+			channel: 'stable',
+			commit: '',
 			latest_version: null,
 			update_available: false,
 			release_url: null,

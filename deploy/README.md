@@ -9,7 +9,7 @@ from the box itself:
 ```
 tilora status                  # service status, health check, installed version
 tilora start / stop / restart  # sudo systemctl under the hood; restart waits for health
-tilora update [--ref REF]      # fetch, rebuild, restart — the preferred way to update
+tilora update [--channel stable|edge] [--ref BRANCH]  # update, rebuild, restart — the preferred way to update
 tilora logs [-f] [-n N] [--backend|--frontend]
 tilora config get/set KEY [VALUE] [--file backend-env|frontend-env|dashboard]
 tilora doctor                  # PASS/WARN/FAIL checks: services, health, disk, tools, hwaccel, git sync, kiosk policy
@@ -30,6 +30,14 @@ the scripts below directly.
 ## Updating
 
 ### Native (systemd) installation
+
+Native installs follow a release channel, saved as `TILORA_CHANNEL` in
+`backend/.env`: **stable** (default) moves to the newest `vX.Y.Z` release
+tag; **edge** fast-forwards `main`. Switch with `tilora update --channel
+edge` (or `stable`), or rerun `install.sh --channel ...`. Moving from edge
+back to stable keeps the current commit until the next release catches up,
+rather than rolling back past database migrations. `TILORA_REPOSITORY_REF`
+(or `tilora update --ref`) follows an arbitrary branch instead, for testing.
 
 Preferred: `tilora update` (see above) — same effect as the script below,
 usable without a full local checkout since it's already on `PATH`.
@@ -107,7 +115,7 @@ curl -fsSL https://raw.githubusercontent.com/AndyG-0/tilora/main/deploy/install.
 ```
 
 The installer requests `sudo`, installs apt-based dependencies, checks out
-`main` to `~/tilora`, builds both backend and frontend services, and enables
+the newest stable release (or `main` with `--channel edge`) to `~/tilora`, builds both backend and frontend services, and enables
 them at boot via systemd.
 
 On first run, the installer interactively prompts for:

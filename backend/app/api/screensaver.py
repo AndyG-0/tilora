@@ -4,7 +4,7 @@ import asyncio
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.auth import get_current_device, get_current_user
 from app.storage.db import get_screensaver_settings, save_screensaver_settings
@@ -23,6 +23,7 @@ class UpdateScreensaverSettingsRequest(BaseModel):
     flipboard_pattern: Literal["top_to_bottom", "random"] | None = None
     screensaver_font_family: Literal["default", "sans", "mono", "serif"] | None = None
     screensaver_font_scale: float | None = None
+    marquee_speed: float | None = Field(default=None, ge=0.25, le=4.0)
 
 
 @router.get("/settings")

@@ -148,6 +148,7 @@ describe('+layout.svelte', () => {
 			flipboard_pattern: 'random',
 			screensaver_font_family: 'default',
 			screensaver_font_scale: 1,
+			marquee_speed: 1,
 		});
 
 		render(Layout, { props: { children: emptyChildren() } });

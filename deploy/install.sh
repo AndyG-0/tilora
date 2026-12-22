@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Installs or upgrades Tilora from the public main branch on apt-based Linux.
+# Installs or upgrades Tilora on apt-based Linux.  Follows the stable release
+# channel (newest vX.Y.Z tag) by default; --channel edge follows main.
 set -euo pipefail
 IFS=$'\n\t'
 
 readonly REPOSITORY_URL="${TILORA_REPOSITORY_URL:-https://github.com/AndyG-0/tilora.git}"
-readonly REPOSITORY_REF="${TILORA_REPOSITORY_REF:-main}"
+# Explicit branch override (for testing); when set it wins over the channel.
+readonly REPOSITORY_REF_OVERRIDE="${TILORA_REPOSITORY_REF:-}"
+readonly REPOSITORY_REF="${REPOSITORY_REF_OVERRIDE:-main}"
+CHANNEL="${TILORA_CHANNEL:-}"
 OS_RELEASE_FILE="${TILORA_OS_RELEASE_FILE:-/etc/os-release}"
 readonly NODE_SETUP_URL="https://deb.nodesource.com/setup_24.x"
 SYSTEMD_DIR="${TILORA_SYSTEMD_DIR:-/etc/systemd/system}"
@@ -65,6 +69,16 @@ parse_args() {
         INSTALL_STARTER_TILES=false
         shift
         ;;
+      --channel)
+        shift
+        [[ $# -gt 0 ]] || fail "Missing argument for --channel"
+        CHANNEL="$1"
+        shift
+        ;;
+      --channel=*)
+        CHANNEL="${1#*=}"
+        shift
+        ;;
       --api-url|--backend-url)
         local api_url_flag="$1"
         shift
@@ -102,6 +116,7 @@ parse_args() {
         printf '  --starter-tiles   Install zero-config starter dashboard tiles (weather, flights, to-do list, etc.) (default)\n'
         printf '  --no-starter-tiles Start with an empty dashboard\n'
         printf '  --empty-dashboard Alias for --no-starter-tiles\n'
+        printf '  --channel NAME    Release channel: stable (newest release tag, default) or edge (main branch)\n'
         printf '  --api-url URL     Set PUBLIC_API_BASE_URL for frontend (default: http://localhost:8000 for kiosk, http://<lan-ip>:8000 for server-only)\n'
         printf '  --uninstall       Uninstall Tilora services and cleanup files (delegates to uninstall.sh)\n'
         printf '  -h, --help        Show this help message\n\n'
@@ -110,6 +125,7 @@ parse_args() {
         printf '  TILORA_STARTER_TILES Set to 1/true for starter tiles, 0/false for empty dashboard\n'
         printf '  TILORA_INSTALL_DIR Custom install destination (default: ~/tilora)\n'
         printf '  TILORA_PUBLIC_API_BASE_URL Custom frontend backend API URL\n'
+        printf '  TILORA_CHANNEL    Same as --channel; remembered in backend/.env for later updates\n'
         exit 0
         ;;
       *)
@@ -260,18 +276,64 @@ install_uv() {
   require_command uv
 }
 
+# Picks the channel: --channel/TILORA_CHANNEL, else what a previous install
+# saved in backend/.env, else stable.
+resolve_channel() {
+  if [[ -z "$CHANNEL" ]]; then
+    CHANNEL="$(get_env_value "$BACKEND_DIR/.env" TILORA_CHANNEL)"
+  fi
+  CHANNEL="${CHANNEL:-stable}"
+  case "$CHANNEL" in
+    stable|edge) ;;
+    *) fail "Invalid channel '$CHANNEL'. Use 'stable' or 'edge'." ;;
+  esac
+}
+
+follow_branch() {
+  local branch="$1"
+  git -C "$INSTALL_DIR" fetch --quiet origin "$branch"
+  git -C "$INSTALL_DIR" checkout "$branch"
+  git -C "$INSTALL_DIR" merge --ff-only "origin/$branch"
+}
+
+# Detaches at the newest vX.Y.Z tag — unless HEAD isn't an ancestor of it,
+# i.e. the install was following main and is already ahead of the last
+# release.  Moving back would run older code against a database newer
+# migrations have touched, so it stays put until a release catches up.
+# A fresh clone (first argument "fresh") always moves to the tag.  Same
+# logic as _sync_checkout in backend/app/update_check.py and
+# sync_repository in deploy/update.sh — keep them in step.
+follow_latest_release() {
+  local fresh="${1:-}" tag
+  git -C "$INSTALL_DIR" fetch --quiet --tags --force origin
+  tag="$(git -C "$INSTALL_DIR" tag --list 'v*.*.*' --sort=-v:refname | head -n 1)"
+  [[ -n "$tag" ]] || fail "No vX.Y.Z release tags found. Use --channel edge to install from main."
+  if [[ "$fresh" == fresh ]] || git -C "$INSTALL_DIR" merge-base --is-ancestor HEAD "$tag"; then
+    info "Using stable release $tag"
+    git -C "$INSTALL_DIR" checkout --quiet --detach "$tag"
+  else
+    info "Current checkout is newer than $tag; staying on it until the next stable release"
+  fi
+}
+
 sync_repository() {
   info "Fetching Tilora"
   if [[ -e "$INSTALL_DIR" && ! -d "$INSTALL_DIR/.git" ]]; then
     fail "$INSTALL_DIR already exists but is not a Tilora Git checkout. Move it aside or set TILORA_INSTALL_DIR."
   fi
 
-  if [[ -d "$INSTALL_DIR/.git" ]]; then
-    git -C "$INSTALL_DIR" fetch --quiet origin "$REPOSITORY_REF"
-    git -C "$INSTALL_DIR" checkout "$REPOSITORY_REF"
-    git -C "$INSTALL_DIR" merge --ff-only "origin/$REPOSITORY_REF"
+  local fresh=""
+  if [[ ! -d "$INSTALL_DIR/.git" ]]; then
+    git clone "$REPOSITORY_URL" "$INSTALL_DIR"
+    fresh=fresh
+  fi
+
+  if [[ -n "$REPOSITORY_REF_OVERRIDE" ]]; then
+    follow_branch "$REPOSITORY_REF_OVERRIDE"
+  elif [[ "$CHANNEL" == edge ]]; then
+    follow_branch main
   else
-    git clone --branch "$REPOSITORY_REF" --single-branch "$REPOSITORY_URL" "$INSTALL_DIR"
+    follow_latest_release "$fresh"
   fi
 }
 
@@ -490,6 +552,7 @@ prepare_configuration() {
   fi
   chmod 600 "$BACKEND_DIR/.env"
   set_env_value "$BACKEND_DIR/.env" TILORA_INSTALL_METHOD native
+  set_env_value "$BACKEND_DIR/.env" TILORA_CHANNEL "$CHANNEL"
 
   # Ensure PUBLIC_API_BASE_URL has a working value on upgrade or non-interactive installs
   local current_api_url
@@ -583,7 +646,8 @@ print_completion() {
   else
     printf 'Kiosk mode:      Disabled (server-only). Connect to the dashboard from any browser on your network.\n'
   fi
-  printf 'Rerun this installer later to fast-forward, rebuild, and restart Tilora.\n'
+  printf 'Release channel: %s (rerun with --channel stable|edge to switch)\n' "$CHANNEL"
+  printf 'Rerun this installer later to update, rebuild, and restart Tilora.\n'
 }
 
 install_sudoers_restart() {
@@ -614,6 +678,7 @@ main() {
   validate_platform
   install_system_dependencies
   install_uv
+  resolve_channel
   sync_repository
   local first_install
   first_install="$(prepare_configuration)"
