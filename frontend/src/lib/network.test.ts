@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	detectBrowser,
-	getInsecureOriginInfo,
-	isChromeBrowser,
-	isNativeSpeechReliable,
-	isPrivateIpHostname,
-} from './network';
+import { detectBrowser, getInsecureOriginInfo, isNativeSpeechReliable, isPrivateIpHostname } from './network';
 
 describe('network', () => {
 	afterEach(() => {
@@ -112,29 +106,29 @@ describe('network', () => {
 		});
 	});
 
-	describe('isChromeBrowser', () => {
-		it('is true for a Chrome user agent', () => {
+	describe('detectBrowser without an explicit user agent', () => {
+		it('reads Chrome from navigator.userAgent', () => {
 			vi.stubGlobal('navigator', {
 				userAgent:
 					'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
 			});
-			expect(isChromeBrowser()).toBe(true);
+			expect(detectBrowser()).toBe('chrome');
 		});
 
-		it('is false for Edge, which also contains "Chrome" in its UA', () => {
+		it('reads Edge, not Chrome, from navigator.userAgent', () => {
 			vi.stubGlobal('navigator', {
 				userAgent:
 					'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0',
 			});
-			expect(isChromeBrowser()).toBe(false);
+			expect(detectBrowser()).toBe('edge');
 		});
 
-		it('is false for Safari user agent', () => {
+		it('reads Safari from navigator.userAgent', () => {
 			vi.stubGlobal('navigator', {
 				userAgent:
 					'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15) AppleWebKit/605.1.15 (KHTML, like Gecko) Safari/605.1.15',
 			});
-			expect(isChromeBrowser()).toBe(false);
+			expect(detectBrowser()).toBe('safari');
 		});
 	});
 

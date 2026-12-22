@@ -21,10 +21,6 @@ export const SCREENSAVER_WORDY_TYPES = ['rss', 'sports', 'ai', 'discord', 'messa
 
 export const SCREENSAVER_ALLOWED_TYPES: string[] = [...SCREENSAVER_VISUAL_TYPES, ...SCREENSAVER_WORDY_TYPES];
 
-export function isScreensaverVisualType(type: string): boolean {
-	return (SCREENSAVER_VISUAL_TYPES as readonly string[]).includes(type);
-}
-
 export function isScreensaverWordyType(type: string): boolean {
 	return (SCREENSAVER_WORDY_TYPES as readonly string[]).includes(type);
 }
