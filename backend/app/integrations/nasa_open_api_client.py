@@ -115,7 +115,7 @@ async def _get_json(service: str, url: str, params: dict[str, Any], *, keyed: bo
 def _float(value: Any) -> float | None:
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -221,7 +221,7 @@ def parse_epic(collection: str, body: Any) -> dict[str, Any]:
         try:
             taken_at = datetime.strptime(entry["date"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
             image = str(entry["image"])
-        except (KeyError, TypeError, ValueError):
+        except KeyError, TypeError, ValueError:
             continue
         centroid = entry.get("centroid_coordinates") or {}
         frames.append(
