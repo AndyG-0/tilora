@@ -161,20 +161,20 @@ async def test_request_does_not_retry_on_permission_denied():
 
 
 @respx.mock
-async def test_get_storage_sends_load_info_method():
+async def test_get_storage_overview_sends_load_info_method():
     respx.get("http://syno.local:5000/webapi/auth.cgi").mock(return_value=httpx.Response(200, json=AUTH_OK))
     route = respx.get("http://syno.local:5000/webapi/entry.cgi").mock(
         return_value=httpx.Response(200, json={"success": True, "data": {"volumes": []}})
     )
 
-    await synology_client.get_storage(SETTINGS, "s14")
+    await synology_client.get_storage_overview(SETTINGS, "s14")
 
     params = dict(httpx.QueryParams(route.calls.last.request.url.query))
     assert params["method"] == "load_info"
 
 
 @respx.mock
-async def test_get_storage_maps_volume_fields():
+async def test_get_storage_overview_maps_volume_fields():
     respx.get("http://syno.local:5000/webapi/auth.cgi").mock(return_value=httpx.Response(200, json=AUTH_OK))
     respx.get("http://syno.local:5000/webapi/entry.cgi").mock(
         return_value=httpx.Response(
@@ -195,7 +195,7 @@ async def test_get_storage_maps_volume_fields():
         )
     )
 
-    volumes = await synology_client.get_storage(SETTINGS, "s9")
+    volumes = (await synology_client.get_storage_overview(SETTINGS, "s9"))["volumes"]
 
     assert volumes == [
         {
@@ -209,7 +209,7 @@ async def test_get_storage_maps_volume_fields():
 
 
 @respx.mock
-async def test_get_storage_falls_back_to_id_when_no_desc():
+async def test_get_storage_overview_falls_back_to_id_when_no_desc():
     respx.get("http://syno.local:5000/webapi/auth.cgi").mock(return_value=httpx.Response(200, json=AUTH_OK))
     respx.get("http://syno.local:5000/webapi/entry.cgi").mock(
         return_value=httpx.Response(
@@ -221,7 +221,7 @@ async def test_get_storage_falls_back_to_id_when_no_desc():
         )
     )
 
-    volumes = await synology_client.get_storage(SETTINGS, "s10")
+    volumes = (await synology_client.get_storage_overview(SETTINGS, "s10"))["volumes"]
 
     assert volumes[0]["name"] == "volume_1"
     assert volumes[0]["used_percent"] == 0

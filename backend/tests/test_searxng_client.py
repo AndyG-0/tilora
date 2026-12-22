@@ -81,6 +81,65 @@ async def test_search_http_error(monkeypatch):
         await searxng_client.search("test", "http://searxng.test")
 
 
+async def test_search_all_engines_blocked_raises(monkeypatch):
+    # SearXNG answers 200 with no results when every engine is rate-limited/CAPTCHA'd.
+    payload = {
+        "results": [],
+        "unresponsive_engines": [["brave", "too many requests"], ["duckduckgo", "CAPTCHA"]],
+    }
+
+    async def fake_get(self, url, params=None, headers=None):
+        return httpx.Response(200, json=payload, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+
+    with pytest.raises(searxng_client.SearXNGError, match=r"brave \(too many requests\), duckduckgo \(CAPTCHA\)"):
+        await searxng_client.search("ai news", "http://searxng.test")
+
+
+async def test_search_partial_engine_failure_returns_results(monkeypatch):
+    payload = {
+        "results": [{"title": "AI News", "url": "https://example.com/ai", "content": "x"}],
+        "unresponsive_engines": [["qwant", "access denied"]],
+    }
+
+    async def fake_get(self, url, params=None, headers=None):
+        return httpx.Response(200, json=payload, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+
+    results = await searxng_client.search("ai news", "http://searxng.test")
+    assert [r["url"] for r in results] == ["https://example.com/ai"]
+
+
+async def test_search_empty_without_engine_failures_returns_empty(monkeypatch):
+    async def fake_get(self, url, params=None, headers=None):
+        return httpx.Response(200, json={"results": [], "unresponsive_engines": []}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+
+    assert await searxng_client.search("obscure", "http://searxng.test") == []
+
+
+async def test_search_forwards_category_and_time_range(monkeypatch):
+    seen: dict = {}
+
+    async def fake_get(self, url, params=None, headers=None):
+        seen.update(params)
+        return httpx.Response(200, json={"results": []}, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+
+    await searxng_client.search("ai", "http://searxng.test", category="News", time_range="week")
+    assert seen["categories"] == "news"
+    assert seen["time_range"] == "week"
+
+    seen.clear()
+    await searxng_client.search("ai", "http://searxng.test", time_range="decade")
+    assert "categories" not in seen
+    assert "time_range" not in seen
+
+
 async def test_search_invalid_url_scheme():
     with pytest.raises(searxng_client.SearXNGError, match="Invalid SearXNG URL scheme"):
         await searxng_client.search("test", "searxng.test:8080")

@@ -209,6 +209,28 @@ def test_hls_resource_rewrites_nested_variant_playlist(client):
     assert "main%2F0.ts" in response.text
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/System/Info",
+        "Videos/vid1/0.ts",
+        "/Videos/other/0.ts",
+        "/Videos/vid1/../../Users.m3u8",
+        "@evil.example/Videos/vid1/0.ts",
+        "//evil.example/Videos/vid1/0.ts",
+        "http://evil.example/Videos/vid1/0.ts",
+    ],
+)
+@respx.mock(assert_all_mocked=True)
+def test_hls_resource_rejects_paths_outside_the_items_hls_files(member_client, path):
+    register_plugin(host="jf.local", api_key="k1")
+
+    response = member_client.get("/api/jellyfin/jf1/hls-resource/vid1", params={"path": path})
+
+    assert response.status_code == 400
+    assert not respx.calls  # nothing (and no credential header) left the backend
+
+
 @respx.mock
 def test_playback_stopped_calls_jellyfin_and_returns_ok(client):
     register_plugin(host="jf.local", api_key="k1")

@@ -44,10 +44,6 @@ export function detectBrowser(customUserAgent?: string): BrowserType {
 	return 'other';
 }
 
-export function isChromeBrowser(): boolean {
-	return detectBrowser() === 'chrome';
-}
-
 export function isNativeSpeechReliable(customUserAgent?: string): boolean {
 	const b = detectBrowser(customUserAgent);
 	return b === 'chrome' || b === 'edge' || b === 'safari';
