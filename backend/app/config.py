@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -208,6 +209,19 @@ class Settings(BaseSettings):
     # terminates it.
     cookie_secure: bool = False
     cookie_samesite: str = "lax"
+    # Prefix for the device/session cookie names (`<prefix>_device`,
+    # `<prefix>_session`, see app/auth.py). Browsers scope cookies by host,
+    # not port, so two Tilora instances on one host (e.g. throwaway preview
+    # copies, see .preview/) would otherwise overwrite each other's login.
+    # Leave the default for a normal install.
+    cookie_name_prefix: str = "tilora"
+
+    @field_validator("cookie_name_prefix")
+    @classmethod
+    def validate_cookie_name_prefix(cls, v: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", v):
+            raise ValueError("cookie_name_prefix may only contain letters, digits, '_' and '-' (1-64 characters)")
+        return v
 
     # Root logger level (standard `logging` names: "DEBUG", "INFO", "WARNING",
     # "ERROR"). See app/logging_config.py.

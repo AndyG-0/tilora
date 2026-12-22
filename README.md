@@ -3,7 +3,7 @@
 [![CI](https://github.com/AndyG-0/tilora/actions/workflows/ci.yml/badge.svg)](https://github.com/AndyG-0/tilora/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/AndyG-0/tilora)](https://github.com/AndyG-0/tilora/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](backend/pyproject.toml)
+[![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-blue.svg)](backend/pyproject.toml)
 [![Documentation](https://img.shields.io/badge/docs-GitHub%20Pages-blue.svg)](https://andyg-0.github.io/tilora/)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-F16061?logo=ko-fi&logoColor=white)](https://ko-fi.com/andyg0)
 

@@ -1630,11 +1630,6 @@ def delete_widget_user_settings_for_widget(widget_id: str) -> None:
         conn.execute("DELETE FROM widget_user_settings WHERE widget_id = ?", (widget_id,))
 
 
-def delete_widget_user_settings_for_user(user_id: str) -> None:
-    with _connect() as conn:
-        conn.execute("DELETE FROM widget_user_settings WHERE user_id = ?", (user_id,))
-
-
 def begin_photo_index_scan(widget_id: str, user_id: str = "") -> int:
     """Mints a new generation tag for a background photo-index scan of
     (widget_id, user_id) — user_id is the '' shared-index sentinel for every
@@ -2169,21 +2164,6 @@ def list_widget_custom_names() -> dict[str, str]:
     return {row["widget_id"]: row["custom_name"] for row in rows}
 
 
-def mark_widget_removed(widget_id: str) -> None:
-    """Soft-delete a dashboard.yaml-defined widget — the file itself is left alone.
-
-    Superseded by hide_widget below (see the removed_widget_ids table
-    comment) — no remaining caller, kept only so migration 011 has a stable
-    function-free (raw-SQL) history to seed from; new code should call
-    hide_widget instead.
-    """
-    with _connect() as conn:
-        conn.execute(
-            "INSERT INTO removed_widget_ids (widget_id) VALUES (?) ON CONFLICT (widget_id) DO NOTHING",
-            (widget_id,),
-        )
-
-
 def hide_widget(user_id: str, widget_id: str) -> None:
     """Hide a shared/legacy-global widget from just this user's own widget list, on every device.
 
@@ -2354,16 +2334,6 @@ def get_session(session_id: str) -> dict[str, Any] | None:
 def delete_session(session_id: str) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
-
-
-def delete_sessions_for_user(user_id: str) -> None:
-    with _connect() as conn:
-        conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
-
-
-def delete_sessions_for_device(device_id: str) -> None:
-    with _connect() as conn:
-        conn.execute("DELETE FROM sessions WHERE device_id = ?", (device_id,))
 
 
 def delete_expired_sessions(now: str) -> None:

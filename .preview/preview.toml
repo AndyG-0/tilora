@@ -1,0 +1,23 @@
+# Preview contract for claude-queue: how a PR branch is started as a throwaway review copy on the homelab server.
+# The runner builds and starts .preview/compose.yaml, publishes each [expose.*] port on the server, waits for every
+# health_path to answer 2xx, runs `seed` once on the fresh database, and links the `entry` service from the PR.
+# Check it with claude-queue's scripts/preview-lint.py. See "Preview copies" in CONTRIBUTING.md.
+
+entry = "frontend"
+startup_timeout_s = 600        # a cold build on an N100: apt (ffmpeg), uv sync, npm ci and the SvelteKit build
+
+# Fake two-person household, idempotent, never overwrites what a reviewer changed (backend/app/preview/seed.py).
+seed = "backend: uv run --no-sync python -m app.preview.seed"
+# Smoke tests of the main user paths (.preview/e2e), run after the seed on the demo profile only.
+e2e = "e2e: npx playwright test"
+e2e_timeout_s = 600
+
+login = "Demo data only. Pick \"Alex (demo)\" (admin, PIN 1234) or \"Sam (demo)\" (member, no PIN)."
+
+[expose.frontend]
+port = 3000
+health_path = "/"
+
+[expose.backend]               # the browser calls the API directly (PUBLIC_API_BASE_URL), so it needs a URL too
+port = 8000
+health_path = "/api/health"
