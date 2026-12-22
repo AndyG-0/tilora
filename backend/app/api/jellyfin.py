@@ -11,8 +11,6 @@ immediately.
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 
@@ -126,11 +124,16 @@ async def hls_master_playlist(
 @router.get("/{widget_id}/hls-resource/{item_id}")
 async def hls_resource(widget_id: str, item_id: str, path: str):
     plugin = _get_plugin(widget_id)
-    parsed = urlsplit(path)
+    try:
+        resource_path, resource_query = jellyfin_client.parse_hls_resource_path(item_id, path)
+    except jellyfin_client.InvalidHlsResourcePath as exc:
+        raise HTTPException(status_code=400, detail="Invalid HLS resource path") from exc
     try:
         client, upstream = await jellyfin_client.open_hls_resource(
-            plugin.config["settings"], widget_id, parsed.path, parsed.query
+            plugin.config["settings"], widget_id, item_id, resource_path, resource_query
         )
+    except jellyfin_client.InvalidHlsResourcePath as exc:
+        raise HTTPException(status_code=400, detail="Invalid HLS resource path") from exc
     except jellyfin_client.JellyfinError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -140,7 +143,7 @@ async def hls_resource(widget_id: str, item_id: str, path: str):
         raise HTTPException(status_code=upstream.status_code, detail="Could not fetch HLS resource")
 
     content_type = upstream.headers.get("content-type", "")
-    if "mpegurl" in content_type.lower() or parsed.path.endswith(".m3u8"):
+    if "mpegurl" in content_type.lower() or resource_path.endswith(".m3u8"):
         # A nested variant playlist (rather than a media segment) — read it
         # fully and rewrite its own URIs the same way the master playlist's
         # were, resolved relative to *this* playlist's own upstream path.
@@ -148,7 +151,7 @@ async def hls_resource(widget_id: str, item_id: str, path: str):
         await upstream.aclose()
         await client.aclose()
         rewritten = jellyfin_client.rewrite_hls_playlist(
-            raw.decode("utf-8", errors="replace"), widget_id, item_id, parsed.path
+            raw.decode("utf-8", errors="replace"), widget_id, item_id, resource_path
         )
         return Response(content=rewritten, media_type="application/vnd.apple.mpegurl")
 
