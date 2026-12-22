@@ -259,8 +259,8 @@ describe('+page.svelte', () => {
 			],
 			'wide',
 		);
-		expect(source.getAttribute('style')).toContain('grid-column: 2 / span 2');
-		expect(target.getAttribute('style')).toContain('grid-column: 1 / span 1');
+		expect(source.style.gridColumn).toBe('2 / span 2');
+		expect(target.style.gridColumn).toBe('1 / span 1');
 	});
 
 	it('drags a widget onto empty grid space to move it there', async () => {
@@ -296,7 +296,7 @@ describe('+page.svelte', () => {
 		await fireEvent.pointerDown(handle, { clientX: 0, clientY: 0, pointerId: 1 });
 		await fireEvent.pointerMove(window, { clientX: 100, clientY: 0, pointerId: 1 });
 
-		expect(cell.getAttribute('style')).toContain('grid-column: 1 / span 2');
+		expect(cell.style.gridColumn).toBe('1 / span 2');
 
 		await fireEvent.pointerUp(window, { clientX: 100, clientY: 0, pointerId: 1 });
 
@@ -357,7 +357,7 @@ describe('+page.svelte', () => {
 			'wide',
 		);
 		const w2 = document.querySelector('[data-widget-id="w2"]') as HTMLElement;
-		expect(w2.getAttribute('style')).toContain('grid-column: 2 / span 1');
+		expect(w2.style.gridColumn).toBe('2 / span 1');
 	});
 
 	it('handles manual click on mic button to ask assistant a question', async () => {
