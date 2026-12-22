@@ -116,8 +116,8 @@ def test_is_supported_league():
     assert not espn_client.is_supported_league("xfl")
 
 
-def test_supported_leagues_lists_all_known_leagues():
-    leagues = espn_client.supported_leagues()
+def test_league_paths_lists_all_known_leagues():
+    leagues = list(espn_client.LEAGUE_PATHS)
     for league in (
         "nfl",
         "nba",

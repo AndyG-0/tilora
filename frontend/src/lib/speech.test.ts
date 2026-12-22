@@ -10,7 +10,6 @@ import {
 	computeRms,
 	ensureMicrophonePermission,
 	INITIAL_VAD_STATE,
-	isSpeaking,
 	isSpeechRecognitionSupported,
 	isSpeechSynthesisSupported,
 	listBrowserVoices,
@@ -433,14 +432,30 @@ describe('speech', () => {
 		});
 	});
 
-	describe('speaking state and stopSpeaking', () => {
-		it('tracks speaking state and resets on stopSpeaking', () => {
-			expect(isSpeaking()).toBe(false);
+	describe('stopSpeaking', () => {
+		it('cancels browser speech synthesis', () => {
 			const cancel = vi.fn();
 			vi.stubGlobal('speechSynthesis', { cancel, speak: vi.fn(), getVoices: () => [] });
 			stopSpeaking();
 			expect(cancel).toHaveBeenCalled();
-			expect(isSpeaking()).toBe(false);
+		});
+
+		it('pauses in-flight remote audio, and only once', async () => {
+			synthesizeSpeech.mockResolvedValue(new Blob(['audio-bytes']));
+			const pause = vi.fn();
+			class FakeAudio {
+				play = vi.fn().mockResolvedValue(undefined);
+				pause = pause;
+				addEventListener = vi.fn();
+			}
+			vi.stubGlobal('Audio', FakeAudio);
+			vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fake'), revokeObjectURL: vi.fn() });
+
+			await speak('hello', { provider: 'openai', voiceId: 'nova', voiceName: '' });
+			stopSpeaking();
+			stopSpeaking();
+
+			expect(pause).toHaveBeenCalledTimes(1);
 		});
 	});
 

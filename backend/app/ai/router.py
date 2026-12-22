@@ -50,7 +50,7 @@ def _parse_selected_ids(content: str, valid_ids: set[str]) -> list[str] | None:
         return None
     try:
         selected = json.loads(match.group(0))
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
     if not isinstance(selected, list):
         return None

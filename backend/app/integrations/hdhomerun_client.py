@@ -225,7 +225,7 @@ async def fetch_guide(settings: dict[str, Any], widget_id: str) -> list[dict[str
         if response.status_code >= 400:
             return None
         data = response.json()
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPError, ValueError:
         logger.debug("Could not fetch cloud program guide", exc_info=True)
         return None
 
@@ -288,7 +288,7 @@ async def fetch_full_guide(settings: dict[str, Any], widget_id: str) -> list[dic
                 if response.status_code >= 400:
                     break
                 data = response.json()
-            except (httpx.HTTPError, ValueError):
+            except httpx.HTTPError, ValueError:
                 logger.debug("Could not fetch cloud program guide", exc_info=True)
                 break
 
@@ -358,7 +358,7 @@ async def _fetch_and_parse_xmltv(epg_url: str) -> dict[str, list[dict[str, Any]]
         if response.status_code >= 400:
             return None
         root = ElementTree.fromstring(response.content)
-    except (httpx.HTTPError, ElementTree.ParseError):
+    except httpx.HTTPError, ElementTree.ParseError:
         logger.debug("Could not fetch/parse XMLTV guide from '%s'", epg_url, exc_info=True)
         return None
 
@@ -518,7 +518,7 @@ async def fetch_dvr_recordings(settings: dict[str, Any]) -> list[dict[str, Any]]
                         episodes.extend(resp.json())
                 else:
                     episodes.append(entry)
-    except (httpx.HTTPError, ValueError):
+    except httpx.HTTPError, ValueError:
         logger.debug("Could not fetch DVR episodes", exc_info=True)
 
     return [_recording_dict(entry) for entry in episodes]
@@ -560,7 +560,7 @@ async def trigger_dvr_sync(settings: dict[str, Any]) -> None:
         if storage_url:
             async with httpx.AsyncClient(timeout=5) as client:
                 await client.get(storage_url)
-    except (HDHomeRunError, httpx.HTTPError):
+    except HDHomeRunError, httpx.HTTPError:
         logger.debug("Could not send sync trigger to DVR StorageURL", exc_info=True)
 
 
