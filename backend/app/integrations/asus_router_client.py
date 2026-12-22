@@ -1501,11 +1501,6 @@ async def test_connection(settings: dict[str, Any], widget_id: str) -> str:
     return status.product_id
 
 
-async def get_wan_status(settings: dict[str, Any], widget_id: str) -> dict[str, Any]:
-    status = await _fetch_status(settings, widget_id)
-    return {"connected": status.wan_connected, "ip": status.wan_ip}
-
-
 async def get_clients(settings: dict[str, Any], widget_id: str) -> list[dict[str, Any]]:
     status = await _fetch_status(settings, widget_id)
     return status.clients
