@@ -600,6 +600,7 @@
 	let ssFlipboardPattern = $state<FlipboardPattern>('top_to_bottom');
 	let ssFontFamily = $state<ScreensaverFontFamily>('default');
 	let ssFontScale = $state(1);
+	let ssMarqueeSpeed = $state(1);
 	let ssSaving = $state(false);
 	let ssSaved = $state(false);
 	let ssError = $state<string | null>(null);
@@ -624,6 +625,7 @@
 			ssFlipboardPattern = $screensaverSettings.flipboard_pattern;
 			ssFontFamily = $screensaverSettings.screensaver_font_family;
 			ssFontScale = $screensaverSettings.screensaver_font_scale;
+			ssMarqueeSpeed = $screensaverSettings.marquee_speed;
 		}
 	});
 
@@ -682,6 +684,7 @@
 				flipboard_pattern: ssFlipboardPattern,
 				screensaver_font_family: ssFontFamily,
 				screensaver_font_scale: ssFontScale,
+				marquee_speed: ssMarqueeSpeed,
 			});
 			ssSaved = true;
 		} catch {
@@ -703,6 +706,7 @@
 			flipboard_pattern: ssFlipboardPattern,
 			screensaver_font_family: ssFontFamily,
 			screensaver_font_scale: ssFontScale,
+			marquee_speed: ssMarqueeSpeed,
 		});
 	}
 
@@ -719,6 +723,7 @@
 			flipboard_pattern: ssFlipboardPattern,
 			screensaver_font_family: ssFontFamily,
 			screensaver_font_scale: ssFontScale,
+			marquee_speed: ssMarqueeSpeed,
 		});
 	}
 
@@ -2368,6 +2373,14 @@
 						<input type="range" min="0.75" max="1.5" step="0.05" bind:value={ssFontScale} />
 						<span>{ssFontScale.toFixed(2)}×</span>
 					</label>
+
+					{#if ssTextAnimationStyle === 'marquee'}
+						<label>
+							{$_('settings.screensaver.marquee_speed_label')}
+							<input type="range" min="0.5" max="3" step="0.25" bind:value={ssMarqueeSpeed} />
+							<span>{ssMarqueeSpeed.toFixed(2)}×</span>
+						</label>
+					{/if}
 
 					{#if ssTextAnimationStyle !== 'marquee'}
 						<label>

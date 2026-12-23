@@ -10,6 +10,23 @@
 	const sourceError = $derived(summaryError(data));
 	const weather = $derived(data.space_weather);
 
+	// Shared with the radar: picking a dot highlights its row and vice versa.
+	let selectedId = $state<string | null>(null);
+	let tableBody = $state<HTMLTableSectionElement | null>(null);
+
+	$effect(() => {
+		const id = selectedId;
+		if (!id || !tableBody) return;
+		const row = [...tableBody.rows].find((r) => r.dataset.id === id);
+		row?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+	});
+
+	function pickRow(event: MouseEvent, id: string) {
+		// The name links out to JPL; don't treat that click as a selection.
+		if ((event.target as Element).closest('a')) return;
+		selectedId = selectedId === id ? null : id;
+	}
+
 	function when(iso: string | null): string {
 		if (!iso) return '—';
 		const d = new Date(iso);
@@ -39,7 +56,7 @@
 			<TileError error={{ code: 'upstream_error', message: data.asteroids_error }} compact />
 		{:else if data.asteroids.length}
 			<div class="radar-large">
-				<AsteroidRadar asteroids={data.asteroids} />
+				<AsteroidRadar asteroids={data.asteroids} bind:selectedId />
 			</div>
 			<div class="table-wrap">
 				<table>
@@ -53,9 +70,15 @@
 							<th class="num">{$_('space_watch.detail.size')}</th>
 						</tr>
 					</thead>
-					<tbody>
+					<tbody bind:this={tableBody}>
 						{#each data.asteroids as a (a.id)}
-							<tr class:hazardous={a.hazardous}>
+							<tr
+								class:hazardous={a.hazardous}
+								class:selected={a.id === selectedId}
+								data-id={a.id}
+								aria-selected={a.id === selectedId}
+								onclick={(e) => pickRow(e, a.id)}
+							>
 								<td>
 									{#if a.jpl_url}
 										<a href={a.jpl_url} target="_blank" rel="noopener noreferrer">{a.name}</a>
@@ -202,6 +225,22 @@
 	.num {
 		text-align: right;
 		font-variant-numeric: tabular-nums;
+	}
+
+	tbody tr {
+		cursor: pointer;
+	}
+
+	tbody tr:hover td {
+		background: var(--color-surface-hover);
+	}
+
+	tr.selected td {
+		background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+	}
+
+	tr.selected td:first-child {
+		box-shadow: inset 3px 0 0 var(--color-accent);
 	}
 
 	tr.hazardous td:first-child {

@@ -1,3 +1,11 @@
+<script lang="ts" module>
+	/** Index `delta` frames away from `index`, wrapping at both ends. */
+	export function stepIndex(index: number, delta: number, count: number): number {
+		if (count <= 0) return 0;
+		return (((index + delta) % count) + count) % count;
+	}
+</script>
+
 <script lang="ts">
 	import type { EpicFrame } from '#lib/api.js';
 

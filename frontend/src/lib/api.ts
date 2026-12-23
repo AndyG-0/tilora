@@ -1253,6 +1253,7 @@ export interface ScreensaverSettings {
 	flipboard_pattern: 'top_to_bottom' | 'random';
 	screensaver_font_family: 'default' | 'sans' | 'mono' | 'serif';
 	screensaver_font_scale: number;
+	marquee_speed: number;
 }
 
 export interface SetupStatus {

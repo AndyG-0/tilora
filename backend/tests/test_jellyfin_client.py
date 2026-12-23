@@ -380,7 +380,9 @@ async def test_open_hls_resource_streams_bytes_with_auth_header():
         return_value=httpx.Response(200, content=b"segment-bytes")
     )
 
-    client, response = await jellyfin_client.open_hls_resource(API_KEY_SETTINGS, "w18", "/Videos/vid1/0.ts", "a=1")
+    client, response = await jellyfin_client.open_hls_resource(
+        API_KEY_SETTINGS, "w18", "vid1", "/Videos/vid1/0.ts", "a=1"
+    )
     content = await response.aread()
     await response.aclose()
     await client.aclose()
@@ -388,6 +390,66 @@ async def test_open_hls_resource_streams_bytes_with_auth_header():
     assert route.called
     assert route.calls.last.request.headers.get("authorization").endswith('Token="k1"')
     assert content == b"segment-bytes"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("/Videos/vid1/0.ts", ("/Videos/vid1/0.ts", "")),
+        ("/Videos/vid1/main.m3u8?a=1&b=x,y", ("/Videos/vid1/main.m3u8", "a=1&b=x,y")),
+        ("/Videos/vid1/hls1/main/12.mp4?x=%2C", ("/Videos/vid1/hls1/main/12.mp4", "x=%2C")),
+        ("/Videos/vid1/src1/Subtitles/2/subtitles.vtt", ("/Videos/vid1/src1/Subtitles/2/subtitles.vtt", "")),
+    ],
+)
+def test_parse_hls_resource_path_accepts_rewritten_paths(raw, expected):
+    assert jellyfin_client.parse_hls_resource_path("vid1", raw) == expected
+
+
+def test_parse_hls_resource_path_accepts_every_path_rewrite_produces():
+    text = "#EXTM3U\nmain.m3u8?x=1\nhls1/main/0.ts\n/Videos/vid1/abs.m3u8\n"
+    rewritten = jellyfin_client.rewrite_hls_playlist(text, "w1", "vid1", "/Videos/vid1/master.m3u8")
+
+    for line in rewritten.splitlines()[1:]:
+        raw = httpx.URL(line).params["path"]
+        jellyfin_client.parse_hls_resource_path("vid1", raw)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "Videos/vid1/0.ts",  # no leading slash
+        "//evil.example/Videos/vid1/0.ts",  # scheme-relative host
+        "http://evil.example/Videos/vid1/0.ts",  # absolute URL
+        "@evil.example/Videos/vid1/0.ts",
+        "/Videos/vid2/0.ts",  # another item
+        "/Videos/vid1/../../System/Info.ts",  # traversal
+        "/Videos/vid1/./0.ts",
+        "/Videos/vid1/%2e%2e/0.ts",  # encoded traversal
+        "/Videos/vid1/0.ts\\..",
+        "/System/Info",  # arbitrary API endpoint
+        "/Users",
+        "/Videos/vid1/stream",  # not an HLS extension
+        "/Videos/vid1/0.exe",
+        "/Videos/vid1/",
+        "/Videos/vid1/0.ts#frag",
+        "/Videos/vid1/0.ts?a=1 b",
+        "/Videos/vid1/0.ts\r\nX: y",
+        "",
+    ],
+)
+def test_parse_hls_resource_path_rejects_anything_else(raw):
+    with pytest.raises(jellyfin_client.InvalidHlsResourcePath):
+        jellyfin_client.parse_hls_resource_path("vid1", raw)
+
+
+def test_parse_hls_resource_path_rejects_unsafe_item_id():
+    with pytest.raises(jellyfin_client.InvalidHlsResourcePath):
+        jellyfin_client.parse_hls_resource_path("vid1/../x", "/Videos/vid1/../x/0.ts")
+
+
+async def test_open_hls_resource_rejects_paths_outside_the_item():
+    with pytest.raises(jellyfin_client.InvalidHlsResourcePath):
+        await jellyfin_client.open_hls_resource(API_KEY_SETTINGS, "w18", "vid1", "/System/Info", "")
 
 
 @respx.mock

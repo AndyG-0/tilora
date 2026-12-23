@@ -33,25 +33,25 @@ def test_delete_session_removes_it(tmp_db):
     assert db.get_session("sess1") is None
 
 
-def test_delete_sessions_for_user_only_removes_that_users_sessions(tmp_db):
+def test_delete_user_cascades_to_only_that_users_sessions(tmp_db):
     _seed_user_and_device("alice", "dev1")
     _seed_user_and_device("bob", "dev2")
     db.create_session("sess-alice", "alice", "dev1", "2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z")
     db.create_session("sess-bob", "bob", "dev2", "2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z")
 
-    db.delete_sessions_for_user("alice")
+    db.delete_user("alice")
 
     assert db.get_session("sess-alice") is None
     assert db.get_session("sess-bob") is not None
 
 
-def test_delete_sessions_for_device_only_removes_that_devices_sessions(tmp_db):
+def test_delete_device_cascades_to_only_that_devices_sessions(tmp_db):
     _seed_user_and_device("alice", "dev1")
     db.create_device("dev2", "Living Room TV", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")
     db.create_session("sess-dev1", "alice", "dev1", "2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z")
     db.create_session("sess-dev2", "alice", "dev2", "2026-01-01T00:00:00Z", "2026-04-01T00:00:00Z")
 
-    db.delete_sessions_for_device("dev1")
+    db.delete_device("dev1")
 
     assert db.get_session("sess-dev1") is None
     assert db.get_session("sess-dev2") is not None

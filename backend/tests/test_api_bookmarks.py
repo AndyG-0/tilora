@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.api import bookmarks
 from app.auth import get_current_user
+from app.integrations import safe_http
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 ICO = b"\x00\x00\x01\x00" + b"0" * 32
@@ -17,7 +18,7 @@ ICO = b"\x00\x00\x01\x00" + b"0" * 32
 @pytest.fixture
 def client(monkeypatch):
     # Test hostnames don't resolve; the address guard is covered by its own tests.
-    monkeypatch.setattr(bookmarks, "_is_blocked_address", lambda host: host == "blocked.test")
+    monkeypatch.setattr(safe_http, "is_blocked_address", lambda host, **_: host == "blocked.test")
     app = FastAPI()
     app.include_router(bookmarks.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "user-1", "name": "Alice", "role": "member"}
@@ -112,41 +113,33 @@ def test_icon_rejects_non_http_and_blocked_urls(client, url):
     assert client.get("/api/bookmarks/icon", params={"url": url}).status_code == 400
 
 
-@pytest.mark.parametrize(
-    "address",
-    ["127.0.0.1", "::1", "169.254.169.254", "fe80::1", "224.0.0.1", "0.0.0.0", "::ffff:127.0.0.1", "240.0.0.1"],
-)
-def test_blocked_ips(address):
-    assert bookmarks._is_blocked_ip(address)
-
-
-@pytest.mark.parametrize("address", ["192.168.1.10", "10.0.0.5", "172.16.0.1", "93.184.216.34", "fd00::1"])
-def test_lan_and_public_ips_are_allowed(address):
-    assert not bookmarks._is_blocked_ip(address)
-
-
-async def test_guarded_backend_refuses_a_host_that_resolves_to_a_blocked_address(monkeypatch):
+async def test_icon_fetch_refuses_a_host_that_resolves_to_loopback_at_connect_time(monkeypatch):
     # Even when the up-front check passed (e.g. DNS changed since), the
-    # connection itself is refused.
-    monkeypatch.setattr(bookmarks, "_resolve", lambda host, port: ["127.0.0.1"])
-
-    async with httpx.AsyncClient(transport=bookmarks._guarded_transport()) as client:
-        with pytest.raises(httpx.ConnectError, match="not an allowed address"):
-            await client.get("http://rebind.test/")
-
-
-async def test_guarded_backend_connects_to_the_checked_address(monkeypatch):
-    connected: list[tuple[str, int]] = []
+    # connection itself is refused by the guarded transport.
+    connected: list[str] = []
 
     async def fake_connect(self, host, port, **kwargs):
-        connected.append((host, port))
+        connected.append(host)
         raise httpcore.ConnectError("stop here")
 
-    monkeypatch.setattr(bookmarks, "_resolve", lambda host, port: ["192.168.1.10", "192.168.1.11"])
+    monkeypatch.setattr(safe_http, "is_blocked_address", lambda host, **_: False)
+    monkeypatch.setattr(safe_http, "resolve", lambda host, port: ["127.0.0.1"])
     monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
 
-    async with httpx.AsyncClient(transport=bookmarks._guarded_transport()) as client:
-        with pytest.raises(httpx.ConnectError):
-            await client.get("http://nas.test:5000/")
+    assert await bookmarks.fetch_icon("http://rebind.test/") is None
+    assert connected == []
 
-    assert connected == [("192.168.1.10", 5000)]
+
+async def test_icon_fetch_still_reaches_lan_addresses(monkeypatch):
+    connected: list[str] = []
+
+    async def fake_connect(self, host, port, **kwargs):
+        connected.append(host)
+        raise httpcore.ConnectError("stop here")
+
+    monkeypatch.setattr(safe_http, "is_blocked_address", lambda host, **_: False)
+    monkeypatch.setattr(safe_http, "resolve", lambda host, port: ["192.168.1.10"])
+    monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
+
+    assert await bookmarks.fetch_icon("http://nas.test/") is None
+    assert connected and set(connected) == {"192.168.1.10"}

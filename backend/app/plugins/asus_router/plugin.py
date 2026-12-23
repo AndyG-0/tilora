@@ -45,7 +45,7 @@ class AsusRouterPlugin(Plugin):
         raw = self.config["settings"].get("poll_interval_seconds", _DEFAULT_POLL_INTERVAL_SECONDS)
         try:
             seconds = int(raw)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return _DEFAULT_POLL_INTERVAL_SECONDS
         return max(_MIN_POLL_INTERVAL_SECONDS, seconds)
 

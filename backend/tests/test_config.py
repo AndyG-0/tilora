@@ -131,6 +131,13 @@ def test_list_widget_configs_omits_tab_key_when_unset(dashboard_yaml, tmp_db):
     assert "tab" not in custom
 
 
+def _insert_legacy_removed_widget_id(db, widget_id):
+    # removed_widget_ids is a legacy table with no writer left in app code;
+    # seed a row directly so these tests can prove it doesn't filter anything.
+    with db._connect() as conn:
+        conn.execute("INSERT INTO removed_widget_ids (widget_id) VALUES (?)", (widget_id,))
+
+
 def test_list_widget_configs_still_includes_removed_yaml_widget(dashboard_yaml, tmp_db):
     # Existence vs. visibility split: list_widget_configs answers "does this
     # widget exist" (used to construct every Plugin instance at startup) and
@@ -138,7 +145,7 @@ def test_list_widget_configs_still_includes_removed_yaml_widget(dashboard_yaml, 
     # device) concern handled only by app.api.widgets's visibility filter.
     from app.storage import db
 
-    db.mark_widget_removed("weather")
+    _insert_legacy_removed_widget_id(db, "weather")
     parsed = config.load_dashboard_config()
 
     widgets = config.list_widget_configs(parsed)
@@ -150,7 +157,7 @@ def test_list_widget_configs_still_includes_removed_custom_widget(dashboard_yaml
     from app.storage import db
 
     db.save_custom_widget("weather-abc123", "weather", {"col": 2, "row": 2, "colSpan": 1, "rowSpan": 1}, None)
-    db.mark_widget_removed("weather-abc123")
+    _insert_legacy_removed_widget_id(db, "weather-abc123")
     parsed = config.load_dashboard_config()
 
     widgets = config.list_widget_configs(parsed)

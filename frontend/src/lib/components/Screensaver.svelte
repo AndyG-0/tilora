@@ -8,6 +8,7 @@
 	import { resolveScreensaverFontFamily } from '#lib/screensaverFonts.js';
 	import ScreensaverContent from '#lib/components/screensaver/ScreensaverContent.svelte';
 	import { getRotationIndex, setRotationIndex } from '#lib/stores/screensaverProgress.js';
+	import { isScreensaverControl } from '#lib/screensaverControls.js';
 	import { _ } from 'svelte-i18n';
 
 	let { settings, ondismiss }: { settings: ScreensaverSettings; ondismiss: () => void } = $props();
@@ -114,6 +115,10 @@
 		return empty(flights) || empty(models) || empty(asteroids) || empty(images) || available === false;
 	}
 
+	function dismissUnlessControl(event: Event) {
+		if (!isScreensaverControl(event)) ondismiss();
+	}
+
 	function advance() {
 		if (settings.widget_ids.length === 0) return;
 		index = (index + 1) % settings.widget_ids.length;
@@ -130,7 +135,7 @@
 	});
 </script>
 
-<div class="screensaver" role="button" tabindex="0" onclick={ondismiss} onkeydown={ondismiss}>
+<div class="screensaver" role="button" tabindex="0" onclick={dismissUnlessControl} onkeydown={dismissUnlessControl}>
 	{#if currentWidget && isCurrentWidgetRenderable && detail}
 		{#key currentId}
 			<div class="content" transition:fade={{ duration: 400 }}>
@@ -145,6 +150,7 @@
 					flipboardPattern={settings.flipboard_pattern}
 					fontFamily={resolveScreensaverFontFamily(settings.screensaver_font_family)}
 					fontScale={settings.screensaver_font_scale}
+					marqueeSpeed={settings.marquee_speed}
 				/>
 			</div>
 		{/key}

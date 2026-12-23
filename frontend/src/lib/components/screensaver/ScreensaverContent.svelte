@@ -18,6 +18,7 @@
 		flipboardPattern,
 		fontFamily,
 		fontScale,
+		marqueeSpeed,
 	}: {
 		id: string;
 		type: string;
@@ -28,6 +29,7 @@
 		flipboardPattern?: FlipboardPattern;
 		fontFamily?: string;
 		fontScale?: number;
+		marqueeSpeed?: number;
 	} = $props();
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- see lazyWidgetComponent.ts
@@ -65,6 +67,7 @@
 		{flipboardPattern}
 		{fontFamily}
 		{fontScale}
+		{marqueeSpeed}
 	/>
 {:else if type === 'photos'}
 	<PhotoScreensaver data={data as never} {id} />

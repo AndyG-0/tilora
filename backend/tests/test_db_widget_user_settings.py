@@ -49,23 +49,16 @@ def test_delete_widget_user_settings_for_widget_removes_every_users_row(tmp_db):
     assert db.get_widget_user_settings("alice", "calendar") == {"calendar_ids": ["primary"]}
 
 
-def test_delete_widget_user_settings_for_user_removes_every_widget_for_that_user(tmp_db):
+def test_delete_user_cascades_to_every_widget_user_setting_for_only_that_user(tmp_db):
+    db.create_user("alice", "Alice", None, None, None, None, "2026-01-01T00:00:00Z")
+    db.create_user("bob", "Bob", None, None, None, None, "2026-01-01T00:00:00Z")
     db.save_widget_user_settings("alice", "rss", {"feeds": []})
     db.save_widget_user_settings("alice", "calendar", {"calendar_ids": ["primary"]})
     db.save_widget_user_settings("bob", "rss", {"feeds": []})
 
-    db.delete_widget_user_settings_for_user("alice")
+    db.delete_user("alice")
 
     assert db.get_widget_user_settings("alice", "rss") is None
     assert db.get_widget_user_settings("alice", "calendar") is None
     # Unrelated user's row is untouched.
     assert db.get_widget_user_settings("bob", "rss") == {"feeds": []}
-
-
-def test_delete_user_cascades_to_widget_user_settings(tmp_db):
-    db.create_user("alice", "Alice", None, None, None, None, "2026-01-01T00:00:00Z")
-    db.save_widget_user_settings("alice", "rss", {"feeds": []})
-
-    db.delete_user("alice")
-
-    assert db.get_widget_user_settings("alice", "rss") is None
