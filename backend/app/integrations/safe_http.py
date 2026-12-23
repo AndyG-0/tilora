@@ -26,6 +26,7 @@ import ipaddress
 import socket
 from collections.abc import Iterable
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpcore
 import httpx
@@ -44,6 +45,33 @@ def is_blocked_ip(address: str, *, allow_private: bool = True) -> bool:
 def resolve(host: str, port: int) -> list[str]:
     infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     return list(dict.fromkeys(str(info[4][0]) for info in infos))
+
+
+def is_blocked_address(host: str, *, allow_private: bool = True) -> bool:
+    """Whether `host` currently resolves to any address `is_blocked_ip` refuses.
+
+    A host that doesn't resolve at all is not a block in itself: the fetch
+    fails with its own connection error.
+    """
+    try:
+        addresses = resolve(host, 0)
+    except OSError:
+        return False
+    return any(is_blocked_ip(a, allow_private=allow_private) for a in addresses)
+
+
+async def is_allowed_url(url: str, *, allow_private: bool = True) -> bool:
+    """A cheap up-front check of a URL (or one redirect hop): http(s), has a
+    host, and that host doesn't resolve to a refused address right now.
+
+    It lets callers report a refused URL clearly (follow redirects by hand
+    and run it on every hop). `guarded_transport` is still what protects the
+    request, since DNS can change between this check and the connect.
+    """
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    return not await asyncio.to_thread(is_blocked_address, parsed.hostname, allow_private=allow_private)
 
 
 class GuardedNetworkBackend(httpcore.AsyncNetworkBackend):
