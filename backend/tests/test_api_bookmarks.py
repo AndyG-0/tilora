@@ -18,7 +18,7 @@ ICO = b"\x00\x00\x01\x00" + b"0" * 32
 @pytest.fixture
 def client(monkeypatch):
     # Test hostnames don't resolve; the address guard is covered by its own tests.
-    monkeypatch.setattr(bookmarks, "_is_blocked_address", lambda host: host == "blocked.test")
+    monkeypatch.setattr(safe_http, "is_blocked_address", lambda host, **_: host == "blocked.test")
     app = FastAPI()
     app.include_router(bookmarks.router)
     app.dependency_overrides[get_current_user] = lambda: {"id": "user-1", "name": "Alice", "role": "member"}
@@ -122,7 +122,7 @@ async def test_icon_fetch_refuses_a_host_that_resolves_to_loopback_at_connect_ti
         connected.append(host)
         raise httpcore.ConnectError("stop here")
 
-    monkeypatch.setattr(bookmarks, "_is_blocked_address", lambda host: False)
+    monkeypatch.setattr(safe_http, "is_blocked_address", lambda host, **_: False)
     monkeypatch.setattr(safe_http, "resolve", lambda host, port: ["127.0.0.1"])
     monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
 
@@ -137,7 +137,7 @@ async def test_icon_fetch_still_reaches_lan_addresses(monkeypatch):
         connected.append(host)
         raise httpcore.ConnectError("stop here")
 
-    monkeypatch.setattr(bookmarks, "_is_blocked_address", lambda host: False)
+    monkeypatch.setattr(safe_http, "is_blocked_address", lambda host, **_: False)
     monkeypatch.setattr(safe_http, "resolve", lambda host, port: ["192.168.1.10"])
     monkeypatch.setattr(httpcore.AnyIOBackend, "connect_tcp", fake_connect)
 
