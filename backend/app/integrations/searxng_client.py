@@ -10,14 +10,20 @@ import logging
 import re
 from html.parser import HTMLParser
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
+
+from app.integrations import safe_http
 
 logger = logging.getLogger(__name__)
 
 _DEFAULT_TIMEOUT_SECONDS = 10
 _DEFAULT_SEARCH_LIMIT = 5
 _DEFAULT_MAX_FETCH_CHARS = 4000
+_MAX_FETCH_BYTES = 1024 * 1024
+_MAX_FETCH_REDIRECTS = 5
+_VALID_TIME_RANGES = {"day", "week", "month", "year"}
 _USER_AGENT = "Tilora/1.0 (Smart Dashboard AI Assistant)"
 _BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -75,10 +81,37 @@ def extract_text_from_html(html_content: str) -> str:
         return re.sub(r"\s+", " ", text).strip()
 
 
-async def search(query: str, searxng_url: str, limit: int = _DEFAULT_SEARCH_LIMIT) -> list[dict[str, Any]]:
+def _format_unresponsive(raw: Any) -> list[str]:
+    """Turn SearXNG's `unresponsive_engines` ([[name, reason], ...]) into "name (reason)" strings."""
+    if not isinstance(raw, list):
+        return []
+    formatted: list[str] = []
+    for entry in raw:
+        if isinstance(entry, (list, tuple)) and entry:
+            name = str(entry[0])
+            reason = str(entry[1]) if len(entry) > 1 and entry[1] else ""
+            formatted.append(f"{name} ({reason})" if reason else name)
+        elif isinstance(entry, str):
+            formatted.append(entry)
+    return formatted
+
+
+async def search(
+    query: str,
+    searxng_url: str,
+    limit: int = _DEFAULT_SEARCH_LIMIT,
+    category: str | None = None,
+    time_range: str | None = None,
+) -> list[dict[str, Any]]:
     """Query SearXNG JSON API for web search results.
 
-    Returns a list of `{"title": ..., "url": ..., "snippet": ...}`.
+    `category` maps to SearXNG's `categories` (e.g. "news"); `time_range` is one
+    of day/week/month/year. Returns a list of `{"title", "url", "snippet"}`.
+
+    SearXNG answers HTTP 200 with an empty result list when its upstream
+    engines are rate-limited or CAPTCHA'd, naming them only in
+    `unresponsive_engines`. That case raises SearXNGError so callers don't
+    mistake "every engine was blocked" for "nothing exists".
     """
     clean_query = query.strip()
     if not clean_query:
@@ -89,11 +122,17 @@ async def search(query: str, searxng_url: str, limit: int = _DEFAULT_SEARCH_LIMI
         raise SearXNGError("Invalid SearXNG URL scheme. Must start with http:// or https://")
     search_url = f"{base_url}/search"
 
+    params: dict[str, str] = {"q": clean_query, "format": "json"}
+    if category and category.strip():
+        params["categories"] = category.strip().lower()
+    if time_range and time_range.strip().lower() in _VALID_TIME_RANGES:
+        params["time_range"] = time_range.strip().lower()
+
     async with httpx.AsyncClient(timeout=_DEFAULT_TIMEOUT_SECONDS) as client:
         try:
             response = await client.get(
                 search_url,
-                params={"q": clean_query, "format": "json"},
+                params=params,
                 headers={"User-Agent": _USER_AGENT},
             )
         except httpx.HTTPError as exc:
@@ -120,27 +159,82 @@ async def search(query: str, searxng_url: str, limit: int = _DEFAULT_SEARCH_LIMI
             if url:
                 results.append({"title": title, "url": url, "snippet": snippet})
 
+    unresponsive = _format_unresponsive(data.get("unresponsive_engines") if isinstance(data, dict) else None)
+    if unresponsive:
+        if not results:
+            raise SearXNGError(
+                "No results because the SearXNG search engines failed: "
+                + ", ".join(unresponsive)
+                + ". This is an upstream block or rate limit, not an absence of results."
+            )
+        logger.debug("SearXNG engines unresponsive for %r: %s", clean_query, ", ".join(unresponsive))
+
     return results
 
 
+def _is_http_url(url: str) -> bool:
+    parsed = urlsplit(url)
+    return parsed.scheme in ("http", "https") and bool(parsed.hostname)
+
+
+async def _get_capped(client: httpx.AsyncClient, url: str) -> tuple[httpx.Response, bytes] | str:
+    """GET following redirects by hand, reading at most `_MAX_FETCH_BYTES`.
+
+    Returns the final response and its (possibly cut-off) body, or an error
+    message. Every hop goes through the client's guarded transport.
+    """
+    current = url
+    for _ in range(_MAX_FETCH_REDIRECTS + 1):
+        if not _is_http_url(current):
+            return "Redirected to a URL that is not http:// or https://"
+        async with client.stream("GET", current) as response:
+            if response.is_redirect and response.next_request is not None:
+                current = str(response.next_request.url)
+                continue
+            if response.status_code >= 400:
+                return f"Web page returned HTTP {response.status_code}"
+            body = bytearray()
+            async for chunk in response.aiter_bytes():
+                body.extend(chunk)
+                if len(body) >= _MAX_FETCH_BYTES:
+                    del body[_MAX_FETCH_BYTES:]
+                    break
+            return response, bytes(body)
+    return "Too many redirects"
+
+
 async def fetch_page(url: str, max_chars: int = _DEFAULT_MAX_FETCH_CHARS) -> dict[str, Any]:
-    """Fetch and extract readable plain text content from a web page URL."""
+    """Fetch and extract readable plain text content from a web page URL.
+
+    The URL comes from the model, so from the user's prompt or from content
+    injected into search results and pages. Connections are therefore only
+    allowed to globally routable addresses (no loopback, LAN, link-local /
+    cloud metadata), checked against the exact IP connected to on every
+    redirect hop, and the body read is size-capped before it is decoded.
+    """
     clean_url = url.strip()
-    if not (clean_url.startswith("http://") or clean_url.startswith("https://")):
+    if not _is_http_url(clean_url):
         return {"url": clean_url, "error": "Invalid URL scheme. Must start with http:// or https://"}
 
-    async with httpx.AsyncClient(timeout=_DEFAULT_TIMEOUT_SECONDS, follow_redirects=True) as client:
-        try:
-            response = await client.get(clean_url, headers={"User-Agent": _BROWSER_USER_AGENT})
-        except httpx.HTTPError as exc:
-            logger.warning("Failed to fetch page %s: %s", clean_url, exc)
-            return {"url": clean_url, "error": f"Failed to reach web page: {exc}"}
+    try:
+        async with httpx.AsyncClient(
+            transport=safe_http.guarded_transport(allow_private=False),
+            timeout=_DEFAULT_TIMEOUT_SECONDS,
+            follow_redirects=False,
+            trust_env=False,
+            headers={"User-Agent": _BROWSER_USER_AGENT},
+        ) as client:
+            result = await _get_capped(client, clean_url)
+    except httpx.HTTPError as exc:
+        logger.warning("Failed to fetch page %s: %s", clean_url, exc)
+        return {"url": clean_url, "error": f"Failed to reach web page: {exc}"}
 
-    if response.status_code >= 400:
-        return {"url": clean_url, "error": f"Web page returned HTTP {response.status_code}"}
+    if isinstance(result, str):
+        return {"url": clean_url, "error": result}
+    response, body = result
 
     content_type = response.headers.get("content-type", "").lower()
-    text_content = response.text
+    text_content = body.decode(response.charset_encoding or "utf-8", errors="replace")
 
     if "text/html" in content_type or "<html" in text_content.lower()[:500]:
         text = extract_text_from_html(text_content)

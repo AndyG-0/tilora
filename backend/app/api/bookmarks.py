@@ -10,9 +10,9 @@ nothing goes through a third-party favicon service.
 Only image responses are ever passed back, fetches are size- and
 time-capped, and addresses that are never a legitimate site (loopback,
 link-local / cloud metadata, multicast, reserved) are refused, the same
-rule RSS feed URLs follow (both use `app.net_guard`). LAN addresses stay
-reachable on purpose: a bookmark to a NAS or router is the common case. The
-address rule is enforced where the socket is opened (`guarded_transport`), against the
+rule RSS feed URLs follow. LAN addresses stay reachable on purpose: a
+bookmark to a NAS or router is the common case. The address rule is
+enforced where the socket is opened (`app.integrations.safe_http`), against the
 exact IP connected to, so a hostname can't pass the check and then resolve
 somewhere else (DNS rebinding), and every redirect hop goes through it too.
 A site with no usable icon gets a 404, and the frontend shows its generic
@@ -30,7 +30,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from app.auth import get_current_user
-from app.net_guard import guarded_transport, is_allowed_url
+from app.integrations import safe_http
 from app.storage.cache import cache
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ def icon_candidates(html: str, page_url: str) -> list[str]:
 
 
 async def _is_allowed(url: str) -> bool:
-    return await is_allowed_url(url)
+    return await safe_http.is_allowed_url(url)
 
 
 async def _get(client: httpx.AsyncClient, url: str, max_bytes: int) -> tuple[httpx.Response, bytes] | None:
@@ -129,7 +129,7 @@ async def fetch_icon(url: str) -> tuple[bytes, str] | None:
     # An explicit transport also means no environment proxy can route around
     # the guard.
     async with httpx.AsyncClient(
-        transport=guarded_transport(),
+        transport=safe_http.guarded_transport(),
         timeout=_TIMEOUT,
         follow_redirects=False,
         headers={"User-Agent": _USER_AGENT},

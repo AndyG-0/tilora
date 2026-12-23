@@ -4,7 +4,7 @@ import httpcore
 import httpx
 import respx
 
-from app import net_guard
+from app.integrations import safe_http
 from app.plugins.rss import plugin as rss_plugin
 from app.plugins.rss.plugin import RSSPlugin
 from app.storage import db
@@ -312,8 +312,8 @@ async def test_get_summary_refuses_a_feed_host_that_rebinds_to_loopback(tmp_db, 
     # DNS rebinding: the up-front lookup says the host is fine, but by the
     # time the socket opens it resolves to loopback. No respx here: the
     # request has to reach the guarded transport to be refused there.
-    monkeypatch.setattr(net_guard, "is_blocked_address", lambda host: False)
-    monkeypatch.setattr(net_guard, "_resolve", lambda host, port: ["127.0.0.1"])
+    monkeypatch.setattr(safe_http, "is_blocked_address", lambda host, **_: False)
+    monkeypatch.setattr(safe_http, "resolve", lambda host, port: ["127.0.0.1"])
     connected: list[str] = []
 
     async def fake_connect(self, host, port, **kwargs):

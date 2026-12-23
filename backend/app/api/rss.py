@@ -21,7 +21,7 @@ async def _validate_feed_url(url: str) -> None:
     # Catch a bad feed at add time rather than letting it 500 the widget on
     # every later refresh — the settings editor is the only place a user can
     # fix or remove a broken url, so it needs to reject one up front. The
-    # address rule (app.net_guard) is enforced again on every refresh by the
+    # address rule (app.integrations.safe_http) is enforced again on every refresh by the
     # same fetch_feed, so passing here is not a lasting exemption.
     parsed_url = urlsplit(url)
     if parsed_url.scheme not in ("http", "https") or not parsed_url.hostname:

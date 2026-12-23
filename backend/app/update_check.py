@@ -113,7 +113,7 @@ def _current_commit() -> str:
             text=True,
             timeout=5,
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return ""
     return result.stdout.strip() if result.returncode == 0 else ""
 

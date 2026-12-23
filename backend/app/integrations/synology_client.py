@@ -235,14 +235,14 @@ async def test_connection(settings: dict[str, Any], widget_id: str) -> str:
 def _int(value: Any) -> int:
     try:
         return int(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return 0
 
 
 def _float_or_none(value: Any) -> float | None:
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -288,10 +288,6 @@ async def get_storage_overview(settings: dict[str, Any], widget_id: str) -> dict
         "disks": [_map_disk(d) for d in data.get("disks") or []],
         "pools": [_map_pool(p) for p in data.get("storagePools") or []],
     }
-
-
-async def get_storage(settings: dict[str, Any], widget_id: str) -> list[dict[str, Any]]:
-    return (await get_storage_overview(settings, widget_id))["volumes"]
 
 
 async def get_utilization(settings: dict[str, Any], widget_id: str) -> dict[str, Any]:

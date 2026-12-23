@@ -13,7 +13,7 @@ import feedparser
 import httpx
 
 from app.i18n import t
-from app.net_guard import guarded_transport, is_allowed_url
+from app.integrations import safe_http
 from app.plugins.base import Plugin, ToolDef
 from app.storage import db
 
@@ -37,7 +37,9 @@ class FeedTooLargeError(httpx.HTTPError):
 def feed_client() -> httpx.AsyncClient:
     # Redirects are followed by fetch_feed itself, one checked hop at a time;
     # the guarded transport re-checks the exact address each socket opens to.
-    return httpx.AsyncClient(transport=guarded_transport(), timeout=_TIMEOUT, follow_redirects=False)
+    return httpx.AsyncClient(
+        transport=safe_http.guarded_transport(), timeout=_TIMEOUT, follow_redirects=False, trust_env=False
+    )
 
 
 async def fetch_feed(client: httpx.AsyncClient, url: str) -> bytes:
@@ -50,7 +52,7 @@ async def fetch_feed(client: httpx.AsyncClient, url: str) -> bytes:
     """
     current = url
     for _ in range(_MAX_REDIRECTS + 1):
-        if not await is_allowed_url(current):
+        if not await safe_http.is_allowed_url(current):
             raise FeedNotAllowedError(f"{current} is not an allowed feed address")
         async with client.stream("GET", current) as response:
             if response.is_redirect and response.next_request is not None:

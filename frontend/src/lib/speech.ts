@@ -200,10 +200,6 @@ function pickBrowserVoice(selection?: VoiceSelection): SpeechSynthesisVoice | un
 let speaking = false;
 let currentRemoteAudio: HTMLAudioElement | null = null;
 
-export function isSpeaking(): boolean {
-	return speaking;
-}
-
 export function stopSpeaking(): void {
 	if (isSpeechSynthesisSupported()) {
 		try {
