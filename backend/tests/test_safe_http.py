@@ -81,3 +81,37 @@ async def test_guarded_backend_connects_to_the_checked_address(monkeypatch):
             await client.get("http://nas.test:5000/")
 
     assert connected == [("192.168.1.10", 5000)]
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "169.254.169.254", "::1", "224.0.0.1"])
+def test_is_blocked_address_blocks_loopback_link_local_and_multicast(host):
+    assert safe_http.is_blocked_address(host) is True
+
+
+@pytest.mark.parametrize("host", ["192.168.1.5", "10.0.0.5", "172.16.0.5"])
+def test_is_blocked_address_leaves_lan_unblocked_by_default(host):
+    assert safe_http.is_blocked_address(host) is False
+    assert safe_http.is_blocked_address(host, allow_private=False) is True
+
+
+def test_is_blocked_address_does_not_block_an_unresolvable_host(monkeypatch):
+    def fail(host, port):
+        raise OSError("no such host")
+
+    monkeypatch.setattr(safe_http, "resolve", fail)
+    assert safe_http.is_blocked_address("nowhere.test") is False
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("http://192.168.1.5/feed.xml", True),
+        ("https://10.0.0.5/", True),
+        ("http://127.0.0.1/", False),
+        ("http://169.254.169.254/latest/meta-data/", False),
+        ("ftp://192.168.1.5/", False),
+        ("http:///nohost", False),
+    ],
+)
+async def test_is_allowed_url(url, allowed):
+    assert await safe_http.is_allowed_url(url) is allowed

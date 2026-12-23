@@ -21,7 +21,6 @@ icon.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from html.parser import HTMLParser
 from typing import Any
@@ -30,7 +29,6 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
-from app.api.rss import _is_blocked_address
 from app.auth import get_current_user
 from app.integrations import safe_http
 from app.storage.cache import cache
@@ -85,10 +83,7 @@ def icon_candidates(html: str, page_url: str) -> list[str]:
 
 
 async def _is_allowed(url: str) -> bool:
-    parsed = urlsplit(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        return False
-    return not await asyncio.to_thread(_is_blocked_address, parsed.hostname)
+    return await safe_http.is_allowed_url(url)
 
 
 async def _get(client: httpx.AsyncClient, url: str, max_bytes: int) -> tuple[httpx.Response, bytes] | None:
