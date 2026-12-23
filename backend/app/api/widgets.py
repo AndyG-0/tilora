@@ -31,11 +31,6 @@ from app.scheduler import (
 from app.storage.cache import cache, cached_call, user_locale_cache_key
 from app.storage.db import (
     clear_widget_custom_name,
-    delete_custom_widget,
-    delete_hidden_widget_ids_for_widget,
-    delete_photo_index,
-    delete_widget_layout_for_widget,
-    delete_widget_settings,
     delete_widget_user_settings_for_widget,
     get_user,
     get_user_preferences,
@@ -44,6 +39,7 @@ from app.storage.db import (
     hide_widget,
     list_custom_widgets,
     list_widget_layouts,
+    purge_widget_rows,
     save_custom_widget,
     save_widget_custom_name,
     save_widget_layouts,
@@ -476,7 +472,6 @@ async def rename_widget(
         await asyncio.to_thread(save_widget_custom_name, widget_id, trimmed)
     else:
         await asyncio.to_thread(clear_widget_custom_name, widget_id)
-    await asyncio.to_thread(delete_widget_settings, widget_id)
     siblings = [p for p in registry.all() if type(p) is type(plugin)]
     return {"id": widget_id, "name": trimmed or display_names(siblings)[widget_id]}
 
@@ -590,23 +585,15 @@ async def purge_user_custom_widgets(user_id: str) -> None:
 
 
 async def purge_custom_widget(widget_id: str) -> None:
-    """Fully delete a UI-added widget: its row, every user's layout/hidden/
-    settings state for it, its live registry entry, schedule and caches.
+    """Fully delete a UI-added widget: every stored row for it (see
+    db._WIDGET_SCOPED_TABLES), its live registry entry, schedule and caches.
 
     Shared by remove_widget and user deletion (app.api.users/admin), which
     purges the departing user's private widgets rather than orphaning them.
     """
-    plugin = registry.get(widget_id)
-    await asyncio.to_thread(delete_custom_widget, widget_id)
-    await asyncio.to_thread(delete_widget_layout_for_widget, widget_id)
-    await asyncio.to_thread(delete_widget_user_settings_for_widget, widget_id)
-    await asyncio.to_thread(delete_hidden_widget_ids_for_widget, widget_id)
-    await asyncio.to_thread(clear_widget_custom_name, widget_id)
-    await asyncio.to_thread(delete_widget_settings, widget_id)
+    await asyncio.to_thread(purge_widget_rows, widget_id)
 
     registry.unregister(widget_id)
     unschedule_widget(widget_id)
-    if isinstance(plugin, PhotosPlugin):
-        await asyncio.to_thread(delete_photo_index, widget_id)
     cache.delete_prefix(f"summary:{widget_id}:")
     cache.delete_prefix(f"detail:{widget_id}:")
