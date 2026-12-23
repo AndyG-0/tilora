@@ -3,12 +3,50 @@
 // and `mobile-safari` (touch) projects.
 import { test, expect, type Locator, type Page } from '@playwright/test';
 
+type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+
+// A one-shot boundingBox() can return null or a mid-layout value: the page
+// loads the widget list twice at startup (widgets.ts's breakpoint
+// subscription and +layout.svelte's $user effect), so the grid can re-render
+// right after a tile first becomes visible. This polls until two
+// consecutive reads agree, then returns that box.
+async function settledBox(locator: Locator): Promise<Box> {
+	const reads: { previous: Box | null; current: Box | null } = { previous: null, current: null };
+	await expect
+		.poll(
+			async () => {
+				reads.previous = reads.current;
+				reads.current = await locator.boundingBox();
+				const { previous, current } = reads;
+				return (
+					current !== null &&
+					previous !== null &&
+					current.x === previous.x &&
+					current.y === previous.y &&
+					current.width === previous.width &&
+					current.height === previous.height
+				);
+			},
+			{ message: 'element layout never settled', intervals: [100] },
+		)
+		.toBe(true);
+	if (!reads.current) throw new Error('element has no bounding box');
+	return reads.current;
+}
+
+// Waits for edit mode to actually be on (the toggle's label flips) rather
+// than assuming the click has already re-rendered the grid with handles.
+async function enterEditMode(page: Page) {
+	await page.getByLabel('Rearrange tiles').click();
+	await expect(page.getByLabel('Done rearranging')).toBeVisible();
+}
+
 // Dispatches synthetic PointerEvents rather than driving page.mouse or real
 // TouchEvents. See CONTRIBUTING.md.
 async function dragGesture(page: Page, from: Locator, deltaX: number, deltaY: number, steps = 12) {
 	const pointerType = (await page.evaluate(() => 'ontouchstart' in window)) ? 'touch' : 'mouse';
-	const box = await from.boundingBox();
-	if (!box) throw new Error('drag source has no bounding box');
+	await expect(from).toBeVisible();
+	const box = await settledBox(from);
 	const startX = box.x + box.width / 2;
 	const startY = box.y + box.height / 2;
 
@@ -23,6 +61,9 @@ async function dragGesture(page: Page, from: Locator, deltaX: number, deltaY: nu
 	});
 
 	await from.dispatchEvent('pointerdown', opts(startX, startY));
+	// Fails here, with a clear locator in the error, if the app ignored the
+	// pointerdown, instead of later as an unchanged-size poll timeout.
+	await expect(page.locator('.cell.dragging, .cell.resizing')).toHaveCount(1);
 	for (let i = 1; i <= steps; i++) {
 		const x = startX + (deltaX * i) / steps;
 		const y = startY + (deltaY * i) / steps;
@@ -44,12 +85,11 @@ test.describe('dashboard tile editing', () => {
 	});
 
 	test('drag-to-rearrange swaps two tiles and persists', async ({ page }) => {
-		await page.getByLabel('Rearrange tiles').click();
+		await enterEditMode(page);
 		const clock = page.locator('[data-widget-id="clock"]');
 		const date = page.locator('[data-widget-id="date"]');
-		const clockBefore = await clock.boundingBox();
-		const dateBefore = await date.boundingBox();
-		if (!clockBefore || !dateBefore) throw new Error('tiles not laid out');
+		const clockBefore = await settledBox(clock);
+		const dateBefore = await settledBox(date);
 
 		await dragGesture(page, clock, dateBefore.x - clockBefore.x, dateBefore.y - clockBefore.y);
 
@@ -58,51 +98,48 @@ test.describe('dashboard tile editing', () => {
 
 		await page.reload();
 		await expect(clock).toBeVisible();
-		await page.getByLabel('Rearrange tiles').click();
-		const clockAfterReload = await clock.boundingBox();
-		expect(clockAfterReload?.x).toBe(dateBefore.x);
-		expect(clockAfterReload?.y).toBe(dateBefore.y);
+		await enterEditMode(page);
+		await expect.poll(async () => (await clock.boundingBox())?.x).toBe(dateBefore.x);
+		await expect.poll(async () => (await clock.boundingBox())?.y).toBe(dateBefore.y);
 	});
 
 	test('resizing a tile grows it and persists', async ({ page }) => {
-		await page.getByLabel('Rearrange tiles').click();
+		await enterEditMode(page);
 		const message = page.locator('[data-widget-id="message"]');
-		const before = await message.boundingBox();
-		if (!before) throw new Error('message tile not laid out');
-
 		const handle = message.locator('.resize-handle');
+		await expect(handle).toBeVisible();
+		const before = await settledBox(message);
+
 		await dragGesture(page, handle, 0, 150);
 
 		await expect.poll(async () => (await message.boundingBox())?.height).toBeGreaterThan(before.height);
-		const grownHeight = (await message.boundingBox())!.height;
+		const grownHeight = (await settledBox(message)).height;
 
 		await page.reload();
 		await expect(message).toBeVisible();
-		const afterReload = await message.boundingBox();
-		expect(afterReload?.height).toBeCloseTo(grownHeight, 0);
+		await expect.poll(async () => (await message.boundingBox())?.height).toBeCloseTo(grownHeight, 0);
 	});
 
 	test('resizing a tile into an occupied region pushes the sibling down and persists', async ({ page }) => {
-		await page.getByLabel('Rearrange tiles').click();
+		await enterEditMode(page);
 		// clock (col1,row1) sits directly above message (col1-2,row2) in the
 		// fixture — growing clock's rowSpan by one row lands it on message.
 		const clock = page.locator('[data-widget-id="clock"]');
 		const message = page.locator('[data-widget-id="message"]');
-		const messageBefore = await message.boundingBox();
-		if (!messageBefore) throw new Error('message tile not laid out');
-
 		const handle = clock.locator('.resize-handle');
+		await expect(handle).toBeVisible();
+		const messageBefore = await settledBox(message);
+
 		await dragGesture(page, handle, 0, 150);
 
 		await expect.poll(async () => (await message.boundingBox())?.y).toBeGreaterThan(messageBefore.y);
-		const clockAfterDrag = await clock.boundingBox();
-		const messageAfterDrag = await message.boundingBox();
-		expect(messageAfterDrag!.y).toBeGreaterThanOrEqual(clockAfterDrag!.y + clockAfterDrag!.height);
+		const clockAfterDrag = await settledBox(clock);
+		const messageAfterDrag = await settledBox(message);
+		expect(messageAfterDrag.y).toBeGreaterThanOrEqual(clockAfterDrag.y + clockAfterDrag.height);
 
 		await page.reload();
 		await expect(clock).toBeVisible();
-		const messageAfterReload = await message.boundingBox();
-		expect(messageAfterReload?.y).toBeCloseTo(messageAfterDrag!.y, 0);
+		await expect.poll(async () => (await message.boundingBox())?.y).toBeCloseTo(messageAfterDrag.y, 0);
 	});
 
 	test('adding a widget opens picker and places new tile on dashboard', async ({ page }) => {
