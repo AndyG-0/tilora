@@ -1175,6 +1175,47 @@ def test_remove_widget_deletes_per_user_settings(client, dashboard_yaml, tmp_db)
     assert db.get_widget_user_settings(TEST_USER_ID, "personal-stub") is None
 
 
+def test_remove_widget_deletes_its_rows_from_every_widget_scoped_table(client, dashboard_yaml, tmp_db):
+    db.save_custom_widget(
+        "personal-stub",
+        "personal-stub",
+        {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1},
+        None,
+        TEST_USER_ID,
+    )
+    registry.register(StubPersonalPlugin({"id": "personal-stub", "settings": {}}))
+    with db._connect() as conn:
+        for table, column in db._WIDGET_SCOPED_TABLES:
+            if table != "custom_widgets":
+                _insert_minimal_row(conn, table, {column: "personal-stub"})
+                _insert_minimal_row(conn, table, {column: "other-widget"})
+
+    response = client.delete("/api/widgets/personal-stub")
+
+    assert response.status_code == 200
+    with db._connect() as conn:
+        for table, column in db._WIDGET_SCOPED_TABLES:
+            ids = {row[0] for row in conn.execute(f"SELECT {column} FROM {table}")}
+            assert "personal-stub" not in ids, table
+            if table != "custom_widgets":
+                assert "other-widget" in ids, table
+
+
+def _insert_minimal_row(conn, table: str, values: dict) -> None:
+    """Insert a row into `table`, filling every NOT NULL column without a
+    default with a placeholder, so the test needn't know each table's shape."""
+    row = dict(values)
+    for _, name, col_type, notnull, default, pk in conn.execute(f"PRAGMA table_info({table})"):
+        if name in row or not notnull or default is not None:
+            continue
+        if col_type == "INTEGER" and pk:
+            continue
+        row[name] = 0 if col_type in ("INTEGER", "REAL") else f"x-{table}-{name}"
+    columns = ", ".join(row)
+    placeholders = ", ".join("?" for _ in row)
+    conn.execute(f"INSERT INTO {table} ({columns}) VALUES ({placeholders})", tuple(row.values()))
+
+
 def test_run_invalidates_cached_summary_and_detail(client, dashboard_yaml, tmp_db, monkeypatch):
     plugin = AIInsightsPlugin({"settings": {"title": "Briefing", "cron": "30 6 * * *", "prompt": "Say hello"}})
     registry.register(plugin)
@@ -1297,6 +1338,16 @@ def test_rename_widget_saves_custom_name(client, tmp_db):
     assert response.status_code == 200
     assert response.json() == {"id": "weather", "name": "Home"}
     assert db.list_widget_custom_names() == {"weather": "Home"}
+
+
+def test_rename_widget_keeps_saved_widget_settings(client, tmp_db):
+    registry.register(WeatherPlugin({"id": "weather", "settings": {"location_name": "Chicago, IL"}}))
+    db.save_widget_settings("weather", {"location_name": "Chicago, IL", "units": "metric"})
+
+    client.patch("/api/widgets/weather/name", json={"name": "Home"})
+    client.patch("/api/widgets/weather/name", json={"name": ""})
+
+    assert db.get_widget_settings("weather") == {"location_name": "Chicago, IL", "units": "metric"}
 
 
 def test_rename_widget_strips_whitespace(client, tmp_db):

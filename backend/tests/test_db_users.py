@@ -76,3 +76,28 @@ def test_delete_user_cascades_sessions_widget_layout_and_preferences(tmp_db):
     assert db.list_widget_layouts("alice", "wide") == {}
     assert db.hidden_widget_ids("alice") == set()
     assert db.get_user_preferences("alice") == db._DEFAULT_PREFERENCES
+
+
+def test_delete_user_removes_their_chores_rss_feeds_and_private_photo_index(tmp_db):
+    _create("alice", "Alice")
+    _create("bob", "Bob")
+    db.add_chore("chores", "alice", "Dishes")
+    db.add_chore("chores", "bob", "Laundry")
+    db.add_rss_feed("alice", "https://example.com/a.xml", "A")
+    db.add_rss_feed("bob", "https://example.com/b.xml", "B")
+    for user_id in ("alice", "bob", ""):
+        generation = db.begin_photo_index_scan("photos", user_id)
+        db.upsert_photo_index_chunk("photos", generation, [f"{user_id or 'shared'}.jpg"], 0, user_id)
+        db.finish_photo_index_scan("photos", generation, user_id)
+
+    db.delete_user("alice")
+
+    assert db.list_chores("chores", "alice") == []
+    assert db.list_rss_feeds("alice") == []
+    assert db.photo_index_photo_ids("photos", "alice") == []
+    assert db.photo_index_status("photos", "alice") is None
+    # Other users' rows and the household-shared index (user_id '') stay.
+    assert [c["text"] for c in db.list_chores("chores", "bob")] == ["Laundry"]
+    assert [f["url"] for f in db.list_rss_feeds("bob")] == ["https://example.com/b.xml"]
+    assert db.photo_index_photo_ids("photos", "bob") == ["bob.jpg"]
+    assert db.photo_index_photo_ids("photos", "") == ["shared.jpg"]

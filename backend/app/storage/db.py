@@ -1412,12 +1412,6 @@ def get_widget_settings(widget_id: str) -> dict[str, Any] | None:
     return None if row is None else json.loads(row["settings"])
 
 
-def delete_widget_settings(widget_id: str) -> None:
-    """Drop a widget's persisted settings override (on full deletion)."""
-    with _connect() as conn:
-        conn.execute("DELETE FROM widget_settings WHERE widget_id = ?", (widget_id,))
-
-
 def list_widget_settings() -> dict[str, dict[str, Any]]:
     """All widget_settings rows in one query, keyed by widget_id — for
     startup plugin loading, which otherwise calls `get_widget_settings` once
@@ -1531,12 +1525,6 @@ def get_widget_layout(user_id: str, breakpoint: str, widget_id: str) -> dict[str
             (user_id, breakpoint, widget_id),
         ).fetchone()
     return None if row is None else json.loads(row["layout"])
-
-
-def delete_widget_layout_for_widget(widget_id: str) -> None:
-    """Drop every (user, breakpoint) layout override for a widget that's been removed."""
-    with _connect() as conn:
-        conn.execute("DELETE FROM widget_layout WHERE widget_id = ?", (widget_id,))
 
 
 def list_widget_layouts(user_id: str, breakpoint: str) -> dict[str, dict[str, Any]]:
@@ -1721,15 +1709,6 @@ def photo_index_status(widget_id: str, user_id: str = "") -> dict[str, Any] | No
             (widget_id, user_id),
         ).fetchone()
     return None if row is None else dict(row)
-
-
-def delete_photo_index(widget_id: str) -> None:
-    """Drops every user's index rows for widget_id — used when the widget
-    itself is deleted, so intentionally not scoped to a single user_id.
-    """
-    with _connect() as conn:
-        conn.execute("DELETE FROM photo_index WHERE widget_id = ?", (widget_id,))
-        conn.execute("DELETE FROM photo_index_meta WHERE widget_id = ?", (widget_id,))
 
 
 def get_app_settings() -> dict[str, str]:
@@ -2224,12 +2203,54 @@ _USER_SCOPED_TABLES: tuple[tuple[str, str], ...] = (
     ("user_preferences", "user_id"),
     ("hidden_widget_ids", "user_id"),
     ("user_credentials", "user_id"),
+    # A user's own chores, on any Chores tile.
+    ("chores", "user_id"),
+    ("rss_feeds", "user_id"),
+    # icloud_private indexes are stored under the owning user's id; shared
+    # indexes use user_id '' and so are never matched here.
+    ("photo_index", "user_id"),
+    ("photo_index_meta", "user_id"),
 )
 
 _DEVICE_SCOPED_TABLES: tuple[tuple[str, str], ...] = (
     ("sessions", "device_id"),
     ("screensaver_settings", "device_id"),
 )
+
+# Every row that belongs to one widget instance, removed together by
+# purge_widget_rows when a UI-added tile is deleted. `alerts` rows are keyed
+# by the Alert tile that shows them (severe-weather alerts go to the Alert
+# tile's id, not the Weather tile's), so purging a Weather tile leaves them
+# alone, and purging an Alert tile drops alerts nobody could see any more.
+# tests/test_db_scoped_tables.py fails if a table gains a widget_id/user_id
+# column without being listed here, in _USER_SCOPED_TABLES, or on its
+# allowlist.
+_WIDGET_SCOPED_TABLES: tuple[tuple[str, str], ...] = (
+    ("custom_widgets", "id"),
+    ("widget_settings", "widget_id"),
+    ("widget_custom_names", "widget_id"),
+    ("widget_layout", "widget_id"),
+    ("widget_user_settings", "widget_id"),
+    ("hidden_widget_ids", "widget_id"),
+    ("photo_index", "widget_id"),
+    ("photo_index_meta", "widget_id"),
+    ("ai_runs", "widget_id"),
+    ("speedtest_runs", "widget_id"),
+    ("nasa_apod_fetches", "widget_id"),
+    ("artificial_analysis_fetches", "widget_id"),
+    ("chores", "widget_id"),
+    ("shopping_items", "widget_id"),
+    ("alerts", "widget_id"),
+    ("severe_weather_seen", "widget_id"),
+)
+
+
+def purge_widget_rows(widget_id: str) -> None:
+    """Delete every stored row of one widget in a single transaction, so a
+    failure partway through leaves the widget intact rather than half-deleted."""
+    with _connect() as conn:
+        for table, column in _WIDGET_SCOPED_TABLES:
+            conn.execute(f"DELETE FROM {table} WHERE {column} = ?", (widget_id,))
 
 
 def create_user(
