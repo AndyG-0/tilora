@@ -5,7 +5,7 @@ client the caller awaits directly — `speedtest-cli`'s API is fully
 synchronous and blocks on network I/O across its config fetch, server
 selection, and download/upload phases (tens of seconds total), so
 `run_speedtest()` is a plain blocking function. Callers run it off the
-event loop via `asyncio.to_thread` — see `app.scheduler.run_speedtest_widget`.
+event loop via `asyncio.to_thread` — see `SpeedtestPlugin.run_now`.
 """
 
 from __future__ import annotations

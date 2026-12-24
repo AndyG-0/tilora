@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal
 
 from fastapi import HTTPException
@@ -42,6 +42,23 @@ class ToolDef:
     #: reachable from any household member's chat. See ai/assistant.py's
     #: ask().
     requires_admin: bool = False
+
+
+@dataclass(frozen=True)
+class JobSpec:
+    """A background job a plugin wants the scheduler to run.
+
+    `id` must stay stable across releases (e.g. ``"speedtest:{widget_id}"``):
+    app.scheduler registers every job with ``replace_existing=True`` keyed by
+    it, and removes a deleted widget's jobs by it. `trigger` is an
+    APScheduler trigger; `options` are passed through to ``add_job`` as-is
+    (``max_instances``, ``coalesce``, ``next_run_time``, ...).
+    """
+
+    id: str
+    func: Callable[[], Awaitable[None]]
+    trigger: Any
+    options: dict[str, Any] = field(default_factory=dict)
 
 
 class Plugin(ABC):
@@ -91,6 +108,9 @@ class Plugin(ABC):
     #: so masking has to happen here. `_safe_settings()` below replaces each
     #: of these with a `has_<key>: bool` instead of passing the value through.
     secret_setting_keys: ClassVar[frozenset[str]] = frozenset()
+    #: True when `run_now()` is implemented, i.e. `POST /api/widgets/{id}/run`
+    #: may trigger this widget's background work on demand.
+    supports_run_now: ClassVar[bool] = False
 
     def __init__(self, config: dict[str, Any]):
         self.config = config
@@ -127,6 +147,29 @@ class Plugin(ABC):
     def get_ai_tools(self) -> list[ToolDef]:
         """Tools this plugin exposes to the AI layer. Optional to override."""
         return []
+
+    # --- lifecycle hooks: background jobs ---------------------------------
+    # app.scheduler.sync_jobs() registers jobs() when the widget is loaded at
+    # startup or added from the UI, and again whenever
+    # needs_reschedule() says a settings change affects them;
+    # app.scheduler.unschedule() removes them when the widget is deleted.
+
+    def jobs(self) -> list[JobSpec]:
+        """Background jobs this widget runs. Optional to override."""
+        return []
+
+    def needs_reschedule(self, changed_keys: set[str]) -> bool:
+        """Whether a settings change touching `changed_keys` should
+        re-register this widget's jobs (e.g. a new interval). Optional to
+        override; the settings themselves are already updated in place when
+        this is asked."""
+        return False
+
+    async def run_now(self) -> None:
+        """Run this widget's background work once, right away. Only called
+        when `supports_run_now` is True; must not raise, like the scheduled
+        job it usually shares a body with."""
+        raise NotImplementedError
 
     def _safe_settings(self) -> dict[str, Any]:
         """This plugin's settings with any `secret_setting_keys` masked.

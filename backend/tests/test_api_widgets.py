@@ -489,7 +489,7 @@ def test_update_settings_reindexes_when_a_source_relevant_key_changes(client, da
     plugin = PhotosPlugin({"id": "photos", "settings": {"provider": "local", "directory": "/a"}})
     registry.register(plugin)
     calls = []
-    monkeypatch.setattr(widgets, "schedule_photo_index", lambda p: calls.append(p.id))
+    monkeypatch.setattr(widgets, "sync_jobs", lambda p: calls.append(p.id))
 
     client.patch("/api/widgets/photos/settings", json={"directory": "/b"})
 
@@ -500,7 +500,7 @@ def test_update_settings_skips_reindex_for_unrelated_keys(client, dashboard_yaml
     plugin = PhotosPlugin({"id": "photos", "settings": {"provider": "local", "directory": "/a"}})
     registry.register(plugin)
     calls = []
-    monkeypatch.setattr(widgets, "schedule_photo_index", lambda p: calls.append(p.id))
+    monkeypatch.setattr(widgets, "sync_jobs", lambda p: calls.append(p.id))
 
     client.patch("/api/widgets/photos/settings", json={"interval_seconds": 15})
 
@@ -516,7 +516,7 @@ def test_update_settings_switches_photos_provider_to_personal_scope_without_admi
     # own Apple ID) was incorrectly rejected as a network-scope change.
     plugin = PhotosPlugin({"id": "photos", "settings": {"provider": "local", "directory": "/a"}})
     registry.register(plugin)
-    monkeypatch.setattr(widgets, "schedule_photo_index", lambda p: None)
+    monkeypatch.setattr(widgets, "sync_jobs", lambda p: None)
 
     response = member_client.patch("/api/widgets/photos/settings", json={"provider": "icloud_private"})
 
@@ -533,7 +533,7 @@ def test_update_settings_keeps_photos_provider_in_the_shared_tier(client, dashbo
     # the old provider forever.
     plugin = PhotosPlugin({"id": "photos", "settings": {"provider": "local", "directory": "/a"}})
     registry.register(plugin)
-    monkeypatch.setattr(widgets, "schedule_photo_index", lambda p: None)
+    monkeypatch.setattr(widgets, "sync_jobs", lambda p: None)
 
     client.patch("/api/widgets/photos/settings", json={"provider": "icloud_private"})
 
@@ -550,7 +550,7 @@ def test_update_settings_rejects_member_switching_photos_provider_back_to_local(
     # like any other network-scope write.
     plugin = PhotosPlugin({"id": "photos", "settings": {"provider": "icloud_private"}})
     registry.register(plugin)
-    monkeypatch.setattr(widgets, "schedule_photo_index", lambda p: None)
+    monkeypatch.setattr(widgets, "sync_jobs", lambda p: None)
 
     response = member_client.patch("/api/widgets/photos/settings", json={"provider": "local"})
 
@@ -562,7 +562,7 @@ def test_update_settings_reschedules_speedtest_when_interval_changes(client, das
     plugin = SpeedtestPlugin({"id": "speedtest", "settings": dict(SpeedtestPlugin.default_settings)})
     registry.register(plugin)
     calls = []
-    monkeypatch.setattr(widgets, "schedule_speedtest_widget", lambda p: calls.append(p.id))
+    monkeypatch.setattr(widgets, "sync_jobs", lambda p: calls.append(p.id))
 
     client.patch("/api/widgets/speedtest/settings", json={"interval_minutes": 30})
 
@@ -573,11 +573,37 @@ def test_update_settings_skips_speedtest_reschedule_for_unrelated_keys(client, d
     plugin = SpeedtestPlugin({"id": "speedtest", "settings": dict(SpeedtestPlugin.default_settings)})
     registry.register(plugin)
     calls = []
-    monkeypatch.setattr(widgets, "schedule_speedtest_widget", lambda p: calls.append(p.id))
+    monkeypatch.setattr(widgets, "sync_jobs", lambda p: calls.append(p.id))
 
     client.patch("/api/widgets/speedtest/settings", json={"title": "Home Internet"})
 
     assert calls == []
+
+
+def test_update_settings_reschedules_ai_widget_when_cron_changes(client, dashboard_yaml, tmp_db):
+    # Regression test: a cron change used to be saved but ignored until the
+    # backend restarted.
+    plugin = AIInsightsPlugin({"id": "ai-insights", "settings": dict(AIInsightsPlugin.default_settings)})
+    registry.register(plugin)
+    scheduler_module.sync_jobs(plugin)
+
+    response = client.patch("/api/widgets/ai-insights/settings", json={"cron": "15 7 * * *"})
+
+    assert response.status_code == 200
+    trigger = scheduler_module.scheduler.get_job("ai-widget:ai-insights").trigger
+    assert str(trigger.fields[trigger.FIELD_NAMES.index("hour")]) == "7"
+    assert str(trigger.fields[trigger.FIELD_NAMES.index("minute")]) == "15"
+
+
+def test_update_settings_rejects_an_invalid_ai_widget_cron(client, dashboard_yaml, tmp_db):
+    plugin = AIInsightsPlugin({"id": "ai-insights", "settings": dict(AIInsightsPlugin.default_settings)})
+    registry.register(plugin)
+
+    response = client.patch("/api/widgets/ai-insights/settings", json={"cron": "every morning"})
+
+    assert response.status_code == 400
+    assert plugin.cron == AIInsightsPlugin.default_settings["cron"]
+    assert db.get_widget_settings("ai-insights") is None
 
 
 def test_summary_requires_login(unauthenticated_client, dashboard_yaml):
@@ -727,11 +753,11 @@ def test_run_triggers_generation_and_returns_fresh_detail(client, dashboard_yaml
     plugin = AIInsightsPlugin({"settings": {"title": "Briefing", "cron": "30 6 * * *", "prompt": "Say hello"}})
     registry.register(plugin)
 
-    async def fake_run_ai_widget(run_plugin):
+    async def fake_run_now(run_plugin):
         assert run_plugin is plugin
         db.record_ai_run(run_plugin.id, {"text": "Fresh briefing"})
 
-    monkeypatch.setattr(widgets, "run_ai_widget", fake_run_ai_widget)
+    monkeypatch.setattr(AIInsightsPlugin, "run_now", fake_run_now)
 
     response = client.post("/api/widgets/ai-insights/run")
 
@@ -743,13 +769,13 @@ def test_run_triggers_speedtest_and_returns_fresh_detail(client, dashboard_yaml,
     plugin = SpeedtestPlugin({"id": "speedtest", "settings": dict(SpeedtestPlugin.default_settings)})
     registry.register(plugin)
 
-    async def fake_run_speedtest_widget(run_plugin):
+    async def fake_run_now(run_plugin):
         assert run_plugin is plugin
         db.record_speedtest_run(
             run_plugin.id, download_mbps=250.0, upload_mbps=25.0, ping_ms=8.0, server_name="Fresh ISP"
         )
 
-    monkeypatch.setattr(widgets, "run_speedtest_widget", fake_run_speedtest_widget)
+    monkeypatch.setattr(SpeedtestPlugin, "run_now", fake_run_now)
 
     response = client.post("/api/widgets/speedtest/run")
 
@@ -862,6 +888,21 @@ def test_add_widget_schedules_speedtest_interval_job(client, dashboard_yaml, tmp
         widget_id = response.json()["id"]
 
         assert scheduler_module.scheduler.get_job(f"speedtest:{widget_id}") is not None
+    finally:
+        scheduler_module.scheduler.remove_all_jobs()
+
+
+def test_add_widget_schedules_severe_weather_job(client, dashboard_yaml, tmp_db):
+    # Regression test: a Weather tile added from the UI used to get no
+    # severe-weather job until the backend restarted.
+    try:
+        response = client.post(
+            "/api/widgets",
+            json={"type": "weather", "layout": {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}},
+        )
+        widget_id = response.json()["id"]
+
+        assert scheduler_module.scheduler.get_job(f"severe-weather:{widget_id}") is not None
     finally:
         scheduler_module.scheduler.remove_all_jobs()
 
@@ -1085,6 +1126,20 @@ def test_remove_widget_deletes_custom_widget_entirely(client, dashboard_yaml, tm
     assert db.hidden_widget_ids(TEST_USER_ID) == set()
 
 
+def test_remove_widget_unschedules_its_jobs(client, dashboard_yaml, tmp_db):
+    add_response = client.post(
+        "/api/widgets",
+        json={"type": "weather", "layout": {"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}},
+    )
+    widget_id = add_response.json()["id"]
+    assert scheduler_module.scheduler.get_job(f"severe-weather:{widget_id}") is not None
+
+    response = client.delete(f"/api/widgets/{widget_id}")
+
+    assert response.status_code == 200
+    assert scheduler_module.scheduler.get_job(f"severe-weather:{widget_id}") is None
+
+
 def test_remove_widget_admin_force_deletes_widget_owned_by_another_user(client, dashboard_yaml, tmp_db):
     db.save_custom_widget(
         "personal-stub",
@@ -1223,10 +1278,10 @@ def test_run_invalidates_cached_summary_and_detail(client, dashboard_yaml, tmp_d
     client.get("/api/widgets/ai-insights/summary")
     client.get("/api/widgets/ai-insights/detail")
 
-    async def fake_run_ai_widget(run_plugin):
+    async def fake_run_now(run_plugin):
         db.record_ai_run(run_plugin.id, {"text": "Fresh briefing"})
 
-    monkeypatch.setattr(widgets, "run_ai_widget", fake_run_ai_widget)
+    monkeypatch.setattr(AIInsightsPlugin, "run_now", fake_run_now)
     client.post("/api/widgets/ai-insights/run")
 
     assert client.get("/api/widgets/ai-insights/summary").json()["text"] == "Fresh briefing"

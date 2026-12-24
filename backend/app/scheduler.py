@@ -1,37 +1,25 @@
-"""APScheduler wiring: runs each AI-capable widget's prompt on its cron."""
+"""APScheduler wiring: registers each widget's background jobs.
+
+Which jobs a widget has is up to its plugin (see `Plugin.jobs()`); this
+module only adds and removes them, so a new plugin with background work
+needs no changes here.
+"""
 
 from __future__ import annotations
 
-import asyncio
 import logging
-from datetime import datetime
-from typing import Any
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
-from app.ai import assistant
-from app.i18n import DEFAULT_LOCALE, LANGUAGE_NAMES
-from app.integrations import speedtest_runner
-from app.plugins.ai_insights.plugin import AIInsightsPlugin
-from app.plugins.base import registry
+from app.plugins.base import Plugin, registry
 from app.plugins.photos.indexer import index_photos
 from app.plugins.photos.plugin import PhotosPlugin
-from app.plugins.speedtest.plugin import SpeedtestPlugin
-from app.plugins.weather.plugin import WeatherPlugin
-from app.storage import db
 from app.storage.cache import cache
 
 logger = logging.getLogger(__name__)
 
 scheduler = AsyncIOScheduler()
-
-# The Alert plugin's fixed widget id (see app.plugins.alert.plugin) — severe
-# weather signals are raised onto it directly, the same way POST /api/alerts
-# does, rather than through the AI tool-calling layer.
-ALERT_WIDGET_ID = "alert"
-_SEVERE_WEATHER_ALERT_EXPIRES_MINUTES = 360
 
 # Cheap enough (one in-memory dict scan) that more frequent sweeping isn't
 # warranted — this just bounds worst-case growth between the lazy,
@@ -39,83 +27,31 @@ _SEVERE_WEATHER_ALERT_EXPIRES_MINUTES = 360
 _CACHE_SWEEP_INTERVAL_MINUTES = 15
 
 
-async def _resolve_ai_widget_user(plugin_id: str) -> dict[str, Any] | None:
-    custom_widgets = await asyncio.to_thread(db.list_custom_widgets)
-    custom = next((w for w in custom_widgets if w["id"] == plugin_id), None)
-    if custom and custom.get("owner_user_id"):
-        user = await asyncio.to_thread(db.get_user, custom["owner_user_id"])
-        if user:
-            return user
+def sync_jobs(plugin: Plugin) -> None:
+    """Registers (or replaces, by job id) every job `plugin.jobs()` declares.
 
-    users = await asyncio.to_thread(db.list_users)
-    if not users:
-        return None
-    admin_user = next((u for u in users if u.get("role") == "admin"), users[0])
-    return admin_user
-
-
-async def run_ai_widget(plugin: AIInsightsPlugin) -> None:
-    try:
-        system_prompt = None
-        if plugin.language != DEFAULT_LOCALE:
-            language_name = LANGUAGE_NAMES.get(plugin.language, plugin.language)
-            system_prompt = f"Respond in {language_name}."
-        user = await _resolve_ai_widget_user(plugin.id)
-        result = await assistant.ask(
-            plugin.prompt,
-            system_prompt=system_prompt,
-            user=user,
-            allowed_widget_ids=plugin.topics or None,
-        )
-        await asyncio.to_thread(db.record_ai_run, plugin.id, {"text": result.text})
-        logger.info("AI widget '%s' ran successfully", plugin.id)
-    except Exception:
-        logger.exception("AI widget '%s' failed to run", plugin.id)
-
-
-def schedule_ai_widget(plugin: AIInsightsPlugin) -> None:
-    scheduler.add_job(
-        run_ai_widget,
-        trigger=CronTrigger.from_crontab(plugin.cron),
-        args=[plugin],
-        id=f"ai-widget:{plugin.id}",
-        replace_existing=True,
-    )
-
-
-def schedule_ai_widgets() -> None:
-    for plugin in registry.all():
-        if isinstance(plugin, AIInsightsPlugin):
-            schedule_ai_widget(plugin)
-
-
-def schedule_photo_index(plugin: PhotosPlugin, run_immediately: bool = True) -> None:
-    """Registers/replaces plugin's interval index-refresh job.
-
-    Called at startup for every configured photos widget, when a photos
-    widget is added, and whenever its source-relevant settings change —
-    `run_immediately` (default True) makes the first scan happen right
-    away instead of waiting a full interval. Re-registering also resets
-    the interval clock from "now", avoiding a near-immediate duplicate
-    scan right after a manual one.
+    Called for every widget at startup, when a widget is added from the UI,
+    and after a settings change its plugin says needs a reschedule.
     """
-    kwargs = {"next_run_time": datetime.now()} if run_immediately else {}
-    scheduler.add_job(
-        index_photos,
-        trigger=IntervalTrigger(seconds=plugin.index_refresh_seconds),
-        args=[plugin],
-        id=f"photo-index:{plugin.id}",
-        replace_existing=True,
-        max_instances=1,
-        coalesce=True,
-        **kwargs,
-    )
+    for spec in plugin.jobs():
+        # Before scheduler.start(), add_job only queues the job, and
+        # replace_existing isn't applied until start, so get_job() would
+        # still return the old one. Removing it first replaces it either way.
+        if scheduler.get_job(spec.id):
+            scheduler.remove_job(spec.id)
+        scheduler.add_job(spec.func, trigger=spec.trigger, id=spec.id, replace_existing=True, **spec.options)
 
 
-def schedule_photo_index_widgets() -> None:
+def sync_all_jobs() -> None:
     for plugin in registry.all():
-        if isinstance(plugin, PhotosPlugin):
-            schedule_photo_index(plugin)
+        sync_jobs(plugin)
+
+
+def unschedule(plugin: Plugin) -> None:
+    """Removes `plugin`'s jobs; a no-op for any job it doesn't currently have."""
+    for spec in plugin.jobs():
+        if scheduler.get_job(spec.id):
+            scheduler.remove_job(spec.id)
 
 
 def schedule_immediate_user_photo_index(plugin: PhotosPlugin, user_id: str) -> None:
@@ -133,81 +69,6 @@ def schedule_immediate_user_photo_index(plugin: PhotosPlugin, user_id: str) -> N
         id=f"photo-index:{plugin.id}:{user_id}",
         replace_existing=True,
     )
-
-
-async def run_speedtest_widget(plugin: SpeedtestPlugin) -> None:
-    try:
-        result = await asyncio.to_thread(speedtest_runner.run_speedtest)
-        await asyncio.to_thread(db.record_speedtest_run, plugin.id, **result)
-        logger.info("Speedtest widget '%s' ran successfully", plugin.id)
-    except Exception:
-        logger.exception("Speedtest widget '%s' failed to run", plugin.id)
-
-
-def schedule_speedtest_widget(plugin: SpeedtestPlugin) -> None:
-    scheduler.add_job(
-        run_speedtest_widget,
-        trigger=IntervalTrigger(minutes=plugin.interval_minutes),
-        args=[plugin],
-        id=f"speedtest:{plugin.id}",
-        replace_existing=True,
-        max_instances=1,
-        coalesce=True,
-    )
-
-
-def schedule_speedtest_widgets() -> None:
-    for plugin in registry.all():
-        if isinstance(plugin, SpeedtestPlugin):
-            schedule_speedtest_widget(plugin)
-
-
-async def run_severe_weather_check(plugin: WeatherPlugin) -> None:
-    if not plugin.config["settings"].get("severe_weather_alerts", True):
-        return
-    if registry.get(ALERT_WIDGET_ID) is None:
-        logger.debug("No Alert widget registered — skipping severe weather check for '%s'", plugin.id)
-        return
-
-    try:
-        signals = await plugin.get_severe_weather_signals()
-    except Exception:
-        logger.exception("Severe weather check failed for widget '%s'", plugin.id)
-        return
-
-    for signal in signals:
-        already_seen = await asyncio.to_thread(db.has_seen_severe_weather_alert, plugin.id, signal["key"])
-        if already_seen:
-            continue
-        await asyncio.to_thread(
-            db.create_alert,
-            ALERT_WIDGET_ID,
-            signal["message"],
-            signal["severity"],
-            _SEVERE_WEATHER_ALERT_EXPIRES_MINUTES,
-        )
-        await asyncio.to_thread(db.mark_severe_weather_alert_seen, plugin.id, signal["key"])
-        cache.delete_prefix(f"summary:{ALERT_WIDGET_ID}:")
-        cache.delete_prefix(f"detail:{ALERT_WIDGET_ID}:")
-        logger.info("Severe weather alert raised for widget '%s': %s", plugin.id, signal["key"])
-
-
-def schedule_severe_weather_widget(plugin: WeatherPlugin) -> None:
-    scheduler.add_job(
-        run_severe_weather_check,
-        trigger=IntervalTrigger(minutes=15),
-        args=[plugin],
-        id=f"severe-weather:{plugin.id}",
-        replace_existing=True,
-        max_instances=1,
-        coalesce=True,
-    )
-
-
-def schedule_severe_weather_widgets() -> None:
-    for plugin in registry.all():
-        if isinstance(plugin, WeatherPlugin):
-            schedule_severe_weather_widget(plugin)
 
 
 def run_cache_sweep() -> None:
@@ -228,15 +89,3 @@ def schedule_cache_sweep() -> None:
         max_instances=1,
         coalesce=True,
     )
-
-
-def unschedule_widget(widget_id: str) -> None:
-    """No-op for any job the widget never had (e.g. not an AI/photos/speedtest widget)."""
-    for job_id in (
-        f"ai-widget:{widget_id}",
-        f"photo-index:{widget_id}",
-        f"speedtest:{widget_id}",
-        f"severe-weather:{widget_id}",
-    ):
-        if scheduler.get_job(job_id):
-            scheduler.remove_job(job_id)

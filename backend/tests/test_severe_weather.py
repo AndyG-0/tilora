@@ -8,6 +8,7 @@ from app.integrations import nws_client
 from app.plugins.alert.plugin import AlertPlugin
 from app.plugins.base import registry
 from app.plugins.weather.plugin import (
+    ALERT_WIDGET_ID,
     FORECAST_URL,
     WeatherPlugin,
     _forecast_severe_weather_signals,
@@ -186,10 +187,10 @@ async def test_get_severe_weather_signals_reuses_the_cached_forecast_fetch():
     assert forecast_route.calls.call_count == 1
 
 
-# --- scheduler.run_severe_weather_check --------------------------------------
+# --- WeatherPlugin.check_severe_weather --------------------------------------
 
 
-async def test_run_severe_weather_check_creates_alert_for_new_signal(tmp_db, monkeypatch):
+async def test_check_severe_weather_creates_alert_for_new_signal(tmp_db, monkeypatch):
     weather_plugin = make_plugin()
     registry.register(weather_plugin)
     registry.register(make_alert_plugin())
@@ -199,16 +200,16 @@ async def test_run_severe_weather_check_creates_alert_for_new_signal(tmp_db, mon
 
     monkeypatch.setattr(WeatherPlugin, "get_severe_weather_signals", fake_signals)
 
-    await scheduler_module.run_severe_weather_check(weather_plugin)
+    await weather_plugin.check_severe_weather()
 
-    alerts = db.list_active_alerts(scheduler_module.ALERT_WIDGET_ID)
+    alerts = db.list_active_alerts(ALERT_WIDGET_ID)
     assert len(alerts) == 1
     assert alerts[0]["message"] == "Tornado Warning"
     assert alerts[0]["severity"] == "critical"
     assert db.has_seen_severe_weather_alert(weather_plugin.id, "nws:abc")
 
 
-async def test_run_severe_weather_check_dedups_on_second_poll(tmp_db, monkeypatch):
+async def test_check_severe_weather_dedups_on_second_poll(tmp_db, monkeypatch):
     weather_plugin = make_plugin()
     registry.register(weather_plugin)
     registry.register(make_alert_plugin())
@@ -218,14 +219,14 @@ async def test_run_severe_weather_check_dedups_on_second_poll(tmp_db, monkeypatc
 
     monkeypatch.setattr(WeatherPlugin, "get_severe_weather_signals", fake_signals)
 
-    await scheduler_module.run_severe_weather_check(weather_plugin)
-    await scheduler_module.run_severe_weather_check(weather_plugin)
+    await weather_plugin.check_severe_weather()
+    await weather_plugin.check_severe_weather()
 
-    alerts = db.list_active_alerts(scheduler_module.ALERT_WIDGET_ID)
+    alerts = db.list_active_alerts(ALERT_WIDGET_ID)
     assert len(alerts) == 1
 
 
-async def test_run_severe_weather_check_noop_when_disabled(tmp_db, monkeypatch):
+async def test_check_severe_weather_noop_when_disabled(tmp_db, monkeypatch):
     weather_plugin = make_plugin(severe_weather_alerts=False)
     registry.register(weather_plugin)
     registry.register(make_alert_plugin())
@@ -238,13 +239,13 @@ async def test_run_severe_weather_check_noop_when_disabled(tmp_db, monkeypatch):
 
     monkeypatch.setattr(WeatherPlugin, "get_severe_weather_signals", fake_signals)
 
-    await scheduler_module.run_severe_weather_check(weather_plugin)
+    await weather_plugin.check_severe_weather()
 
     assert called is False
-    assert db.list_active_alerts(scheduler_module.ALERT_WIDGET_ID) == []
+    assert db.list_active_alerts(ALERT_WIDGET_ID) == []
 
 
-async def test_run_severe_weather_check_noop_when_no_alert_widget(tmp_db, monkeypatch):
+async def test_check_severe_weather_noop_when_no_alert_widget(tmp_db, monkeypatch):
     weather_plugin = make_plugin()
     registry.register(weather_plugin)
     called = False
@@ -256,12 +257,12 @@ async def test_run_severe_weather_check_noop_when_no_alert_widget(tmp_db, monkey
 
     monkeypatch.setattr(WeatherPlugin, "get_severe_weather_signals", fake_signals)
 
-    await scheduler_module.run_severe_weather_check(weather_plugin)  # must not raise
+    await weather_plugin.check_severe_weather()  # must not raise
 
     assert called is False
 
 
-async def test_run_severe_weather_check_swallows_exceptions(tmp_db, monkeypatch):
+async def test_check_severe_weather_swallows_exceptions(tmp_db, monkeypatch):
     weather_plugin = make_plugin()
     registry.register(weather_plugin)
     registry.register(make_alert_plugin())
@@ -271,45 +272,33 @@ async def test_run_severe_weather_check_swallows_exceptions(tmp_db, monkeypatch)
 
     monkeypatch.setattr(WeatherPlugin, "get_severe_weather_signals", failing_signals)
 
-    await scheduler_module.run_severe_weather_check(weather_plugin)  # must not raise
+    await weather_plugin.check_severe_weather()  # must not raise
 
-    assert db.list_active_alerts(scheduler_module.ALERT_WIDGET_ID) == []
+    assert db.list_active_alerts(ALERT_WIDGET_ID) == []
 
 
 # --- scheduler job registration ----------------------------------------------
 
 
-def test_schedule_severe_weather_widgets_only_schedules_weather_plugins():
-    from app.plugins.speedtest.plugin import SpeedtestPlugin
-
-    registry.register(make_plugin())
-    registry.register(SpeedtestPlugin({"id": "speedtest", "settings": {"title": "Speedtest", "interval_minutes": 60}}))
-
-    scheduler_module.schedule_severe_weather_widgets()
-    try:
-        job_ids = {job.id for job in scheduler_module.scheduler.get_jobs()}
-        assert job_ids == {"severe-weather:weather"}
-    finally:
-        scheduler_module.scheduler.remove_all_jobs()
-
-
-def test_schedule_severe_weather_widget_uses_15_minute_interval():
+def test_severe_weather_job_runs_the_check_every_15_minutes():
     plugin = make_plugin()
 
-    scheduler_module.schedule_severe_weather_widget(plugin)
-    try:
-        job = scheduler_module.scheduler.get_job("severe-weather:weather")
-        assert job.trigger.interval.total_seconds() == 15 * 60
-    finally:
-        scheduler_module.scheduler.remove_all_jobs()
+    scheduler_module.sync_jobs(plugin)
+
+    job = scheduler_module.scheduler.get_job("severe-weather:weather")
+    assert job.func == plugin.check_severe_weather
+    assert job.trigger.interval.total_seconds() == 15 * 60
 
 
-def test_unschedule_widget_removes_severe_weather_job():
+def test_weather_settings_changes_need_no_reschedule():
+    # severe_weather_alerts is read on each run, not baked into the job.
+    assert not make_plugin().needs_reschedule({"severe_weather_alerts", "latitude", "longitude"})
+
+
+def test_unschedule_removes_severe_weather_job():
     plugin = make_plugin()
-    scheduler_module.schedule_severe_weather_widget(plugin)
-    try:
-        scheduler_module.unschedule_widget("weather")
+    scheduler_module.sync_jobs(plugin)
 
-        assert scheduler_module.scheduler.get_job("severe-weather:weather") is None
-    finally:
-        scheduler_module.scheduler.remove_all_jobs()
+    scheduler_module.unschedule(plugin)
+
+    assert scheduler_module.scheduler.get_job("severe-weather:weather") is None
