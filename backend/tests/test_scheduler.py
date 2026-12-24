@@ -95,6 +95,16 @@ def test_unschedule_removes_only_that_plugins_jobs():
     assert scheduler_module.scheduler.get_job("photo-index:photos") is not None
 
 
+def test_unschedule_still_removes_jobs_when_settings_cannot_build_a_trigger():
+    plugin = make_speedtest_plugin()
+    scheduler_module.sync_jobs(plugin)
+    plugin.config["settings"]["interval_minutes"] = "not a number"
+
+    scheduler_module.unschedule(plugin)  # must not raise
+
+    assert scheduler_module.scheduler.get_job("speedtest:speedtest") is None
+
+
 def test_unschedule_is_a_noop_for_jobs_never_scheduled():
     scheduler_module.unschedule(make_speedtest_plugin())  # must not raise
     scheduler_module.unschedule(ClockPlugin({"id": "clock", "settings": {}}))  # must not raise
@@ -126,6 +136,10 @@ def test_ai_validate_settings_rejects_a_bad_cron():
 
     with pytest.raises(ValueError, match="Invalid cron"):
         plugin.validate_settings({"cron": "61 * * * *"})
+    with pytest.raises(ValueError, match="must be a string"):
+        plugin.validate_settings({"cron": 5})
+    with pytest.raises(ValueError, match="must be a string"):
+        plugin.validate_settings({"cron": None})
     plugin.validate_settings({"cron": "*/5 * * * *"})  # must not raise
     plugin.validate_settings({"prompt": "Hi"})  # must not raise
 

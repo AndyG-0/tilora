@@ -49,9 +49,17 @@ def sync_all_jobs() -> None:
 
 def unschedule(plugin: Plugin) -> None:
     """Removes `plugin`'s jobs; a no-op for any job it doesn't currently have."""
-    for spec in plugin.jobs():
-        if scheduler.get_job(spec.id):
-            scheduler.remove_job(spec.id)
+    try:
+        job_ids = [spec.id for spec in plugin.jobs()]
+    except Exception:
+        # A saved setting jobs() can't build a trigger from (e.g. a
+        # non-numeric interval) must not block deleting the widget: fall back
+        # to the jobs whose func is one of this plugin's own methods.
+        logger.exception("Could not list jobs for widget '%s'; removing its jobs by owner", plugin.id)
+        job_ids = [job.id for job in scheduler.get_jobs() if getattr(job.func, "__self__", None) is plugin]
+    for job_id in job_ids:
+        if scheduler.get_job(job_id):
+            scheduler.remove_job(job_id)
 
 
 def schedule_immediate_user_photo_index(plugin: PhotosPlugin, user_id: str) -> None:

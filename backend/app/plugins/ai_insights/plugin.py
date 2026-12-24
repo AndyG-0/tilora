@@ -75,10 +75,13 @@ class AIInsightsPlugin(Plugin):
         # A bad cron would otherwise be saved and then fail when the job is
         # rescheduled (and again on every startup).
         if "cron" in payload:
+            cron = payload["cron"]
+            if not isinstance(cron, str):
+                raise ValueError("cron must be a string like '0 8 * * *'")
             try:
-                CronTrigger.from_crontab(payload["cron"])
-            except (TypeError, ValueError) as exc:
-                raise ValueError(f"Invalid cron expression '{payload['cron']}': {exc}") from exc
+                CronTrigger.from_crontab(cron)
+            except ValueError as exc:
+                raise ValueError(f"Invalid cron expression '{cron}': {exc}") from exc
 
     def jobs(self) -> list[JobSpec]:
         return [
