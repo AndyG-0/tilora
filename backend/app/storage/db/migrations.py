@@ -219,6 +219,46 @@ _SINGLETON_PRIMARY_HOST_KEY = {
 }
 
 
+# What migration 007 needs from each LAN-device plugin class, frozen here so
+# the migration does the same thing on every upgrade no matter how the plugins
+# change later. Copied from each class's `network_default_settings` (the
+# connection keys and their defaults) and `name` (the integration's display
+# name) as they were when the migration was frozen. None of these plugins'
+# `default_settings` set a connection key, so they don't affect the result.
+# Plugin type -> (display name, connection defaults), in the order the
+# migration originally walked them (the plugin registry's order).
+_MIGRATION_007_SINGLETON_PLUGINS: dict[str, tuple[str, dict[str, Any]]] = {
+    "jellyfin": (
+        "Jellyfin",
+        {
+            "host": "",
+            "port": 8096,
+            "use_https": False,
+            "auth_mode": "api_key",
+            "api_key": "",
+            "username": "",
+            "password": "",
+        },
+    ),
+    "hdhomerun": (
+        "HDHomeRun",
+        {"tuner_host": "", "tuner_port": 80, "dvr_host": "", "dvr_port": 59090, "epg_url": ""},
+    ),
+    "pihole": ("Pi-hole", {"host": "", "port": 80, "use_https": False, "password": ""}),
+    "synology": ("Synology", {"host": "", "port": 5000, "use_https": False, "username": "", "password": ""}),
+    "asus_router": ("Asus Router", {"host": "", "ssh_port": 22, "username": "", "password": ""}),
+}
+# The container plugin isn't a singleton: each container widget gets its own
+# integration, so it's handled separately below.
+_MIGRATION_007_CONTAINER_DEFAULTS: dict[str, Any] = {
+    "engine": "docker",
+    "connection": "socket",
+    "socket_path": "/var/run/docker.sock",
+    "host": "",
+    "port": 2375,
+}
+
+
 # Connection settings (host, port, credentials) for the six LAN-device plugin
 # types moved out of per-widget settings into a shared `network_integrations`
 # row per physical device, edited once instead of per widget instance (see
@@ -237,7 +277,6 @@ def _migration_007_extract_network_integrations(conn: sqlite3.Connection) -> Non
     from uuid import uuid4
 
     from app.config import DASHBOARD_CONFIG_PATH, load_dashboard_config
-    from app.plugins.registry_types import PLUGIN_CLASSES_BY_TYPE
     from app.storage.db import _encrypt_network_integration_settings
 
     # dashboard.yaml is gitignored (a per-deployment file; docker-entrypoint.sh
@@ -277,21 +316,18 @@ def _migration_007_extract_network_integrations(conn: sqlite3.Connection) -> Non
             (id_, type_, name, json.dumps(stored)),
         )
 
-    for type_, plugin_cls in PLUGIN_CLASSES_BY_TYPE.items():
-        if not plugin_cls.network_integration_type or not plugin_cls.network_integration_singleton:
-            continue
-        integration_type = plugin_cls.network_integration_type
+    # Each singleton plugin's integration type is the same as its plugin type.
+    for integration_type, (name, defaults) in _MIGRATION_007_SINGLETON_PLUGINS.items():
         if conn.execute("SELECT id FROM network_integrations WHERE id = ?", (integration_type,)).fetchone():
             continue  # already migrated (or seeded) — leave it alone
 
-        connection_keys = set(plugin_cls.network_default_settings.keys())
+        connection_keys = set(defaults.keys())
         entries: list[tuple[str, dict[str, Any]]] = []
         for widget in widgets:
-            if widget["type"] != type_:
+            if widget["type"] != integration_type:
                 continue
             effective = {
-                **plugin_cls.network_default_settings,
-                **plugin_cls.default_settings,
+                **defaults,
                 **widget.get("settings", {}),
                 **_db_overrides(widget["id"]),
             }
@@ -301,36 +337,31 @@ def _migration_007_extract_network_integrations(conn: sqlite3.Connection) -> Non
 
         primary_key = _SINGLETON_PRIMARY_HOST_KEY.get(integration_type)
         winner = next((e for _, e in entries if primary_key and e.get(primary_key)), entries[0][1])
-        integration_settings = {k: winner.get(k, plugin_cls.network_default_settings[k]) for k in connection_keys}
-        _create_integration(integration_type, integration_type, plugin_cls.name, integration_settings)
+        integration_settings = {k: winner.get(k, defaults[k]) for k in connection_keys}
+        _create_integration(integration_type, integration_type, name, integration_settings)
 
         for widget_id, _ in entries:
             overrides = _db_overrides(widget_id)
             if connection_keys & overrides.keys():
                 _save_widget_settings(widget_id, {k: v for k, v in overrides.items() if k not in connection_keys})
 
-    container_cls = PLUGIN_CLASSES_BY_TYPE.get("container")
-    if container_cls is not None:
-        connection_keys = set(container_cls.network_default_settings.keys())
-        for widget in widgets:
-            if widget["type"] != "container":
-                continue
-            widget_id = widget["id"]
-            overrides = _db_overrides(widget_id)
-            if "network_integration_id" in overrides:
-                continue  # already migrated
-            effective = {
-                **container_cls.network_default_settings,
-                **container_cls.default_settings,
-                **widget.get("settings", {}),
-                **overrides,
-            }
-            integration_settings = {
-                k: effective.get(k, container_cls.network_default_settings[k]) for k in connection_keys
-            }
-            integration_id = f"container-{uuid4().hex[:8]}"
-            _create_integration(integration_id, "container", widget_id, integration_settings)
-            _save_widget_settings(widget_id, {"network_integration_id": integration_id})
+    connection_keys = set(_MIGRATION_007_CONTAINER_DEFAULTS.keys())
+    for widget in widgets:
+        if widget["type"] != "container":
+            continue
+        widget_id = widget["id"]
+        overrides = _db_overrides(widget_id)
+        if "network_integration_id" in overrides:
+            continue  # already migrated
+        effective = {
+            **_MIGRATION_007_CONTAINER_DEFAULTS,
+            **widget.get("settings", {}),
+            **overrides,
+        }
+        integration_settings = {k: effective.get(k, _MIGRATION_007_CONTAINER_DEFAULTS[k]) for k in connection_keys}
+        integration_id = f"container-{uuid4().hex[:8]}"
+        _create_integration(integration_id, "container", widget_id, integration_settings)
+        _save_widget_settings(widget_id, {"network_integration_id": integration_id})
 
 
 # `widget_layout` moved from a (user_id, device_id) key to (user_id,
