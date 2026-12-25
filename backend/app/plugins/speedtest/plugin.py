@@ -2,17 +2,23 @@
 
 Like AIInsightsPlugin, this doesn't measure anything live on each request —
 a full speedtest takes tens of seconds, far too slow for a dashboard poll.
-`app.scheduler.run_speedtest_widget` runs it on an interval and persists
+its `jobs()` hook has `app.scheduler` run it on an interval and persist
 each result; `get_summary`/`get_detail` just read what's already recorded.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
-from app.plugins.base import Plugin
+from apscheduler.triggers.interval import IntervalTrigger
+
+from app.integrations import speedtest_runner
+from app.plugins.base import JobSpec, Plugin
 from app.storage import db
+
+logger = logging.getLogger(__name__)
 
 _EMPTY_RUN_FIELDS = {
     "ran_at": None,
@@ -30,6 +36,7 @@ class SpeedtestPlugin(Plugin):
     id = "speedtest"
     name = "Speedtest"
     refresh_interval_seconds = 300
+    supports_run_now = True
     default_settings = {
         "title": "Speedtest",
         "interval_minutes": 60,
@@ -38,6 +45,27 @@ class SpeedtestPlugin(Plugin):
     @property
     def interval_minutes(self) -> int:
         return self.config["settings"].get("interval_minutes", 60)
+
+    def jobs(self) -> list[JobSpec]:
+        return [
+            JobSpec(
+                id=f"speedtest:{self.id}",
+                func=self.run_now,
+                trigger=IntervalTrigger(minutes=self.interval_minutes),
+                options={"max_instances": 1, "coalesce": True},
+            )
+        ]
+
+    def needs_reschedule(self, changed_keys: set[str]) -> bool:
+        return "interval_minutes" in changed_keys
+
+    async def run_now(self) -> None:
+        try:
+            result = await asyncio.to_thread(speedtest_runner.run_speedtest)
+            await asyncio.to_thread(db.record_speedtest_run, self.id, **result)
+            logger.info("Speedtest widget '%s' ran successfully", self.id)
+        except Exception:
+            logger.exception("Speedtest widget '%s' failed to run", self.id)
 
     async def get_summary(self) -> dict[str, Any]:
         title = self.config["settings"].get("title", self.name)

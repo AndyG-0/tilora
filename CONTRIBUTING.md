@@ -59,6 +59,25 @@ in `backend/app/api/settings.py` if it's a secret (never returned in plain
 text over the API — only a `has_<key>` boolean), and add an input for it in
 `frontend/src/routes/settings/+page.svelte`.
 
+If the plugin does background work (polling, indexing, a scheduled prompt),
+override the optional lifecycle hooks on `Plugin` instead of touching
+`app/scheduler.py` or `app/api/widgets.py`. AI Insights, Photos, Speedtest
+and Weather are the examples:
+
+- `jobs()` returns `JobSpec`s (stable `id`, async `func`, APScheduler
+  `trigger`, extra `add_job` `options`). They're registered at startup and
+  when the widget is added from the UI, and removed when it's deleted. Keep
+  the `id` unchanged across releases (e.g. `speedtest:{widget_id}`); it's how
+  a job is replaced and removed.
+- `needs_reschedule(changed_keys)` returns True when a settings PATCH
+  touching those keys should re-register the jobs (e.g. a new interval).
+- `run_now()` plus `supports_run_now = True` lets `POST
+  /api/widgets/{id}/run` trigger the work on demand. Like a job body, it
+  must catch and log its own errors.
+
+A widget's stored rows are deleted on removal by `db._WIDGET_SCOPED_TABLES`,
+so a new widget-scoped table belongs in that list.
+
 After any mutation that changes a widget's cached data, invalidate its cache
 entries: `cache.delete(f"summary:{widget_id}")` /
 `cache.delete(f"detail:{widget_id}")` (or `_cache_key(...)` for a

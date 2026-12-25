@@ -1,6 +1,6 @@
 """Shared entry point for running a prompt through the tool-calling loop.
 
-Both the scheduled AI widgets (`app.scheduler.run_ai_widget`) and the ad-hoc
+Both the scheduled AI widgets (`AIInsightsPlugin.run_now`) and the ad-hoc
 voice/text assistant (`POST /api/assistant/ask`) need the same MCP + local
 tool wiring — this is the one place that assembles it.
 """
