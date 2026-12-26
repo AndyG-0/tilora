@@ -30,6 +30,15 @@ updates:
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    ignore:
+      # Stay on Node LTS releases in production. Dependabot can't tell an
+      # LTS major from a short-lived "Current" one (it opened node:25 while
+      # we are on 24 LTS), so it skips all major bumps of the node image.
+      # Minor/patch updates inside the current major still arrive. Move to
+      # the next major by hand once it is promoted to LTS (see
+      # https://nodejs.org/en/about/previous-releases).
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

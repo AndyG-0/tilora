@@ -10,6 +10,7 @@ import yaml
 from app import config
 from app.storage import db
 from tests.schema_v0_17_0 import V0_17_0_SCHEMA
+from tests.schema_v6 import V6_SCHEMA
 
 
 def test_fresh_install_ends_with_zero_users_and_zero_admins(tmp_db):
@@ -620,7 +621,7 @@ def test_migration_007_preserves_non_connection_overrides_on_the_widget(tmp_path
     integration = db.get_network_integration("hdhomerun")
     assert integration["settings"]["tuner_host"] == "hdhr.local"
     # "playback_mode" isn't a connection key (it's not in
-    # HDHomeRunPlugin.network_default_settings), so it stays behind on the
+    # migration 007's frozen hdhomerun connection defaults), so it stays behind on the
     # widget's own settings row instead of being migrated.
     assert db.get_widget_settings("hdhomerun") == {"playback_mode": "direct"}
 
@@ -686,6 +687,145 @@ def test_migration_007_is_a_no_op_when_no_matching_widgets_exist(tmp_path, monke
     db.init_db()
 
     assert db.list_network_integrations() == []
+
+
+def _real_v6_db(db_path):
+    """A DB built from the frozen v6 schema (no network_integrations table
+    yet) with one widget of each LAN-device plugin type: the YAML widgets get
+    their connection settings from dashboard.yaml, the custom ones from
+    widget_settings."""
+    conn = sqlite3.connect(db_path)
+    conn.executescript(V6_SCHEMA)
+    conn.executemany(
+        "INSERT INTO custom_widgets (id, type, layout) VALUES (?, ?, ?)",
+        [
+            ("jf", "jellyfin", '{"col": 1, "row": 1, "colSpan": 1, "rowSpan": 1}'),
+            ("nas-docker", "container", '{"col": 2, "row": 1, "colSpan": 1, "rowSpan": 1}'),
+        ],
+    )
+    conn.executemany(
+        "INSERT INTO widget_settings (widget_id, settings) VALUES (?, ?)",
+        [
+            ("jf", json.dumps({"host": "jf.local", "api_key": "jf-key", "title": "Movies"})),
+            ("nas-docker", json.dumps({"connection": "tcp", "host": "nas.local"})),
+        ],
+    )
+    conn.execute("PRAGMA user_version = 6")
+    conn.commit()
+    conn.close()
+
+
+def test_upgrade_from_a_real_v6_db_extracts_every_network_integration(tmp_path, monkeypatch):
+    db_path = tmp_path / "legacy.db"
+    _real_v6_db(db_path)
+    _write_dashboard_yaml(
+        tmp_path,
+        [
+            _widget_entry("pihole", "pihole", {"host": "pi.local", "password": "pi-pw"}),
+            _widget_entry("hdhomerun", "hdhomerun", {"tuner_host": "hdhr.local"}),
+            _widget_entry("synology", "synology", {"host": "nas.local", "port": 5001, "use_https": True}),
+            _widget_entry("router", "asus_router", {"host": "192.168.1.1", "username": "admin"}),
+        ],
+    )
+    monkeypatch.setattr(config, "DASHBOARD_CONFIG_PATH", tmp_path / "dashboard.yaml")
+    monkeypatch.setattr(db, "DB_PATH", db_path)
+
+    db.init_db()
+
+    conn = sqlite3.connect(db_path)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == len(db._MIGRATIONS)
+    conn.close()
+
+    integrations = {i["id"]: i for i in db.list_network_integrations()}
+    container_ids = [i for i in integrations if i.startswith("container-")]
+    assert sorted(integrations) == sorted(
+        ["jellyfin", "hdhomerun", "pihole", "synology", "asus_router", *container_ids]
+    )
+    assert len(container_ids) == 1
+
+    assert integrations["jellyfin"]["name"] == "Jellyfin"
+    assert integrations["jellyfin"]["settings"] == {
+        "host": "jf.local",
+        "port": 8096,
+        "use_https": False,
+        "auth_mode": "api_key",
+        "api_key": "jf-key",
+        "username": "",
+        "password": "",
+    }
+    assert integrations["hdhomerun"]["name"] == "HDHomeRun"
+    assert integrations["hdhomerun"]["settings"] == {
+        "tuner_host": "hdhr.local",
+        "tuner_port": 80,
+        "dvr_host": "",
+        "dvr_port": 59090,
+        "epg_url": "",
+    }
+    assert integrations["pihole"]["name"] == "Pi-hole"
+    assert integrations["pihole"]["settings"] == {
+        "host": "pi.local",
+        "port": 80,
+        "use_https": False,
+        "password": "pi-pw",
+    }
+    assert integrations["synology"]["name"] == "Synology"
+    assert integrations["synology"]["settings"] == {
+        "host": "nas.local",
+        "port": 5001,
+        "use_https": True,
+        "username": "",
+        "password": "",
+    }
+    assert integrations["asus_router"]["name"] == "Asus Router"
+    assert integrations["asus_router"]["settings"] == {
+        "host": "192.168.1.1",
+        "ssh_port": 22,
+        "username": "admin",
+        "password": "",
+    }
+
+    container = integrations[container_ids[0]]
+    assert container["type"] == "container"
+    assert container["name"] == "nas-docker"
+    assert container["settings"] == {
+        "engine": "docker",
+        "connection": "tcp",
+        "socket_path": "/var/run/docker.sock",
+        "host": "nas.local",
+        "port": 2375,
+    }
+    # Connection keys left the widgets' own settings; everything else stayed.
+    assert db.get_widget_settings("jf") == {"title": "Movies"}
+    assert db.get_widget_settings("nas-docker") == {"network_integration_id": container_ids[0]}
+
+
+def test_migration_007_does_not_depend_on_the_current_plugin_classes(tmp_path, monkeypatch):
+    """Migration 007 must do the same thing on every upgrade, so changing a
+    plugin's connection defaults today (or removing the plugin) must not
+    change what it writes."""
+    from app.plugins.pihole.plugin import PiholePlugin
+    from app.plugins.registry_types import PLUGIN_CLASSES_BY_TYPE
+
+    monkeypatch.setattr(PiholePlugin, "network_default_settings", {"host": "", "port": 443, "new_key": "x"})
+    monkeypatch.delitem(PLUGIN_CLASSES_BY_TYPE, "jellyfin")
+    monkeypatch.delitem(PLUGIN_CLASSES_BY_TYPE, "container")
+
+    db_path = tmp_path / "legacy.db"
+    _real_v6_db(db_path)
+    _write_dashboard_yaml(tmp_path, [_widget_entry("pihole", "pihole", {"host": "pi.local"})])
+    monkeypatch.setattr(config, "DASHBOARD_CONFIG_PATH", tmp_path / "dashboard.yaml")
+    monkeypatch.setattr(db, "DB_PATH", db_path)
+
+    db.init_db()
+
+    assert db.get_network_integration("pihole")["settings"] == {
+        "host": "pi.local",
+        "port": 80,
+        "use_https": False,
+        "password": "",
+    }
+    assert db.get_network_integration("jellyfin")["settings"]["host"] == "jf.local"
+    assert len(db.list_network_integrations("container")) == 1
 
 
 def test_a_failed_callable_migration_leaves_user_version_at_the_last_completed_one(tmp_path, monkeypatch):
