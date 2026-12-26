@@ -35,8 +35,9 @@ GET_TILE_DATA_TOOL = "get_tile_data"
 
 
 def _visible_widget_ids(user: dict[str, Any] | None) -> set[str]:
-    # Imported lazily: app.api.widgets imports app.scheduler, which imports
-    # app.ai.assistant, which imports this module.
+    # Imported lazily: app.api.widgets imports every plugin, including
+    # AIInsightsPlugin, which imports app.ai.assistant, which imports this
+    # module.
     from app.api.widgets import _widget_is_visible
     from app.config import list_widget_configs, load_dashboard_config
     from app.storage.db import hidden_widget_ids

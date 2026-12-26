@@ -12,22 +12,13 @@ from pydantic import BaseModel
 from app.auth import get_current_user, require_write_access
 from app.config import list_widget_configs, load_dashboard_config, resolve_tabs
 from app.plugins import health as plugin_health
-from app.plugins.ai_insights.plugin import AIInsightsPlugin
 from app.plugins.base import Plugin, registry
 from app.plugins.naming import display_names
 from app.plugins.network_settings import resolve_network_settings
 from app.plugins.photos.plugin import PhotosPlugin
 from app.plugins.registry_types import PLUGIN_CLASSES_BY_TYPE
 from app.plugins.scoping import scoped_plugin
-from app.plugins.speedtest.plugin import SpeedtestPlugin
-from app.scheduler import (
-    run_ai_widget,
-    run_speedtest_widget,
-    schedule_ai_widget,
-    schedule_photo_index,
-    schedule_speedtest_widget,
-    unschedule_widget,
-)
+from app.scheduler import sync_jobs, unschedule
 from app.storage.cache import cache, cached_call, user_locale_cache_key
 from app.storage.db import (
     clear_widget_custom_name,
@@ -46,21 +37,6 @@ from app.storage.db import (
     save_widget_settings,
     save_widget_user_settings,
 )
-
-# Settings keys whose change should trigger an immediate photo re-index —
-# these affect what the source enumerates, unlike e.g. `interval_seconds`
-# (slideshow cadence) or `index_refresh_seconds` itself.
-_PHOTO_INDEX_RELEVANT_SETTINGS = {
-    "provider",
-    "directory",
-    "recursive",
-    "album_token",
-    "album_name",
-    "base_url",
-    "api_key",
-    "album_id",
-}
-
 
 # Which viewport class a layout applies to — a user's layout is shared by
 # every device they use, adapted per breakpoint. See the `widget_layout`
@@ -221,12 +197,7 @@ async def add_widget(
         live_settings = {**settings, **resolve_network_settings(plugin_cls, settings)}
     plugin = plugin_cls({"id": widget_id, "settings": live_settings})
     registry.register(plugin)
-    if isinstance(plugin, AIInsightsPlugin):
-        schedule_ai_widget(plugin)
-    elif isinstance(plugin, PhotosPlugin):
-        schedule_photo_index(plugin)
-    elif isinstance(plugin, SpeedtestPlugin):
-        schedule_speedtest_widget(plugin)
+    sync_jobs(plugin)
 
     default_tab = resolve_tabs(load_dashboard_config())[0]["id"]
     siblings = [p for p in registry.all() if type(p) is plugin_cls]
@@ -385,7 +356,7 @@ async def update_widget_settings(
     # the same need.
     prospective = plugin.with_settings({**plugin.config["settings"], **payload})
     # PhotosPlugin's `provider` (and everything else the background indexer
-    # keys off, see _PHOTO_INDEX_RELEVANT_SETTINGS) has to stay a single
+    # keys off, see PHOTO_INDEX_RELEVANT_SETTINGS) has to stay a single
     # shared value no matter who changes it — both the indexer
     # (app.plugins.photos.indexer.index_photos) and every other viewer's
     # reads (app.plugins.scoping.scoped_plugin) key off the registry
@@ -443,10 +414,8 @@ async def update_widget_settings(
     # kind catches every variant regardless of scope.
     cache.delete_prefix(f"summary:{widget_id}:")
     cache.delete_prefix(f"detail:{widget_id}:")
-    if isinstance(plugin, PhotosPlugin) and _PHOTO_INDEX_RELEVANT_SETTINGS & payload.keys():
-        schedule_photo_index(plugin)
-    elif isinstance(plugin, SpeedtestPlugin) and "interval_minutes" in payload:
-        schedule_speedtest_widget(plugin)
+    if plugin.needs_reschedule(set(payload)):
+        sync_jobs(plugin)
     return plugin._safe_settings()
 
 
@@ -480,12 +449,9 @@ async def rename_widget(
 async def run_widget_now(widget_id: str, user: dict[str, Any] = Depends(get_current_user)):
     plugin = _get_plugin(widget_id)
     require_write_access(plugin, user)
-    if isinstance(plugin, AIInsightsPlugin):
-        await run_ai_widget(plugin)
-    elif isinstance(plugin, SpeedtestPlugin):
-        await run_speedtest_widget(plugin)
-    else:
+    if not plugin.supports_run_now:
         raise HTTPException(status_code=400, detail=f"Widget '{widget_id}' cannot be run on demand")
+    await plugin.run_now()
 
     cache.delete_prefix(f"summary:{widget_id}:")
     cache.delete_prefix(f"detail:{widget_id}:")
@@ -593,7 +559,9 @@ async def purge_custom_widget(widget_id: str) -> None:
     """
     await asyncio.to_thread(purge_widget_rows, widget_id)
 
+    plugin = registry.get(widget_id)
+    if plugin is not None:
+        unschedule(plugin)
     registry.unregister(widget_id)
-    unschedule_widget(widget_id)
     cache.delete_prefix(f"summary:{widget_id}:")
     cache.delete_prefix(f"detail:{widget_id}:")

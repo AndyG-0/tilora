@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, ClassVar
 
 import httpx
+from apscheduler.triggers.interval import IntervalTrigger
 
 from app.i18n import t
 from app.integrations import nws_client
-from app.plugins.base import Plugin, ToolDef
-from app.storage.cache import cached_call
+from app.plugins.base import JobSpec, Plugin, ToolDef, registry
+from app.storage import db
+from app.storage.cache import cache, cached_call
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +21,17 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 
 # The severe-weather scheduler job (every 15min per widget, see
-# scheduler.run_severe_weather_check) fetches the same forecast as
+# WeatherPlugin.check_severe_weather) fetches the same forecast as
 # get_summary/get_detail's request path -- cache it briefly so the two don't
 # double the Open-Meteo call volume when both happen close together.
 _FORECAST_CACHE_TTL_SECONDS = 300
+
+# The Alert plugin's fixed widget id (see app.plugins.alert.plugin) — severe
+# weather signals are raised onto it directly, the same way POST /api/alerts
+# does, rather than through the AI tool-calling layer.
+ALERT_WIDGET_ID = "alert"
+_SEVERE_WEATHER_ALERT_EXPIRES_MINUTES = 360
+_SEVERE_WEATHER_CHECK_INTERVAL_MINUTES = 15
 
 # Open-Meteo's pollen fields only cover Europe — requested anyway since the
 # API just omits/nulls them elsewhere, which _fetch_air_quality() filters out.
@@ -279,8 +289,52 @@ class WeatherPlugin(Plugin):
             detail["air_quality"] = air_quality
         return detail
 
+    def jobs(self) -> list[JobSpec]:
+        return [
+            JobSpec(
+                id=f"severe-weather:{self.id}",
+                func=self.check_severe_weather,
+                trigger=IntervalTrigger(minutes=_SEVERE_WEATHER_CHECK_INTERVAL_MINUTES),
+                options={"max_instances": 1, "coalesce": True},
+            )
+        ]
+
+    async def check_severe_weather(self) -> None:
+        """The severe-weather job: raise each new signal onto the Alert widget.
+
+        `severe_weather_alerts` is read on every run rather than deciding
+        whether the job exists, so toggling it needs no reschedule.
+        """
+        if not self.config["settings"].get("severe_weather_alerts", True):
+            return
+        if registry.get(ALERT_WIDGET_ID) is None:
+            logger.debug("No Alert widget registered — skipping severe weather check for '%s'", self.id)
+            return
+
+        try:
+            signals = await self.get_severe_weather_signals()
+        except Exception:
+            logger.exception("Severe weather check failed for widget '%s'", self.id)
+            return
+
+        for signal in signals:
+            already_seen = await asyncio.to_thread(db.has_seen_severe_weather_alert, self.id, signal["key"])
+            if already_seen:
+                continue
+            await asyncio.to_thread(
+                db.create_alert,
+                ALERT_WIDGET_ID,
+                signal["message"],
+                signal["severity"],
+                _SEVERE_WEATHER_ALERT_EXPIRES_MINUTES,
+            )
+            await asyncio.to_thread(db.mark_severe_weather_alert_seen, self.id, signal["key"])
+            cache.delete_prefix(f"summary:{ALERT_WIDGET_ID}:")
+            cache.delete_prefix(f"detail:{ALERT_WIDGET_ID}:")
+            logger.info("Severe weather alert raised for widget '%s': %s", self.id, signal["key"])
+
     async def get_severe_weather_signals(self) -> list[dict[str, str]]:
-        """Combined severe-weather signals for the scheduler's severe-weather job.
+        """Combined severe-weather signals for check_severe_weather().
 
         Live NWS alerts (US only) plus a WMO-weather-code/wind-speed
         heuristic derived from the forecast (works everywhere, since NWS

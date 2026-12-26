@@ -272,6 +272,11 @@ five special-cased functions with one generic dispatch loop, which is a
 straightforward cleanup of existing in-tree code, not marketplace-specific
 scaffolding built speculatively.
 
+**Status:** done for in-tree plugins as `Plugin.jobs()` (returning
+`JobSpec`s), plus `needs_reschedule()` and `run_now()`; `app.scheduler`'s
+`sync_jobs()`/`unschedule()` register them generically. See CONTRIBUTING's
+"Adding a plugin".
+
 ## 11. BYO-credentials interaction
 
 Today's pattern (per `CONTRIBUTING.md`): a plugin needing a credential adds

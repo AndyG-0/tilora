@@ -29,16 +29,35 @@ import asyncio
 import contextlib
 import time
 from collections.abc import AsyncIterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from apscheduler.triggers.interval import IntervalTrigger
+
 from app.integrations import icloud_photos, icloud_shared_album, immich_client
-from app.plugins.base import Plugin
+from app.plugins.base import JobSpec, Plugin
 from app.storage import db
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
 _DEFAULT_PRIVATE_ALBUM = "All Photos"
+
+# Settings keys whose change should trigger an immediate photo re-index —
+# these affect what the source enumerates, unlike e.g. `interval_seconds`
+# (slideshow cadence) or `index_refresh_seconds` itself.
+PHOTO_INDEX_RELEVANT_SETTINGS = frozenset(
+    {
+        "provider",
+        "directory",
+        "recursive",
+        "album_token",
+        "album_name",
+        "base_url",
+        "api_key",
+        "album_id",
+    }
+)
 
 
 def _scan_local_photos_recursive(directory: Path) -> list[str]:
@@ -111,6 +130,30 @@ class PhotosPlugin(Plugin):
         # Floored at 60s so a misconfigured 0/negative value can't break
         # APScheduler's IntervalTrigger or hammer the source.
         return max(60, int(self.config["settings"].get("index_refresh_seconds", 3600)))
+
+    def jobs(self) -> list[JobSpec]:
+        # The first scan runs right away (at startup, when the widget is
+        # added, and after a source change) instead of a full interval
+        # later. Re-registering also restarts the interval clock from "now",
+        # so there's no near-duplicate scan right after that first one.
+        return [
+            JobSpec(
+                id=f"photo-index:{self.id}",
+                func=self.index,
+                trigger=IntervalTrigger(seconds=self.index_refresh_seconds),
+                options={"max_instances": 1, "coalesce": True, "next_run_time": datetime.now()},
+            )
+        ]
+
+    def needs_reschedule(self, changed_keys: set[str]) -> bool:
+        return bool(PHOTO_INDEX_RELEVANT_SETTINGS & changed_keys)
+
+    async def index(self) -> None:
+        """One run of the background index refresh (app.plugins.photos.indexer)."""
+        # Imported here because the indexer module imports this one.
+        from app.plugins.photos.indexer import index_photos
+
+        await index_photos(self)
 
     async def _local_photo_ids(self) -> list[str]:
         directory = self.directory

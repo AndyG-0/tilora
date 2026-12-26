@@ -93,14 +93,7 @@ from app.logging_config import configure_logging, request_id_ctx
 from app.plugins.base import registry
 from app.plugins.network_settings import ensure_network_integration_defaults, resolve_network_settings
 from app.plugins.registry_types import PLUGIN_CLASSES_BY_TYPE
-from app.scheduler import (
-    schedule_ai_widgets,
-    schedule_cache_sweep,
-    schedule_photo_index_widgets,
-    schedule_severe_weather_widgets,
-    schedule_speedtest_widgets,
-    scheduler,
-)
+from app.scheduler import schedule_cache_sweep, scheduler, sync_all_jobs
 from app.storage.db import init_db, list_widget_settings, ping
 from app.update_check import check_for_update, schedule_update_check
 
@@ -142,10 +135,7 @@ async def lifespan(app: FastAPI):
     init_db()
     ensure_network_integration_defaults()
     load_plugins()
-    schedule_ai_widgets()
-    schedule_photo_index_widgets()
-    schedule_speedtest_widgets()
-    schedule_severe_weather_widgets()
+    sync_all_jobs()
     schedule_cache_sweep()
     schedule_update_check(scheduler)
     scheduler.start()

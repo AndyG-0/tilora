@@ -82,6 +82,19 @@ def test_load_plugins_layers_db_persisted_settings_over_yaml(dashboard_yaml, tmp
     assert weather.config["settings"]["longitude"] == 2
 
 
+async def test_lifespan_schedules_every_loaded_widgets_jobs(dashboard_yaml, tmp_db, monkeypatch):
+    async def no_update_check():
+        return None
+
+    monkeypatch.setattr(main, "check_for_update", no_update_check)
+
+    async with main.lifespan(main.app):
+        job_ids = {job.id for job in main.scheduler.get_jobs()}
+
+    assert {"severe-weather:weather", "cache-sweep", "update-check"} <= job_ids
+    assert "severe-weather:disabled-widget" not in job_ids
+
+
 def test_cors_middleware_allows_lan_origin():
     client = TestClient(main.app)
     response = client.get("/api/health", headers={"Origin": "http://192.168.1.123:5173"})
