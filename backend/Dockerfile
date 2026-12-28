@@ -1,7 +1,8 @@
-# Build context is the repo root (not backend/) so this can also pick up the
-# top-level VERSION file that app/update_check.py reads at import time — see
-# docker-compose.yml's `build.context`.
-FROM python:3.14-slim
+# Build context is the repo root (not backend/) — see docker-compose.yml's
+# `build.context` and the root .dockerignore.
+# The base image is pinned by digest; Dependabot's docker ecosystem keeps it
+# current (.github/dependabot.yml).
+FROM python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 
 # Required for the HDHomeRun widget's server_transcode playback mode, which
 # shells out to a bare `ffmpeg` on PATH (see app/api/hdhomerun.py) — the
@@ -33,14 +34,14 @@ RUN uv sync --no-dev --no-install-project
 
 COPY backend/app ./app
 COPY backend/config ./config
-COPY VERSION /VERSION
 
-# Release channel + commit, shown in Settings → Updates (app/update_check.py).
-# Set by .github/workflows/publish-images.yml (stable) and publish-edge.yml.
-ARG TILORA_CHANNEL=stable
+# The commit this image was built from; app/update_check.py compares it with
+# the latest GitHub release. Set by .github/workflows/edge.yml. The image is
+# built once, on edge, and promoted to test/stable by retagging, so nothing
+# channel- or version-specific is baked in: TILORA_CHANNEL comes from the
+# environment at run time (docker-compose.prod.yml).
 ARG TILORA_COMMIT=
-ENV TILORA_CHANNEL=${TILORA_CHANNEL} \
-    TILORA_COMMIT=${TILORA_COMMIT}
+ENV TILORA_COMMIT=${TILORA_COMMIT}
 
 RUN uv sync --no-dev
 

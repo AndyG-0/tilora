@@ -17,6 +17,7 @@ from tilora_cli.commands.kiosk import AUTOSTART_DESKTOP, CHROME_POLICY_DIRS, POL
 from tilora_cli.constants import SERVICE_UNITS
 from tilora_cli.health import is_healthy
 from tilora_cli.paths import InstallPaths, get_paths
+from tilora_cli.releases import TAG_LIST_ARGS, newest_release_tag
 from tilora_cli.subprocess_utils import run
 
 _COLORS = {"PASS": "green", "WARN": "yellow", "FAIL": "red"}
@@ -69,12 +70,14 @@ def _check_git_sync(paths: InstallPaths) -> CheckResult:
     on_branch = run(["git", "symbolic-ref", "-q", "HEAD"], cwd=paths.install_dir, check=False).returncode == 0
     if not on_branch:
         # Stable channel: detached at a release tag, so there's no upstream to compare with.
-        tags = run(["git", "tag", "--list", "v*.*.*", "--sort=-v:refname"], cwd=paths.install_dir, check=False)
-        newest = tags.stdout.split()[0] if tags.stdout.split() else ""
+        tags = run(TAG_LIST_ARGS, cwd=paths.install_dir, check=False)
+        newest = newest_release_tag(tags.stdout) or ""
         if not newest:
             return CheckResult("WARN", "no release tags found on origin")
-        current = run(["git", "describe", "--tags", "--exact-match", "HEAD"], cwd=paths.install_dir, check=False)
-        if current.stdout.strip() == newest:
+        # The release commit also carries the channel tags (stable, test) and its
+        # release candidates, so look for the release among all of HEAD's tags.
+        current = run(["git", "tag", "--points-at", "HEAD"], cwd=paths.install_dir, check=False)
+        if newest in current.stdout.split():
             return CheckResult("PASS", f"on the newest stable release ({newest})")
         return CheckResult("WARN", f"stable release {newest} is available — run `tilora update`")
     behind = run(["git", "rev-list", "--count", "HEAD..@{u}"], cwd=paths.install_dir, check=False).stdout.strip()

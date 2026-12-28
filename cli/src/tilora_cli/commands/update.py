@@ -21,6 +21,7 @@ from tilora_cli.constants import SERVICE_UNITS
 from tilora_cli.env_file import get_env_value, set_env_value
 from tilora_cli.health import wait_for_health
 from tilora_cli.paths import InstallPaths, get_paths
+from tilora_cli.releases import TAG_LIST_ARGS, newest_release_tag
 from tilora_cli.subprocess_utils import run, run_streaming
 
 
@@ -45,7 +46,7 @@ def _follow_branch(paths: InstallPaths, branch: str) -> None:
 
 
 def _follow_latest_release(paths: InstallPaths) -> None:
-    """Detach at the newest vX.Y.Z tag, unless HEAD is already ahead of it.
+    """Detach at the newest vX.Y.Z tag (never an -rc), unless HEAD is already ahead of it.
 
     An install that was following main can be ahead of the last release;
     moving back would run older code against a database that newer
@@ -54,10 +55,9 @@ def _follow_latest_release(paths: InstallPaths) -> None:
     """
     click.echo("Fetching release tags...")
     run(["git", "fetch", "--quiet", "--tags", "--force", "origin"], cwd=paths.install_dir)
-    tags = run(["git", "tag", "--list", "v*.*.*", "--sort=-v:refname"], cwd=paths.install_dir).stdout.split()
-    if not tags:
+    tag = newest_release_tag(run(TAG_LIST_ARGS, cwd=paths.install_dir).stdout)
+    if tag is None:
         raise click.ClickException("No vX.Y.Z release tags found. Use `--channel edge` to follow main.")
-    tag = tags[0]
     ancestor = run(["git", "merge-base", "--is-ancestor", "HEAD", tag], cwd=paths.install_dir, check=False)
     if ancestor.returncode == 1:
         click.echo(f"Current checkout is newer than {tag}; staying on it until the next stable release.")
@@ -123,4 +123,4 @@ def update(ctx: click.Context, channel: str | None, repository_ref: str | None) 
     wait_for_health()
 
     new_paths = get_paths(ctx)
-    click.secho(f"Updated to v{new_paths.version} ({channel} channel).", fg="green")
+    click.secho(f"Updated to {new_paths.version} ({channel} channel).", fg="green")

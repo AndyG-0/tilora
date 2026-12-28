@@ -24,7 +24,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import httpx
 
 from app.storage.cache import cache
-from app.update_check import CURRENT_VERSION
+from app.update_check import current_version
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +78,7 @@ def _base_url(settings: dict[str, Any]) -> str:
 def _auth_header(widget_id: str, token: str | None = None) -> dict[str, str]:
     value = (
         f'MediaBrowser Client="{_DEVICE_NAME}", Device="{_DEVICE_NAME}", '
-        f'DeviceId="dashboard-{widget_id}", Version="{CURRENT_VERSION}"'
+        f'DeviceId="dashboard-{widget_id}", Version="{current_version()}"'
     )
     if token:
         value += f', Token="{token}"'

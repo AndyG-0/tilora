@@ -238,7 +238,7 @@ Proposed states: `discovered → downloading → installed → enabled ⇄ disab
   to the abstract interface (`get_summary`/`get_detail`/`get_ai_tools`
   signatures, `Plugin.__init__` contract, `with_settings()` behavior).
 - A manifest's `host_version_range` is checked against the *running app's*
-  version (already tracked — `VERSION` file, per
+  version (already tracked: the `vX.Y.Z` release tags, per
   `CONTRIBUTING.md`'s Releasing section) at install and at every startup
   load, not just at install time, since an app upgrade could break a
   previously-compatible plugin.

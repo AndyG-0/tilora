@@ -33,7 +33,7 @@ def test_update_runs_full_sequence(runner: CliRunner, fake_install_dir: Path, mo
     assert any("git" in c and "merge" in c for c in calls)
     assert any("uv" in c and "sync" in c for c in calls)
     assert any("npm" in c and "ci" in c for c in calls)
-    assert "Updated to v0.14.1" in result.output
+    assert "Updated to v0.14.1 (edge channel)" in result.output
 
 
 def test_update_refuses_to_run_as_root(
@@ -53,6 +53,7 @@ def _git_calls_for(
     monkeypatch: pytest.MonkeyPatch,
     *args: str,
     ancestor_rc: int = 0,
+    tags: str = "v0.9.0\nv0.10.0\n",
 ) -> tuple[list[list[str]], str]:
     monkeypatch.setattr("os.geteuid", lambda: 1000, raising=False)
     monkeypatch.setattr("tilora_cli.commands.update._resolve_uv_binary", lambda: "uv")
@@ -62,7 +63,7 @@ def _git_calls_for(
     def fake_run(cmd: list[str], **kwargs):
         calls.append(cmd)
         if cmd[:2] == ["git", "tag"]:
-            return subprocess.CompletedProcess(cmd, 0, "v0.9.0\nv0.10.0\n", "")
+            return subprocess.CompletedProcess(cmd, 0, tags, "")
         if cmd[:2] == ["git", "merge-base"]:
             return subprocess.CompletedProcess(cmd, ancestor_rc, "", "")
         return _ok()
@@ -83,6 +84,15 @@ def test_update_defaults_to_stable_and_detaches_at_first_sorted_tag(
 
     assert git[-1] == ["checkout", "--quiet", "--detach", "v0.9.0"]
     assert "stable channel" in output
+
+
+def test_update_stable_never_detaches_at_a_release_candidate(
+    runner: CliRunner, fake_install_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # git's version sort puts the test channel's v0.10.0-rc.1 above v0.9.0.
+    git, _ = _git_calls_for(runner, fake_install_dir, monkeypatch, tags="v0.10.0-rc.1\nv0.9.0\n")
+
+    assert git[-1] == ["checkout", "--quiet", "--detach", "v0.9.0"]
 
 
 def test_update_stable_stays_put_when_ahead_of_newest_tag(
