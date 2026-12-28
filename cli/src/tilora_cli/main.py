@@ -15,13 +15,14 @@ def _print_version(ctx: click.Context, _param: click.Parameter, value: bool) -> 
     """The install's release from its git tags, not the package metadata.
 
     Releases are git tags (scripts/release.sh), so cli/pyproject.toml's
-    version is never bumped. `--version` is handled before `--install-dir`,
-    so it reads the install from $TILORA_INSTALL_DIR or ~/tilora.
+    version is never bumped. `--install-dir` is eager too, so when it comes
+    first on the command line it is already in ctx.params; otherwise this
+    falls back to $TILORA_INSTALL_DIR or ~/tilora.
     """
     if not value or ctx.resilient_parsing:
         return
     try:
-        version = resolve_install_paths(None).version
+        version = resolve_install_paths(ctx.params.get("install_dir")).version
     except InstallDirNotFoundError:
         version = "unknown (no install found)"
     click.echo(f"tilora {version}")
@@ -33,6 +34,7 @@ def _print_version(ctx: click.Context, _param: click.Parameter, value: bool) -> 
     "--install-dir",
     envvar="TILORA_INSTALL_DIR",
     default=None,
+    is_eager=True,  # read by --version's callback
     help="Path to the Tilora install directory (default: ~/tilora, or $TILORA_INSTALL_DIR).",
 )
 @click.option(

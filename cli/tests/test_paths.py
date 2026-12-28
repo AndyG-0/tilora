@@ -45,6 +45,17 @@ def test_version_flag_reports_the_install_release(
     assert result.output == "tilora v0.14.1\n"
 
 
+def test_version_flag_honours_install_dir(
+    runner: CliRunner, fake_install_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TILORA_INSTALL_DIR", str(tmp_path / "nowhere"))
+
+    result = runner.invoke(cli, ["--install-dir", str(fake_install_dir), "--version"])
+
+    assert result.exit_code == 0, result.output
+    assert result.output == "tilora v0.14.1\n"
+
+
 def test_version_flag_without_an_install(runner: CliRunner, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("TILORA_INSTALL_DIR", str(tmp_path / "nowhere"))
 

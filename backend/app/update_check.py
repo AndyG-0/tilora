@@ -69,11 +69,12 @@ INSTALL_METHOD = os.environ.get("TILORA_INSTALL_METHOD", "")
 def _channel(value: str) -> str:
     """Normalize a channel name to edge or stable.
 
-    docker-compose.prod.yml passes its image tag (`TILORA_VERSION`) here, so
-    anything that isn't edge — latest, stable, a pinned X.Y.Z — is the
-    stable channel.
+    docker-compose.prod.yml passes its image tag (`TILORA_VERSION`) here:
+    `edge` and one exact edge build (`sha-<commit>`) are edge; anything else
+    — latest, stable, a pinned X.Y.Z — is the stable channel.
     """
-    return "edge" if value.strip().lower() == "edge" else "stable"
+    value = value.strip().lower()
+    return "edge" if value == "edge" or value.startswith("sha-") else "stable"
 
 
 # See the module docstring.
@@ -173,14 +174,22 @@ async def check_for_update() -> None:
             commit = _current_commit_sha()
             if commit:
                 try:
-                    response = await client.get(f"{repo_api}/compare/{tag}...{commit}", headers=headers)
+                    # Only `status` and `ahead_by` are used; per_page=1 keeps
+                    # GitHub from sending up to 250 commits with their diffs.
+                    response = await client.get(
+                        f"{repo_api}/compare/{tag}...{commit}", headers=headers, params={"per_page": 1}
+                    )
                     response.raise_for_status()
                     comparison = response.json()
                     compare, ahead_by = comparison["status"], int(comparison.get("ahead_by") or 0)
                 except Exception:
-                    # E.g. a local build whose commit was never pushed to
-                    # GitHub: the latest release is still worth showing.
+                    # E.g. a rate limit, or a local build whose commit was
+                    # never pushed to GitHub: the latest release is still
+                    # worth showing.  Against the same release, the last
+                    # good comparison still holds.
                     logger.warning("Could not compare commit %s with release %s", commit[:7], tag, exc_info=True)
+                    if _latest["latest_version"] == tag.lstrip("v"):
+                        compare, ahead_by = _latest["compare"], _latest["ahead_by"]
         _latest.update(latest_version=tag.lstrip("v"), release_url=data["html_url"], compare=compare, ahead_by=ahead_by)
     except Exception:
         # Leave the previous result in place — a network blip or GitHub

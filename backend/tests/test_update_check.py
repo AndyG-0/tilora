@@ -152,6 +152,42 @@ async def test_failed_check_keeps_previous_result():
 
 
 @respx.mock
+async def test_a_failed_comparison_keeps_the_last_one_for_the_same_release():
+    # E.g. GitHub's rate limit hitting only the second of the two calls.
+    update_check._latest.update(latest_version="1.1.0", release_url="https://x", compare="behind")
+    respx.get(RELEASE_URL).mock(return_value=_release("v1.1.0"))
+    respx.get(f"{REPO_API}/compare/v1.1.0...{COMMIT}").mock(return_value=httpx.Response(403))
+
+    await check_for_update()
+
+    assert get_update_status()["update_available"] is True
+
+
+@respx.mock
+async def test_a_failed_comparison_against_a_new_release_forgets_the_old_one():
+    update_check._latest.update(latest_version="1.0.0", release_url="https://x", compare="identical")
+    respx.get(RELEASE_URL).mock(return_value=_release("v1.1.0"))
+    respx.get(f"{REPO_API}/compare/v1.1.0...{COMMIT}").mock(return_value=httpx.Response(403))
+
+    await check_for_update()
+    status = get_update_status()
+
+    assert status["latest_version"] == "1.1.0"
+    assert status["update_available"] is False
+    assert status["current_version"] == "unknown"
+
+
+@respx.mock
+async def test_the_comparison_asks_for_no_commit_list():
+    respx.get(RELEASE_URL).mock(return_value=_release("v1.1.0"))
+    compare = respx.get(f"{REPO_API}/compare/v1.1.0...{COMMIT}").mock(return_value=_compare("identical"))
+
+    await check_for_update()
+
+    assert compare.calls.last.request.url.params["per_page"] == "1"
+
+
+@respx.mock
 async def test_polls_the_configured_github_repo(monkeypatch):
     monkeypatch.setattr(settings, "github_repo", "someone-else/their-fork")
     route = respx.get("https://api.github.com/repos/someone-else/their-fork/releases/latest").mock(
@@ -189,6 +225,7 @@ def test_native_checkout_reports_git_describe(monkeypatch):
         ("stable", "stable"),
         ("latest", "stable"),
         ("1.4.0", "stable"),
+        ("sha-0123456789ab", "edge"),
         ("", "stable"),
     ],
 )
