@@ -14,6 +14,12 @@ e2e_timeout_s = 600
 
 login = "Demo data only. Pick \"Alex (demo)\" (admin, PIN 1234) or \"Sam (demo)\" (member, no PIN)."
 
+# The images .github/workflows/edge.yml pushes for each service compose.yaml builds (no tag): the server's edge copy
+# runs their `:edge` tag with compose.yaml, and scripts/release.sh retags them on promotion.
+[edge]
+backend = "ghcr.io/andyg-0/tilora-backend"
+frontend = "ghcr.io/andyg-0/tilora-frontend"
+
 [expose.frontend]
 port = 3000
 health_path = "/"
