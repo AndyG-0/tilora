@@ -44,10 +44,13 @@ frontend/   SvelteKit dashboard UI
 cli/        `tilora` management CLI (status/update/kiosk/config/doctor) for
             native installs — see deploy/README.md
 deploy/     systemd units, kiosk launch script, Pi setup notes
-VERSION     current release version, checked against GitHub releases for
-            the in-app update notification (backend/app/update_check.py)
+scripts/    release.sh (promotes edge to a stable release), ci-check.sh
 TODO.md     follow-up work (i18n, voice, drag-to-rearrange, auth, ...)
 ```
+
+How the pieces fit together, and the rules between them, are in
+[ARCHITECTURE.md](ARCHITECTURE.md); [CLAUDE.md](CLAUDE.md) is the short
+how-to-work-here guide.
 
 ## Local development
 
@@ -137,8 +140,12 @@ if you override `PUBLIC_API_BASE_URL` to point at a different host, set
 
 | Channel | What it is | Docker / Podman image tag | Native install |
 |---|---|---|---|
-| **stable** (default) | Tagged `vX.Y.Z` releases | `latest` / `stable`, or pin `X.Y.Z` | follows the newest release tag |
-| **edge** | Every push to `main` that passes CI — newest features, may have bugs | `edge` (or one exact build: `sha-<short>`) | follows `main` |
+| **stable** (default) | `vX.Y.Z` releases, promoted from edge | `latest` / `stable`, or pin `X.Y.Z` | follows the newest release tag |
+| **edge** | Every push to `main` that passes the tests — newest features, may have bugs | `edge` (or one exact build: `sha-<12 hex of the commit>`) | follows `main` |
+
+A release never rebuilds: it takes the images edge already built for that
+commit and retags them, so stable runs exactly what ran on edge (see
+CONTRIBUTING.md's "Releasing").
 
 Docker or Podman — pick the channel with `TILORA_VERSION`:
 

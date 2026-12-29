@@ -1,0 +1,68 @@
+# Promote: the `release-promote` item in claude-queue's STANDARDS.md.
+#
+# Promotes what edge already built to `stable` with scripts/release.sh (copied from
+# claude-queue's docs/templates/release.sh): no rebuild, a vX.Y.Z GitHub release with generated
+# notes, the channel's git tag moved, and each image retagged `:stable`, `:<version>` and `:latest`.
+# Tilora has no test channel: stable takes the commit tagged `edge` (RELEASE_TEST_CHANNEL "false").
+# Three ways to run it, all this same workflow:
+#   - the Actions tab: "Promote", then "Run workflow";
+#   - a claude-queue release issue (the runner runs `gh workflow run promote.yml -f channel=...`);
+#   - `gh workflow run promote.yml -f channel=stable` from a terminal.
+#
+# Images come from the [edge] table in .preview/preview.toml (tilora-backend and tilora-frontend).
+# It passes claude-queue's workflow checks: `contents: write` and `packages: write` are the only writes, it runs
+# only from `workflow_dispatch` on the default branch, the inputs reach the shell only through `env`, and the only
+# action is actions/checkout.
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel to promote to (stable takes edge)
+        type: choice
+        options: [stable]
+        required: true
+      version:
+        description: Version override, e.g. 1.4.0 (empty = from the merged PRs' labels)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false   # never interrupt a promotion half way
+
+jobs:
+  promote:
+    # Only the default branch's copy of this workflow and of scripts/release.sh may promote.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # the release, its tag and the moved channel tag
+      packages: write   # retag the images on ghcr.io
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # every tag and commit, for the version and the release notes
+
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Promote
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version }}
+          RELEASE_TEST_CHANNEL: "false"
+          RELEASE_IMAGES: ""
+          RELEASE_ASSETS: ""
+        run: |
+          set -- "$CHANNEL"
+          if [ -n "$VERSION" ]; then set -- "$@" --version "$VERSION"; fi
+          bash scripts/release.sh "$@"

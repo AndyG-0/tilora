@@ -8,6 +8,25 @@ from tilora_cli.commands.kiosk import kiosk
 from tilora_cli.commands.lifecycle import restart, start, status, stop
 from tilora_cli.commands.logs import logs
 from tilora_cli.commands.update import update
+from tilora_cli.paths import InstallDirNotFoundError, resolve_install_paths
+
+
+def _print_version(ctx: click.Context, _param: click.Parameter, value: bool) -> None:
+    """The install's release from its git tags, not the package metadata.
+
+    Releases are git tags (scripts/release.sh), so cli/pyproject.toml's
+    version is never bumped. `--install-dir` is eager too, so when it comes
+    first on the command line it is already in ctx.params; otherwise this
+    falls back to $TILORA_INSTALL_DIR or ~/tilora.
+    """
+    if not value or ctx.resilient_parsing:
+        return
+    try:
+        version = resolve_install_paths(ctx.params.get("install_dir")).version
+    except InstallDirNotFoundError:
+        version = "unknown (no install found)"
+    click.echo(f"tilora {version}")
+    ctx.exit()
 
 
 @click.group()
@@ -15,9 +34,17 @@ from tilora_cli.commands.update import update
     "--install-dir",
     envvar="TILORA_INSTALL_DIR",
     default=None,
+    is_eager=True,  # read by --version's callback
     help="Path to the Tilora install directory (default: ~/tilora, or $TILORA_INSTALL_DIR).",
 )
-@click.version_option(package_name="tilora-cli", prog_name="tilora")
+@click.option(
+    "--version",
+    is_flag=True,
+    expose_value=False,
+    is_eager=True,
+    callback=_print_version,
+    help="Show the installed Tilora release and exit.",
+)
 @click.pass_context
 def cli(ctx: click.Context, install_dir: str | None) -> None:
     """Manage a native (systemd) Tilora installation."""

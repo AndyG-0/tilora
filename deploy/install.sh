@@ -306,7 +306,8 @@ follow_branch() {
 follow_latest_release() {
   local fresh="${1:-}" tag
   git -C "$INSTALL_DIR" fetch --quiet --tags --force origin
-  tag="$(git -C "$INSTALL_DIR" tag --list 'v*.*.*' --sort=-v:refname | head -n 1)"
+  # Plain vX.Y.Z only: vX.Y.Z-rc.N are the test channel's release candidates.
+  tag="$(git -C "$INSTALL_DIR" tag --list 'v*.*.*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
   [[ -n "$tag" ]] || fail "No vX.Y.Z release tags found. Use --channel edge to install from main."
   if [[ "$fresh" == fresh ]] || git -C "$INSTALL_DIR" merge-base --is-ancestor HEAD "$tag"; then
     info "Using stable release $tag"

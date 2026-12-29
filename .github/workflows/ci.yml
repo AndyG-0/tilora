@@ -86,8 +86,8 @@ jobs:
 
   docker-build:
     # Builds (does not push) both images on every push/PR, so a broken
-    # Dockerfile/build-arg wiring fails here instead of only surfacing at
-    # the next tagged release (see publish-images.yml, which does push).
+    # Dockerfile/build-arg wiring fails here instead of only surfacing after
+    # the merge, in edge.yml (which pushes; releases retag its images).
     runs-on: ubuntu-latest
     strategy:
       matrix:

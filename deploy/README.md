@@ -21,8 +21,9 @@ isn't at the default `~/tilora`. Run `tilora --help` or `tilora <command>
 --help` for full option lists.
 
 The CLI ships from the same checkout and version as the rest of Tilora — it's
-not published separately, so `tilora --version` always matches `VERSION`
-once you've re-run `install.sh`/`update.sh` (or `tilora update` itself).
+not published separately, so `tilora --version` prints the install's release
+(`git describe` of the checkout, e.g. `v1.2.0`, or `v1.2.0-3-gabc1234` on
+edge).
 
 If the CLI isn't installed yet (e.g. an install predating it), fall back to
 the scripts below directly.

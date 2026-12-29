@@ -14,12 +14,14 @@ from pathlib import Path
 
 import click
 
+from tilora_cli.releases import describe
+
 
 class InstallDirNotFoundError(click.ClickException):
     def __init__(self, install_dir: Path):
         super().__init__(
             f"{install_dir} does not look like a Tilora installation "
-            "(missing VERSION, backend/, or deploy/). Pass --install-dir, "
+            "(missing backend/ or deploy/). Pass --install-dir, "
             "set TILORA_INSTALL_DIR, or run deploy/install.sh first."
         )
 
@@ -30,14 +32,11 @@ class InstallPaths:
     backend_dir: Path
     frontend_dir: Path
     deploy_dir: Path
-    version_file: Path
 
     @property
     def version(self) -> str:
-        try:
-            return self.version_file.read_text().strip()
-        except OSError:
-            return "unknown"
+        """The installed release from git tags, e.g. "v1.2.0" (see releases.describe)."""
+        return describe(self.install_dir)
 
 
 def resolve_install_paths(install_dir: str | None) -> InstallPaths:
@@ -49,10 +48,9 @@ def resolve_install_paths(install_dir: str | None) -> InstallPaths:
         backend_dir=candidate / "backend",
         frontend_dir=candidate / "frontend",
         deploy_dir=candidate / "deploy",
-        version_file=candidate / "VERSION",
     )
 
-    if not (paths.version_file.is_file() and paths.backend_dir.is_dir() and paths.deploy_dir.is_dir()):
+    if not (paths.backend_dir.is_dir() and paths.deploy_dir.is_dir()):
         raise InstallDirNotFoundError(candidate)
 
     return paths

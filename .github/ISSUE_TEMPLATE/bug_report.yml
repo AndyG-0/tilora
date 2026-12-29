@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Tilora version
-      description: Contents of `VERSION`, or the version shown in Settings / `tilora status`.
+      description: The version shown in Settings → Software update, or by `tilora status`.
       placeholder: "0.15.4"
     validations:
       required: true

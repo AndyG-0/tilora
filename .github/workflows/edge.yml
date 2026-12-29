@@ -1,0 +1,112 @@
+# Edge channel: the `release` item in claude-queue's STANDARDS.md.
+#
+# Every push to the default branch runs the unit tests, then builds each app image and pushes
+# ghcr.io/<owner>/<image>:edge and :sha-<commit>, and last moves the git tag `edge` to the commit. The server's edge
+# copy pulls `:edge` within minutes and goes back to the last good images if the new ones fail their health check.
+# `stable` is never built here: .github/workflows/promote.yml (template promote.yml) promotes the
+# `:sha-<commit>` image and the commit tagged `edge`, without a rebuild. So the images carry nothing
+# channel- or version-specific: only the commit (TILORA_COMMIT, which app/update_check.py compares with the
+# latest release); TILORA_CHANNEL is set at run time (docker-compose.prod.yml).
+# The images are named in .preview/preview.toml's [edge] table too (promote.yml retags them from there).
+# It passes claude-queue's workflow checks: `packages: write` and `contents: write` are the only writes, and only on
+# push to the default branch; the only actions are actions/checkout and actions/setup-node; the token is passed
+# through `env`, never on a command line.
+name: Edge release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: edge-release
+  cancel-in-progress: true   # a newer merge replaces an edge build still in progress
+
+jobs:
+  test:
+    # The unit tests and linters of ci.yml (its browser e2e suite stays in ci.yml, which runs on the same push).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install uv
+        run: pipx install uv==0.11.29   # the version ci.yml pins
+      - name: Installer tests
+        run: bash deploy/test-install.sh
+      - name: Backend
+        working-directory: backend
+        run: |
+          uv sync
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pytest
+      - name: CLI
+        working-directory: cli
+        run: |
+          uv sync
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pytest
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run format:check
+          npm run check
+          npm run test
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: tilora-backend   # ghcr.io/<owner>/tilora-backend
+            context: .
+            dockerfile: backend/Dockerfile
+          - image: tilora-frontend  # ghcr.io/<owner>/tilora-frontend
+            context: ./frontend
+            dockerfile: frontend/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build and push
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: |
+          image="${IMAGE,,}"
+          docker buildx build --push --platform linux/amd64 \
+            --file "$DOCKERFILE" \
+            --build-arg "TILORA_COMMIT=$GITHUB_SHA" \
+            --tag "$image:edge" --tag "$image:sha-${GITHUB_SHA::12}" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            "$CONTEXT"
+
+  tag-edge:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # move the `edge` tag
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move the edge tag
+        run: |
+          git tag -f edge "$GITHUB_SHA"
+          git push --force origin refs/tags/edge

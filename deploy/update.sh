@@ -78,7 +78,8 @@ follow_branch() {
 follow_latest_release() {
   local tag
   git -C "$INSTALL_DIR" fetch --quiet --tags --force origin
-  tag="$(git -C "$INSTALL_DIR" tag --list 'v*.*.*' --sort=-v:refname | head -n 1)"
+  # Plain vX.Y.Z only: vX.Y.Z-rc.N are the test channel's release candidates.
+  tag="$(git -C "$INSTALL_DIR" tag --list 'v*.*.*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
   [[ -n "$tag" ]] || fail "No vX.Y.Z release tags found.  Set TILORA_CHANNEL=edge to follow main."
   if git -C "$INSTALL_DIR" merge-base --is-ancestor HEAD "$tag"; then
     info "Using stable release $tag"
@@ -137,8 +138,9 @@ wait_for_health() {
 
 print_completion() {
   local version
-  version="$(cat "$INSTALL_DIR/VERSION" 2>/dev/null || echo 'unknown')"
-  printf '\nTilora updated to v%s and is running at http://localhost:5173\n' "$version"
+  # Releases are git tags (scripts/release.sh); rc tags and channel tags don't count.
+  version="$(git -C "$INSTALL_DIR" describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' --exclude '*-*' 2>/dev/null || echo 'unknown')"
+  printf '\nTilora updated to %s and is running at http://localhost:5173\n' "$version"
   printf 'View logs: journalctl -u tilora-backend -u tilora-frontend -f\n'
 }
 

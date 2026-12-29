@@ -407,37 +407,40 @@ docker compose -p tilora-preview -f .preview/compose.yaml -f preview.ports.yaml 
 
 There are two release channels (see README's "Release channels"):
 
-- **edge** — automatic. Every push to `main` that passes CI is built and
-  pushed to GHCR as `:edge` and `:sha-<short>` by
-  `.github/workflows/publish-edge.yml`; native installs on the edge channel
-  pick it up on their next update. Nothing to do beyond merging.
-- **stable** — deliberate. Cut a release with `scripts/release.sh` (below);
-  the tag publishes `:X.Y.Z`, `:X.Y`, `:latest`, and `:stable`, and native
-  stable installs move to it on their next update.
+- **edge**: automatic. Every push to `main` runs the unit tests in
+  `.github/workflows/edge.yml`, builds both images once for
+  `linux/amd64`, pushes them to GHCR as `:edge` and
+  `:sha-<12 hex of the commit>`, and then moves the git tag `edge` to the
+  commit. Native installs on the edge channel follow `main`. Nothing to do
+  beyond merging.
+- **stable**: deliberate, and never a rebuild. Run the **Promote** workflow
+  (Actions tab, then "Run workflow", or
+  `gh workflow run promote.yml -f channel=stable`). It runs
+  `scripts/release.sh stable`, which takes the commit tagged `edge`,
+  retags its `:sha-` images as `:X.Y.Z`, `:stable` and `:latest`, creates
+  the `vX.Y.Z` GitHub release with notes generated from the merged PRs
+  (grouped by `.github/release.yml`), and moves the git tag `stable`.
+  Native stable installs move to the new tag on their next update.
 
-Tilora uses plain semantic versioning (`X.Y.Z` in `VERSION`,
-`backend/pyproject.toml`, `frontend/package.json`, and `cli/pyproject.toml`;
-`vX.Y.Z` for git tags and GitHub releases — see `backend/app/update_check.py`
-for why only plain `X.Y.Z` is supported, no prerelease/build suffixes). From
-an up-to-date `main` with a clean working tree:
+The version is the git tag, nothing else. The next one is picked from the
+labels of the PRs merged since the last `vX.Y.Z` tag: `breaking` is a
+major bump, `feature` or `enhancement` a minor one, anything else a patch.
+So label PRs when you open them; the Promote workflow's `version` input
+overrides the choice. There is no `VERSION` file and nothing is committed
+for a release: the version fields in `backend/pyproject.toml`,
+`cli/pyproject.toml` and `frontend/package.json` are package metadata,
+not the release version. The running app learns its version from the tags:
+native installs use `git describe`, and Docker images, which only know
+their commit (`TILORA_COMMIT`), ask GitHub how that commit compares with
+the latest release (`backend/app/update_check.py`). `scripts/release.sh
+stable --dry-run` shows what a promotion would do without changing
+anything (needs your own `gh` login).
 
-```bash
-./scripts/release.sh patch   # or: minor / major
-git push origin main
-git push origin vX.Y.Z       # printed by the script — triggers the release workflows
-```
-
-The script bumps `VERSION`, `backend/pyproject.toml`, `frontend/package.json`,
-and `cli/pyproject.toml` (regenerating `backend/uv.lock`,
-`frontend/package-lock.json`, and `cli/uv.lock` in the process), then
-commits and tags the release locally — it never pushes on its own (pass
-`--push` to do both in one step). Pushing the tag triggers
-`.github/workflows/publish-images.yml` (stable GHCR images) and
-`.github/workflows/release.yml` (the GitHub Release, with notes
-auto-generated from merged PRs/commits since the last tag). The CLI isn't
-published as its own artifact — it ships as source, installed by
-`deploy/install.sh`/`deploy/update.sh` via `uv tool install --editable`, so
-it's just along for the ride on the same version/tag.
+The release script and both workflows are copies of claude-queue's
+templates; keep them that way so every repo releases the same way. The CLI
+isn't published as its own artifact. It ships as source, installed by
+`deploy/install.sh`/`deploy/update.sh` via `uv tool install --editable`,
+and `tilora --version` prints the install's `git describe`.
 
 ## Out of scope for now
 
