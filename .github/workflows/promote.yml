@@ -2,7 +2,7 @@
 #
 # Promotes what edge already built to `stable` with scripts/release.sh (copied from
 # claude-queue's docs/templates/release.sh): no rebuild, a vX.Y.Z GitHub release with generated
-# notes, the channel's git tag moved, and each image retagged `:stable`, `:<version>` and `:latest`.
+# notes, the channel's git tag moved, and each image retagged `:stable`, `:vX.Y.Z` and `:latest`.
 # Tilora has no test channel: stable takes the commit tagged `edge` (RELEASE_TEST_CHANNEL "false").
 # Three ways to run it, all this same workflow:
 #   - the Actions tab: "Promote", then "Run workflow";

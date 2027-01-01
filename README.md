@@ -140,7 +140,7 @@ if you override `PUBLIC_API_BASE_URL` to point at a different host, set
 
 | Channel | What it is | Docker / Podman image tag | Native install |
 |---|---|---|---|
-| **stable** (default) | `vX.Y.Z` releases, promoted from edge | `latest` / `stable`, or pin `X.Y.Z` | follows the newest release tag |
+| **stable** (default) | `vX.Y.Z` releases, promoted from edge | `latest` / `stable`, or pin `vX.Y.Z` | follows the newest release tag |
 | **edge** | Every push to `main` that passes the tests — newest features, may have bugs | `edge` (or one exact build: `sha-<12 hex of the commit>`) | follows `main` |
 
 A release never rebuilds: it takes the images edge already built for that

@@ -417,7 +417,7 @@ There are two release channels (see README's "Release channels"):
   (Actions tab, then "Run workflow", or
   `gh workflow run promote.yml -f channel=stable`). It runs
   `scripts/release.sh stable`, which takes the commit tagged `edge`,
-  retags its `:sha-` images as `:X.Y.Z`, `:stable` and `:latest`, creates
+  retags its `:sha-` images as `:vX.Y.Z`, `:stable` and `:latest`, creates
   the `vX.Y.Z` GitHub release with notes generated from the merged PRs
   (grouped by `.github/release.yml`), and moves the git tag `stable`.
   Native stable installs move to the new tag on their next update.
