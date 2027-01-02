@@ -30,7 +30,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	let groups = $derived(summary?.feed_groups ?? []);
 	let erroredGroups = $derived(groups.filter((group) => !!group.error));

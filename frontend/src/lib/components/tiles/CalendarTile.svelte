@@ -42,7 +42,7 @@
 				}).format(date);
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	// A 1-row tile fits about five events; taller tiles show the rest.
 	const COMPACT_COUNT = 5;

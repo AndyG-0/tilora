@@ -26,7 +26,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	function taken(iso: string): string {
 		return new Date(iso).toLocaleString($locale ?? undefined, {

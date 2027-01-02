@@ -57,7 +57,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 </script>
 
 <TileCard {widgetId}>

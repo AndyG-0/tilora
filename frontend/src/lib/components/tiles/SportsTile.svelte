@@ -24,7 +24,7 @@
 
 	// Schedules/broadcasts don't change minute to minute — matches the
 	// plugin's own 15-minute cache TTL, no point polling more often.
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	function formatDate(iso: string | null): string {
 		if (!iso) return '';

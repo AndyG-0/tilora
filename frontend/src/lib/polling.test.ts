@@ -42,6 +42,36 @@ describe('pollWidget', () => {
 		}
 	});
 
+	it('evaluates an interval getter inside onMount', () => {
+		vi.useFakeTimers();
+		try {
+			let mountFn: (() => void | (() => void)) | undefined;
+			onMount.mockImplementationOnce((fn: () => void | (() => void)) => {
+				mountFn = fn;
+			});
+
+			const refresh = vi.fn();
+			const getInterval = vi.fn(() => 6000);
+			pollWidget(refresh, getInterval);
+
+			expect(getInterval).not.toHaveBeenCalled();
+
+			const cleanup = mountFn?.() as (() => void) | undefined;
+			expect(getInterval).toHaveBeenCalledTimes(1);
+			expect(refresh).toHaveBeenCalledTimes(1);
+
+			vi.advanceTimersByTime(5999);
+			expect(refresh).toHaveBeenCalledTimes(1);
+
+			vi.advanceTimersByTime(1);
+			expect(refresh).toHaveBeenCalledTimes(2);
+
+			cleanup?.();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('stops polling once the onMount cleanup runs', () => {
 		vi.useFakeTimers();
 		try {

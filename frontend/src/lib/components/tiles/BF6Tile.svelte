@@ -18,7 +18,7 @@
 
 	// Server population changes fast — matches the plugin's own 60s refresh
 	// interval.
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 </script>
 
 <TileCard {widgetId}>

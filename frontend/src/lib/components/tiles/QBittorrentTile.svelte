@@ -22,7 +22,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	function formatSpeed(bps: number | undefined): string {
 		const mbps = ((bps ?? 0) * 8) / 1_000_000;

@@ -19,7 +19,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	const hasUsage = $derived(summary?.cpu_percent != null || summary?.mem_percent != null);
 	const hasNet = $derived(summary?.net_rx_bps != null && summary?.net_tx_bps != null);

@@ -17,7 +17,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	// Checking an item off from the tile should complete it, not fall
 	// through to TileCard's button and navigate to the detail page.

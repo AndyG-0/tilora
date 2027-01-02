@@ -25,7 +25,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	// A 1-row tile fits about five rows; taller tiles reveal the rest.
 	const COMPACT_COUNT = 5;
