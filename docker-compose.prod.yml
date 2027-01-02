@@ -1,6 +1,6 @@
 # Pre-built images from GHCR. Pick a release channel with TILORA_VERSION:
 #   latest / stable  newest release (default)
-#   X.Y.Z            pin a release
+#   vX.Y.Z           pin a release
 #   edge             newest main that passed the tests (early bugs welcome)
 #   sha-<12 hex>     one exact edge build
 # Every tag is the same image edge built for that commit: releases retag it.
@@ -15,7 +15,7 @@ services:
     environment:
       # The channel shown in Settings → Updates. The image doesn't know which
       # tag it was pulled as, so pass it the same one; anything but edge
-      # (latest, stable, X.Y.Z) counts as stable (app/update_check.py).
+      # (latest, stable, vX.Y.Z) counts as stable (app/update_check.py).
       - TILORA_CHANNEL=${TILORA_VERSION:-latest}
       - DB_PATH=/app/data/storage.db
       - ICLOUD_SESSION_DIR=/app/data/icloud_session

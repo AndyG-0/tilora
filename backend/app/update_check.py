@@ -71,7 +71,7 @@ def _channel(value: str) -> str:
 
     docker-compose.prod.yml passes its image tag (`TILORA_VERSION`) here:
     `edge` and one exact edge build (`sha-<commit>`) are edge; anything else
-    — latest, stable, a pinned X.Y.Z — is the stable channel.
+    — latest, stable, a pinned vX.Y.Z — is the stable channel.
     """
     value = value.strip().lower()
     return "edge" if value == "edge" or value.startswith("sha-") else "stable"

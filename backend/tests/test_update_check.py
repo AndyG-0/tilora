@@ -225,6 +225,7 @@ def test_native_checkout_reports_git_describe(monkeypatch):
         ("stable", "stable"),
         ("latest", "stable"),
         ("1.4.0", "stable"),
+        ("v1.4.0", "stable"),
         ("sha-0123456789ab", "edge"),
         ("", "stable"),
     ],

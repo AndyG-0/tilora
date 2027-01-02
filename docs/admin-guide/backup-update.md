@@ -11,7 +11,7 @@ Tilora ships on two channels:
 - **stable** (default) — tagged `vX.Y.Z` releases.
 - **edge** — every change on `main` that passes CI. Newest features first; expect the occasional bug.
 
-**Docker / Podman:** set `TILORA_VERSION` for `docker-compose.prod.yml` — `latest`/`stable` (default), a pinned `X.Y.Z`, or `edge`:
+**Docker / Podman:** set `TILORA_VERSION` for `docker-compose.prod.yml` — `latest`/`stable` (default), a pinned `vX.Y.Z`, or `edge`:
 
 ```bash
 TILORA_VERSION=edge podman compose -f docker-compose.prod.yml pull
