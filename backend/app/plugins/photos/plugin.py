@@ -131,6 +131,14 @@ class PhotosPlugin(Plugin):
         # APScheduler's IntervalTrigger or hammer the source.
         return max(60, int(self.config["settings"].get("index_refresh_seconds", 3600)))
 
+    def validate_settings(self, payload: dict[str, Any]) -> None:
+        # A bad refresh interval would otherwise be saved and then fail when
+        # the background index job is built on startup.
+        if "index_refresh_seconds" in payload:
+            raw = payload["index_refresh_seconds"]
+            if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+                raise ValueError("index_refresh_seconds must be a positive integer")
+
     def jobs(self) -> list[JobSpec]:
         # The first scan runs right away (at startup, when the widget is
         # added, and after a source change) instead of a full interval

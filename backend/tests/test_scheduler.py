@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 import pytest
@@ -63,6 +64,28 @@ def test_sync_all_jobs_registers_each_plugins_jobs_under_stable_ids():
         "speedtest:speedtest",
         "severe-weather:weather",
     }
+
+
+def test_sync_all_jobs_skips_plugins_with_unschedulable_settings(caplog):
+    bad_ai = AIInsightsPlugin({"id": "bad-ai", "settings": {"cron": "not a cron", "prompt": "Hi"}})
+    bad_speedtest = SpeedtestPlugin({"id": "bad-speedtest", "settings": {"interval_minutes": "soon"}})
+    bad_photos = PhotosPlugin(
+        {"id": "bad-photos", "settings": {"directory": "/tmp/does-not-matter", "index_refresh_seconds": "slow"}}
+    )
+    registry.register(bad_ai)
+    registry.register(bad_speedtest)
+    registry.register(bad_photos)
+    registry.register(make_weather_plugin())
+
+    with caplog.at_level(logging.ERROR, logger="app.scheduler"):
+        scheduler_module.sync_all_jobs()
+
+    job_ids = {job.id for job in scheduler_module.scheduler.get_jobs()}
+    assert job_ids == {"severe-weather:weather"}
+    messages = "\n".join(record.getMessage() for record in caplog.records)
+    assert "bad-ai" in messages
+    assert "bad-speedtest" in messages
+    assert "bad-photos" in messages
 
 
 def test_sync_jobs_replaces_an_existing_job():

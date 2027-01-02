@@ -46,6 +46,14 @@ class SpeedtestPlugin(Plugin):
     def interval_minutes(self) -> int:
         return self.config["settings"].get("interval_minutes", 60)
 
+    def validate_settings(self, payload: dict[str, Any]) -> None:
+        # A bad interval would otherwise be saved and then fail when the job
+        # is rescheduled (and again on every startup).
+        if "interval_minutes" in payload:
+            raw = payload["interval_minutes"]
+            if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+                raise ValueError("interval_minutes must be a positive integer")
+
     def jobs(self) -> list[JobSpec]:
         return [
             JobSpec(
