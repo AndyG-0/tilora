@@ -77,7 +77,7 @@ jobs:
       # Traces and videos of failed e2e tests (playwright.config.ts keeps them
       # on failure), so a CI-only failure can be inspected with
       # `npx playwright show-trace`.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-test-results
