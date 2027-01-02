@@ -19,7 +19,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	// A bookmark tap should open the link, not fall through to TileCard's
 	// button and navigate to the widget's detail page — stop it here so it

@@ -51,7 +51,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	// Cycles the "fade" display mode through one message at a time; a no-op
 	// for the other modes since the effect bails out immediately.

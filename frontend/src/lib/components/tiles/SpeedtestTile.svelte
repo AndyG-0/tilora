@@ -18,7 +18,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	function formatMbps(value: number | null | undefined): string {
 		return value === null || value === undefined ? '—' : `${value.toFixed(1)} Mbps`;

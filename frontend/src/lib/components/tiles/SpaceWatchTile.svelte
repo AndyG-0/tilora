@@ -25,7 +25,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	function when(iso: string | null): string {
 		if (!iso) return '';

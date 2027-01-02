@@ -23,7 +23,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	function openPanel(e: MouseEvent, panel: 'directions' | 'nearby') {
 		e.stopPropagation();

@@ -61,7 +61,7 @@
 		}
 	}
 
-	pollWidget(refresh, refreshIntervalSeconds * 1000);
+	pollWidget(refresh, () => refreshIntervalSeconds * 1000);
 
 	function airportCode(airport: AirportRef): string {
 		return airport.iata ?? airport.icao;

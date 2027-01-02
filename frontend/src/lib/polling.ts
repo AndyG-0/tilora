@@ -8,10 +8,11 @@ const MIN_INTERVAL_MS = 5000;
 // Every tile fetches its summary once on mount, then again on a fixed
 // interval until it unmounts — this was duplicated verbatim (refresh() +
 // setInterval + clearInterval cleanup) across ~20 tile components.
-export function pollWidget(refresh: () => void, intervalMs: number): void {
+export function pollWidget(refresh: () => void, intervalMs: number | (() => number)): void {
 	onMount(() => {
 		refresh();
-		const interval = setInterval(refresh, Math.max(intervalMs, MIN_INTERVAL_MS));
+		const ms = typeof intervalMs === 'function' ? intervalMs() : intervalMs;
+		const interval = setInterval(refresh, Math.max(ms, MIN_INTERVAL_MS));
 		return () => clearInterval(interval);
 	});
 }
