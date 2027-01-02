@@ -44,7 +44,10 @@ def sync_jobs(plugin: Plugin) -> None:
 
 def sync_all_jobs() -> None:
     for plugin in registry.all():
-        sync_jobs(plugin)
+        try:
+            sync_jobs(plugin)
+        except Exception:
+            logger.exception("Could not schedule jobs for widget '%s'; skipping", plugin.id)
 
 
 def unschedule(plugin: Plugin) -> None:

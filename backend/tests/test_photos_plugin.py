@@ -216,6 +216,22 @@ async def test_index_refresh_seconds_defaults_to_one_hour_and_floors_at_60(tmp_p
     assert custom.index_refresh_seconds == 120
 
 
+@pytest.mark.parametrize("bad_value", ["slow", "120", 0, -60, 1.5, True, False, None])
+def test_validate_settings_rejects_invalid_index_refresh_seconds(tmp_path, bad_value):
+    plugin = make_plugin(tmp_path)
+
+    with pytest.raises(ValueError, match="index_refresh_seconds must be a positive integer"):
+        plugin.validate_settings({"index_refresh_seconds": bad_value})
+
+
+def test_validate_settings_accepts_positive_int_index_refresh_seconds(tmp_path):
+    plugin = make_plugin(tmp_path)
+
+    plugin.validate_settings({"index_refresh_seconds": 1})
+    plugin.validate_settings({"index_refresh_seconds": 3600})
+    plugin.validate_settings({"directory": "/other"})
+
+
 async def test_get_summary_and_get_detail_never_enumerate_the_live_source(tmp_db, tmp_path, monkeypatch):
     """Regression: get_summary/get_detail must only ever read the persisted
     index (db.photo_index_photo_ids), never call _enumerate_photo_ids_chunks

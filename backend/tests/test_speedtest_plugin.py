@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from app.plugins.speedtest.plugin import SpeedtestPlugin
 from app.storage import db
 
@@ -74,3 +76,19 @@ async def test_interval_minutes_defaults_to_sixty(tmp_db):
     plugin = SpeedtestPlugin({"id": "speedtest", "settings": {}})
 
     assert plugin.interval_minutes == 60
+
+
+@pytest.mark.parametrize("bad_value", ["soon", "30", 0, -5, 1.5, True, False, None])
+def test_validate_settings_rejects_invalid_interval_minutes(bad_value):
+    plugin = make_plugin()
+
+    with pytest.raises(ValueError, match="interval_minutes must be a positive integer"):
+        plugin.validate_settings({"interval_minutes": bad_value})
+
+
+def test_validate_settings_accepts_positive_int_and_unrelated_keys():
+    plugin = make_plugin()
+
+    plugin.validate_settings({"interval_minutes": 1})
+    plugin.validate_settings({"interval_minutes": 60})
+    plugin.validate_settings({"title": "Home Internet"})

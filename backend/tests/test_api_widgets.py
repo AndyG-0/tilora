@@ -580,6 +580,30 @@ def test_update_settings_skips_speedtest_reschedule_for_unrelated_keys(client, d
     assert calls == []
 
 
+@pytest.mark.parametrize("bad_value", ["soon", 0, -5, 1.5, True, None])
+def test_update_settings_rejects_invalid_speedtest_interval(client, dashboard_yaml, tmp_db, bad_value):
+    plugin = SpeedtestPlugin({"id": "speedtest", "settings": dict(SpeedtestPlugin.default_settings)})
+    registry.register(plugin)
+
+    response = client.patch("/api/widgets/speedtest/settings", json={"interval_minutes": bad_value})
+
+    assert response.status_code == 400
+    assert plugin.interval_minutes == SpeedtestPlugin.default_settings["interval_minutes"]
+    assert db.get_widget_settings("speedtest") is None
+
+
+@pytest.mark.parametrize("bad_value", ["slow", 0, -60, 1.5, True, None])
+def test_update_settings_rejects_invalid_photos_index_refresh_seconds(client, dashboard_yaml, tmp_db, bad_value):
+    plugin = PhotosPlugin({"id": "photos", "settings": {"provider": "local", "directory": "/a"}})
+    registry.register(plugin)
+
+    response = client.patch("/api/widgets/photos/settings", json={"index_refresh_seconds": bad_value})
+
+    assert response.status_code == 400
+    assert "index_refresh_seconds" not in plugin.config["settings"]
+    assert db.get_widget_settings("photos") is None
+
+
 def test_update_settings_reschedules_ai_widget_when_cron_changes(client, dashboard_yaml, tmp_db):
     # Regression test: a cron change used to be saved but ignored until the
     # backend restarted.
